@@ -105,7 +105,7 @@ describe("Status", () => {
     expect(within(sections).getByRole("button", { name: "Resumen" })).toHaveAttribute("aria-current", "page");
     await user.click(within(sections).getByRole("button", { name: "Memoria" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Memoria de hedy" })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Para" })).toHaveDisplayValue("hedy");
+    expect(screen.getByRole("combobox", { name: "Para" })).toHaveTextContent("hedy");
   });
 
   it("takes the project's settings from Resumen's tabs", async () => {
@@ -192,7 +192,7 @@ describe("Status", () => {
     const again = await screen.findByRole("navigation", { name: "Secciones del proyecto" });
     await user.click(within(again).getByRole("button", { name: "Memoria" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Memoria de hedy" })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Para" })).toHaveDisplayValue("hedy");
+    expect(screen.getByRole("combobox", { name: "Para" })).toHaveTextContent("hedy");
     expect(window.location.hash).toBe(`#m=${encodeURIComponent("/code/hedy")}`);
   });
 

@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import type { Project, SkillFinding, SkillOverview, SkillReview } from "../../api/types";
 import { Button, ConfirmButton } from "../../components/ui/Button";
 import { Switch } from "../../components/ui/controls";
+import { Select } from "../../components/ui/Select";
 import { useToast } from "../../components/ui/Toast";
 import { formatTokens, timeAgo } from "../../format";
 import { useT } from "../../i18n";
@@ -30,6 +31,7 @@ export function SkillDetail({
   const home = homeProject(item, projects);
   const [editing, setEditing] = useState(false);
   const [notesOf, setNotesOf] = useState(home ?? "");
+  const notesId = useId();
   const [review, setReview] = useState<SkillReview | null>(null);
   const verdict = shownVerdict(item);
 
@@ -204,18 +206,18 @@ export function SkillDetail({
           ) : (
             <div className="skill-detail__review">
               {skill.project === null && projects.length > 1 && (
-                <label className="skill-detail__notes-of">
-                  <span className="small muted">{t("skillLib.findings.notesOf")}</span>
-                  <select value={notesOf} onChange={(e) => setNotesOf(e.target.value)}>
-                    {projects
-                      .filter((p) => !p.protected)
-                      .map((p) => (
-                        <option key={p.path} value={p.path}>
-                          {p.name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
+                <span className="skill-detail__notes-of">
+                  <label htmlFor={notesId} className="small muted">
+                    {t("skillLib.findings.notesOf")}
+                  </label>
+                  <Select
+                    id={notesId}
+                    variant="pill"
+                    value={notesOf}
+                    onChange={setNotesOf}
+                    options={projects.filter((p) => !p.protected).map((p) => ({ value: p.path, label: p.name }))}
+                  />
+                </span>
               )}
               <Button
                 small

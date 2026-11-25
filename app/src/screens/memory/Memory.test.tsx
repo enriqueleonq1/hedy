@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient } from "@tanstack/react-query";
 
 import { App } from "../../App";
+import { chooseOption, optionLabels } from "../../test/select";
 import { MockApi } from "../../api/MockApi";
 import type { Note } from "../../api/types";
 import { translator } from "../../i18n";
@@ -75,7 +76,7 @@ describe("Memory", () => {
   it("groups notes by kind with a hint, and shows what the last task used and who reads it", async () => {
     await setup();
     expect(window.location.hash).toBe(HEDY);
-    expect(screen.getByRole("combobox", { name: "Para" })).toHaveDisplayValue("hedy");
+    expect(screen.getByRole("combobox", { name: "Para" })).toHaveTextContent("hedy");
     expect(tab(/^Notas/)).toHaveAttribute("aria-selected", "true");
     const decisions = screen.getByRole("region", { name: "Decisiones" });
     expect(within(decisions).getByText("Algo que elegimos.")).toBeInTheDocument();
@@ -260,9 +261,11 @@ describe("Memoria's hub", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Memoria" })).toBeInTheDocument();
     expect(screen.getByText(/^Notas: hechos y reglas\. Habilidades: pasos para hacer algo\./)).toBeInTheDocument();
     const para = screen.getByRole("combobox", { name: "Para" });
-    expect(para).toHaveDisplayValue("Todo");
-    expect(within(para).getByRole("option", { name: "hedy" })).toBeInTheDocument();
-    await waitFor(() => expect(within(para).getByRole("option", { name: "Equipo · Plataforma" })).toBeInTheDocument());
+    expect(para).toHaveTextContent("Todo");
+    await user.click(para);
+    expect(optionLabels()).toContain("hedy");
+    await waitFor(() => expect(optionLabels()).toContain("Equipo · Plataforma"));
+    await user.keyboard("{Escape}");
     const tabs = screen.getByRole("tablist", { name: "Secciones de la memoria" });
     expect(within(tabs).getAllByRole("tab").map((t) => t.textContent?.replace(/\d+$/, ""))).toEqual([
       "Notas",
@@ -281,7 +284,7 @@ describe("Memoria's hub", () => {
     await user.click(screen.getByRole("button", { name: "hedy" }));
     expect(window.location.hash).toBe(HEDY);
     expect(await screen.findByRole("region", { name: "Decisiones" })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Para" })).toHaveDisplayValue("hedy");
+    expect(screen.getByRole("combobox", { name: "Para" })).toHaveTextContent("hedy");
   });
 
   it.each([
@@ -300,7 +303,7 @@ describe("Memoria's hub", () => {
     // In a project the heading names it, as Resumen and Ajustes do.
     expect(await screen.findByRole("heading", { level: 1, name: para === "Todo" ? "Memoria" : "Memoria de hedy" })).toBeInTheDocument();
     await waitFor(() => expect(tab(selected)).toHaveAttribute("aria-selected", "true"));
-    expect(screen.getByRole("combobox", { name: "Para" })).toHaveDisplayValue(para);
+    expect(screen.getByRole("combobox", { name: "Para" })).toHaveTextContent(para);
   });
 
   it("writes each section's address as the user moves between tabs", async () => {
@@ -323,7 +326,7 @@ describe("Memoria's hub", () => {
     expect(await screen.findByRole("list", { name: "Habilidades" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 1, name: "Habilidades" })).toBeNull();
 
-    await user.selectOptions(para, "hedy");
+    await chooseOption(user, para, "hedy");
     expect(window.location.hash).toBe(`${HEDY}&skills`);
     // A project: its skills, a new one and the way back to all of them.
     expect(await screen.findByRole("region", { name: "De este proyecto" })).toBeInTheDocument();
@@ -333,12 +336,13 @@ describe("Memoria's hub", () => {
     expect(await screen.findByRole("list", { name: "Habilidades" })).toBeInTheDocument();
 
     await user.click(tab(/^Notas/));
-    await waitFor(() => expect(within(screen.getByRole("combobox", { name: "Para" })).getByRole("option", { name: "Equipo · Plataforma" })).toBeInTheDocument());
-    await user.selectOptions(screen.getByRole("combobox", { name: "Para" }), "Equipo · Plataforma");
-    expect(screen.getByRole("combobox", { name: "Para" })).toHaveDisplayValue("Equipo · Plataforma");
+    await user.click(screen.getByRole("combobox", { name: "Para" }));
+    await waitFor(() => expect(optionLabels()).toContain("Equipo · Plataforma"));
+    await user.click(within(screen.getByRole("listbox")).getByRole("option", { name: "Equipo · Plataforma" }));
+    expect(screen.getByRole("combobox", { name: "Para" })).toHaveTextContent("Equipo · Plataforma");
     expect(screen.getByText(/Las notas del equipo se ven dentro de cada proyecto enlazado/)).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByRole("combobox", { name: "Para" }), "Todo");
+    await chooseOption(user, screen.getByRole("combobox", { name: "Para" }), "Todo");
     expect(screen.getByText("Las notas viven en cada proyecto. Elige uno:")).toBeInTheDocument();
     expect(window.location.hash).toBe("#memory");
   });
@@ -350,14 +354,14 @@ describe("Memoria's hub", () => {
     expect(nav()).toBeDefined();
     await user.click(nav() as HTMLElement);
     expect(window.location.hash).toBe(HEDY);
-    expect(await screen.findByRole("combobox", { name: "Para" })).toHaveDisplayValue("hedy");
+    expect(await screen.findByRole("combobox", { name: "Para" })).toHaveTextContent("hedy");
     expect(nav()).toHaveAttribute("aria-current", "page");
 
     window.location.hash = "#settings";
     await screen.findByRole("heading", { level: 1, name: "General" });
     await user.click(nav() as HTMLElement);
     expect(window.location.hash).toBe("#memory");
-    expect(await screen.findByRole("combobox", { name: "Para" })).toHaveDisplayValue("Todo");
+    expect(await screen.findByRole("combobox", { name: "Para" })).toHaveTextContent("Todo");
   });
 
   it("moves between its tabs with the arrows; Tab enters on the chosen one", async () => {

@@ -802,7 +802,7 @@ describe("Composer", () => {
     await user.click(within(menu).getByRole("menuitem", { name: "Memoria" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Memoria de hedy" })).toBeInTheDocument();
     expect(window.location.hash).toBe(`#m=${encodeURIComponent("/code/hedy")}`);
-    expect(screen.getByRole("combobox", { name: "Para" })).toHaveValue("project:/code/hedy");
+    expect(screen.getByRole("combobox", { name: "Para" })).toHaveTextContent("hedy");
   });
 
   it("keeps templates one quiet button away: use one, or save the message as one", async () => {

@@ -135,13 +135,13 @@ describe("Inicio", () => {
 
     // One project: the inbox and the counts follow.
     await user.click(screen.getByRole("radio", { name: /^Te necesitan/ }));
-    await user.selectOptions(screen.getByRole("combobox", { name: "Proyecto" }), "tienda");
+    await chooseOption(user, screen.getByRole("combobox", { name: "Proyecto" }), "tienda");
     const tienda = await screen.findByRole("region", { name: "Te necesitan (1)" });
     expect(within(tienda).getByText("Migra el reporte de comisiones a la API nueva")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: /^Listas para revisar/ })).not.toBeInTheDocument();
 
     // Words, across the inbox.
-    await user.selectOptions(screen.getByRole("combobox", { name: "Proyecto" }), "");
+    await chooseOption(user, screen.getByRole("combobox", { name: "Proyecto" }), "Todos los proyectos");
     await user.type(screen.getByRole("searchbox", { name: "Buscar tareas y pendientes" }), "zod");
     const found = await screen.findByRole("region", { name: "Te necesitan (1)" });
     expect(within(found).getByText("Los formularios validan con zod")).toBeInTheDocument();

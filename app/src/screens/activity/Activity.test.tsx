@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { chooseOption } from "../../test/select";
 import { QueryClient } from "@tanstack/react-query";
 
 import { App } from "../../App";
@@ -174,12 +175,12 @@ describe("Inicio's board", () => {
     const { user } = setup();
     await screen.findByRole("region", { name: NEEDS }, SLOW);
     // The palette's field is a combobox too: this is Inicio's own.
-    await user.selectOptions(screen.getByRole("combobox", { name: "Proyecto" }), "/code/tienda");
+    await chooseOption(user, screen.getByRole("combobox", { name: "Proyecto" }), "tienda");
     const needs = screen.getByRole("region", { name: "Te necesitan (1)" });
     expect(titles(needs)).toEqual(["Migra el reporte de comisiones a la API nueva"]);
     expect(screen.queryByRole("region", { name: /^Listas para revisar/ })).not.toBeInTheDocument();
 
-    await user.selectOptions(screen.getByRole("combobox", { name: "Proyecto" }), "");
+    await chooseOption(user, screen.getByRole("combobox", { name: "Proyecto" }), "Todos los proyectos");
     await user.type(screen.getByRole("searchbox", { name: "Buscar tareas y pendientes" }), "zod");
     expect(titles(screen.getByRole("region", { name: "Te necesitan (1)" }))).toEqual(["Los formularios validan con zod"]);
 

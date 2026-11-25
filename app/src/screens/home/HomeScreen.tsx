@@ -30,6 +30,7 @@ import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Meter, meterLevel } from "../../components/ui/Meter";
 import { rovingKeyDown } from "../../components/ui/roving";
+import { Select } from "../../components/ui/Select";
 import { StatusPill } from "../../components/ui/StatusPill";
 import { useToast } from "../../components/ui/Toast";
 import { taskState } from "../../tasks/state";
@@ -318,18 +319,16 @@ export function HomeScreen({
                 ))}
               </div>
               {overview.projects.length > 1 && (
-                <select
-                  aria-label={t("home.projectFilter")}
+                <Select
+                  variant="pill"
+                  label={t("home.projectFilter")}
                   value={project}
-                  onChange={(e) => setProject(e.target.value)}
-                >
-                  <option value="">{t("home.allProjects")}</option>
-                  {overview.projects.map((p) => (
-                    <option key={p.path} value={p.path}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setProject}
+                  options={[
+                    { value: "", label: t("home.allProjects") },
+                    ...overview.projects.map((p) => ({ value: p.path, label: p.name })),
+                  ]}
+                />
               )}
               <input
                 type="search"

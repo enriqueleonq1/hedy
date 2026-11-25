@@ -2,7 +2,7 @@
 // with Enter, asks them; "Para" picks whose memory; tabs for the notes, the
 // skills, what waits for approval and the map of everything.
 
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useId, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { errorMessage, useApi } from "../../api/context";
@@ -12,6 +12,7 @@ import { projectColor } from "../../components/projects";
 import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { rovingKeyDown } from "../../components/ui/roving";
+import { Select } from "../../components/ui/Select";
 import { useT, type MessageKey } from "../../i18n";
 import { useInbox, type InboxItem } from "../../tasks/inbox";
 import { useTeams } from "../../team/hooks";
@@ -127,23 +128,22 @@ export function MemoryHub({
   const searching = tab === "notes" && !!projectPath ? query : "";
 
   // "Para": everything, a project or a team.
+  const forId = useId();
   const pickFor = (
-    <label className="memory-hub__for">
-      <span>{t("memory.hub.for")}</span>
-      <select value={forValue(shown)} onChange={(e) => choose(e.target.value)}>
-        <option value="all">{t("memory.hub.forAll")}</option>
-        {overview.projects.map((p) => (
-          <option key={p.path} value={`project:${p.path}`}>
-            {p.name}
-          </option>
-        ))}
-        {teams.map((tm) => (
-          <option key={tm.id} value={`team:${tm.id}`}>
-            {t("ask.scope.team", { name: tm.name })}
-          </option>
-        ))}
-      </select>
-    </label>
+    <span className="memory-hub__for">
+      <label htmlFor={forId}>{t("memory.hub.for")}</label>
+      <Select
+        id={forId}
+        variant="pill"
+        value={forValue(shown)}
+        onChange={choose}
+        options={[
+          { value: "all", label: t("memory.hub.forAll") },
+          ...overview.projects.map((p) => ({ value: `project:${p.path}`, label: p.name })),
+          ...teams.map((tm) => ({ value: `team:${tm.id}`, label: t("ask.scope.team", { name: tm.name }) })),
+        ]}
+      />
+    </span>
   );
   // A project's memory is one of its tabs: the others are their own screens.
   const onTab = (next: ProjectTab) => {

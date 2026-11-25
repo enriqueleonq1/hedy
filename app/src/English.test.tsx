@@ -89,7 +89,7 @@ describe("English", () => {
     expect(screen.getByRole("radiogroup", { name: "Show" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /^Need you\s*7$/ })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("radio", { name: "History" })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Project" })).toHaveDisplayValue("All projects");
+    expect(screen.getByRole("combobox", { name: "Project" })).toHaveTextContent("All projects");
     expect(screen.getByRole("searchbox", { name: "Search tasks and pending items" })).toBeInTheDocument();
     const needs = screen.getByRole("region", { name: "Need you (7)" });
     expect(within(needs).getByText("One change on your computers to resolve")).toBeInTheDocument();
@@ -476,7 +476,7 @@ describe("English", () => {
     // The status screen's own way there, not the sidebar's.
     await user.click(within(screen.getByRole("main")).getByRole("button", { name: "Memory" }));
     expect(await screen.findByRole("heading", { level: 1, name: "hedy memory" })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "For" })).toHaveDisplayValue("hedy");
+    expect(screen.getByRole("combobox", { name: "For" })).toHaveTextContent("hedy");
     expect(await screen.findByRole("region", { name: "Decisions" })).toBeInTheDocument();
     expect(screen.getByRole("searchbox", { name: "Ask or search your memory" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Notes" })).toHaveAttribute("aria-selected", "true");

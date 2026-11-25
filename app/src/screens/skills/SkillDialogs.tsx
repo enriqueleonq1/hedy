@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { errorMessage, useApi } from "../../api/context";
 import type { ImportPreview, Project, SkillOverview, SkillReview } from "../../api/types";
 import { Button } from "../../components/ui/Button";
 import { Dialog } from "../../components/ui/Dialog";
+import { Select } from "../../components/ui/Select";
 import { useToast } from "../../components/ui/Toast";
 import { useT } from "../../i18n";
 import { FindingList } from "./SkillDetail";
@@ -20,6 +21,7 @@ export function ImportDialog({ projects, onClose }: { projects: Project[]; onClo
   const toast = useToast();
   const [source, setSource] = useState("");
   const [project, setProject] = useState(projects[0]?.path ?? "");
+  const projectId = useId();
   const [global, setGlobal] = useState(false);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -131,16 +133,18 @@ export function ImportDialog({ projects, onClose }: { projects: Project[]; onClo
               {t("skillLib.import.pickFile")}
             </Button>
           </div>
-          <label className="field">
-            <span className="field__label">{t("skillLib.import.project")}</span>
-            <select value={project} onChange={(e) => setProject(e.target.value)}>
-              {projects.map((p) => (
-                <option key={p.path} value={p.path}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="field">
+            <label htmlFor={projectId} className="field__label">
+              {t("skillLib.import.project")}
+            </label>
+            <Select
+              id={projectId}
+              variant="field"
+              value={project}
+              onChange={setProject}
+              options={projects.map((p) => ({ value: p.path, label: p.name }))}
+            />
+          </div>
           <fieldset className="skill-import__where">
             <legend className="field__label">{t("skillLib.import.where")}</legend>
             <label className="check">

@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { errorMessage, useApi } from "../../api/context";
 import type { Project, SkillOverview, StartedTrial, TrialOutcome } from "../../api/types";
 import { Button, ConfirmButton } from "../../components/ui/Button";
 import { Dialog } from "../../components/ui/Dialog";
+import { Select } from "../../components/ui/Select";
 import { useToast } from "../../components/ui/Toast";
 import { useT } from "../../i18n";
 import { useTasks } from "../../tasks/hooks";
@@ -39,6 +40,7 @@ export function TrialDialog({
   const client = useQueryClient();
   const { skill } = item;
   const [project, setProject] = useState(homeProject(item, projects) ?? "");
+  const projectId = useId();
   const [tasks, setTasks] = useState<string[]>([""]);
   const [proposing, setProposing] = useState(false);
   // null until the user edits it: the detected command shows meanwhile.
@@ -159,18 +161,18 @@ export function TrialDialog({
         {!started && (
           <>
             {skill.project === null && (
-              <label className="field">
-                <span className="field__label">{t("skillLib.try.project")}</span>
-                <select value={project} onChange={(e) => setProject(e.target.value)}>
-                  {projects
-                    .filter((p) => !p.protected)
-                    .map((p) => (
-                      <option key={p.path} value={p.path}>
-                        {p.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
+              <div className="field">
+                <label htmlFor={projectId} className="field__label">
+                  {t("skillLib.try.project")}
+                </label>
+                <Select
+                  id={projectId}
+                  variant="field"
+                  value={project}
+                  onChange={setProject}
+                  options={projects.filter((p) => !p.protected).map((p) => ({ value: p.path, label: p.name }))}
+                />
+              </div>
             )}
             <fieldset className="trial__tasks">
               <legend className="eyebrow">{t("skillLib.try.tasks")}</legend>

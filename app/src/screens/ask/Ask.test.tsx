@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { optionLabels } from "../../test/select";
 import { QueryClient } from "@tanstack/react-query";
 
 import { App } from "../../App";
@@ -43,7 +44,7 @@ describe("Asking the memory", () => {
     const { user } = renderAt("#activity", api);
     await user.click(await screen.findByRole("button", { name: "Memoria" }));
     expect(window.location.hash).toBe("#memory");
-    expect(screen.getByRole("combobox", { name: "Para" })).toHaveDisplayValue("Todo");
+    expect(screen.getByRole("combobox", { name: "Para" })).toHaveTextContent("Todo");
     expect(screen.queryByRole("region", { name: "Pregunta a tu memoria" })).toBeNull();
 
     const panel = await ask(user, "¿En qué moneda se guardan los precios?", "enter");
@@ -93,7 +94,7 @@ describe("Asking the memory", () => {
 
     await user.click(within(panel).getByRole("button", { name: "Abrir en su proyecto" }));
     expect(window.location.hash).toBe(HEDY);
-    expect(await screen.findByRole("combobox", { name: "Para" })).toHaveDisplayValue("hedy");
+    expect(await screen.findByRole("combobox", { name: "Para" })).toHaveTextContent("hedy");
     expect(screen.getByRole("tab", { name: /^Notas/ })).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByRole("region", { name: "Decisiones" })).toBeInTheDocument();
   });
@@ -103,8 +104,9 @@ describe("Asking the memory", () => {
     const asked = vi.spyOn(api, "askMemory");
     const { user } = renderAt("#memory", api);
     const para = await screen.findByRole("combobox", { name: "Para" });
-    await waitFor(() => expect(within(para).getByRole("option", { name: "Equipo · Plataforma" })).toBeInTheDocument());
-    await user.selectOptions(para, "Equipo · Plataforma");
+    await user.click(para);
+    await waitFor(() => expect(optionLabels()).toContain("Equipo · Plataforma"));
+    await user.click(within(screen.getByRole("listbox")).getByRole("option", { name: "Equipo · Plataforma" }));
     const panel = await ask(user, "¿Cómo son los commits?");
     expect(asked).toHaveBeenLastCalledWith("¿Cómo son los commits?", { kind: "team", team: "team-1" });
     const sources = await within(panel).findByRole("list");
@@ -161,8 +163,9 @@ describe("Asking the memory", () => {
     const panel = await ask(user, "¿Qué tipografía usan los boletines?");
     await within(panel).findByText("Nada escrito en tu memoria responde eso.");
     const para = screen.getByRole("combobox", { name: "Para" });
-    await waitFor(() => expect(within(para).getByRole("option", { name: "Equipo · Plataforma" })).toBeInTheDocument());
-    await user.selectOptions(para, "Equipo · Plataforma");
+    await user.click(para);
+    await waitFor(() => expect(optionLabels()).toContain("Equipo · Plataforma"));
+    await user.click(within(screen.getByRole("listbox")).getByRole("option", { name: "Equipo · Plataforma" }));
     await user.click(within(panel).getByRole("button", { name: "Anotarlo" }));
     const dialog = screen.getByRole("dialog", { name: "Nueva nota" });
     await user.click(within(dialog).getByRole("button", { name: "Guardar nota" }));

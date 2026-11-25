@@ -10,7 +10,17 @@ export default tseslint.config(
     files: ["**/*.{ts,tsx}"],
     languageOptions: { globals: globals.browser },
     plugins: { "react-hooks": reactHooks },
-    rules: reactHooks.configs.recommended.rules,
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+      // The system draws a native select's list, unstyled: use components/ui/Select.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXOpeningElement[name.name='select']",
+          message: "Use Select from components/ui/Select: a native select's list ignores Hedy's styles.",
+        },
+      ],
+    },
   },
   {
     files: ["**/*.test.{ts,tsx}"],
