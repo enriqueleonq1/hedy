@@ -73,7 +73,7 @@ const es = {
     "Con Claude Code: un prompt de sistema más corto y, en las tareas, un caché de 5 minutos, más barato que el de una hora. Las conversaciones mantienen el de una hora.",
   "settings.saving.how.others": "Con Codex, Gemini y Kimi se aplican las tres primeras, así que el ahorro es menor.",
   "settings.data": "Datos",
-  "settings.dataDir": "Hedy guarda todo en tu equipo:",
+  "settings.dataDir": "Hedy guarda todo en tu computadora:",
   "settings.dataHintBefore": "Para usar otra carpeta, abre Hedy con la variable",
   "settings.dataHintAfter":
     ". Los logins de suscripción viven en la carpeta oficial de cada cuenta; las API keys, en el llavero del sistema.",

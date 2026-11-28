@@ -58,7 +58,7 @@ describe("Teams", () => {
     const luis = within(card).getByText("Luis").closest("li")!;
     await user.click(within(luis).getByRole("button", { name: "Quitar" }));
     const dialog = screen.getByRole("dialog", { name: "¿Quitar a Luis del equipo?" });
-    expect(within(dialog).getByText(/acceso al repo en vuestro servidor git/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/acceso al repo en su servidor git/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Quitar a Luis" }));
     await waitFor(() => expect(within(card).queryByText("Luis")).toBeNull());
     expect(api.teamList[0]!.people.some((p) => p.name === "Luis")).toBe(false);

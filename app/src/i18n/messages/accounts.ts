@@ -97,7 +97,7 @@ const es = {
   "accounts.add.create": "Crear",
   "accounts.add.createAndSignIn": "Crear e iniciar sesión",
   "accounts.add.createAndSaveKey": "Crear y guardar key",
-  "accounts.add.alreadyHave": "Ya tienes una cuenta de {name} en este equipo.",
+  "accounts.add.alreadyHave": "Ya tienes una cuenta de {name} en esta computadora.",
   "accounts.add.useExisting": "Usar la sesión que ya existe en",
   "accounts.add.taken": " (ya la usa otra cuenta)",
   "accounts.add.colorLabel": "Color de la cuenta",
@@ -107,7 +107,7 @@ const es = {
   "accounts.kind.kimiApi": "API key de pago por uso",
   "accounts.kind.antigravity": "Tu cuenta personal de Google",
   "accounts.kind.antigravityWarning":
-    "Antigravity guarda la sesión en el llavero del sistema y no deja elegir carpeta: solo admite una cuenta por equipo.",
+    "Antigravity guarda la sesión en el llavero del sistema y no deja elegir carpeta: solo admite una cuenta por computadora.",
   "accounts.kind.geminiApi": "API key de Google AI Studio",
   "accounts.kind.geminiCli": "Code Assist Standard o Enterprise",
   "accounts.kind.geminiCliWarning":
