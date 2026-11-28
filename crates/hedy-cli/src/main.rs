@@ -202,6 +202,15 @@ fn run(cli: Cli) -> Result<ExitCode> {
             AccountCommand::Default { account, clear } => {
                 commands::set_default(&hedy, if clear { None } else { account.as_deref() })
             }
+            AccountCommand::Url {
+                account,
+                url,
+                clear,
+            } => commands::set_account_url(
+                &hedy,
+                &account,
+                if clear { None } else { url.as_deref() },
+            ),
         },
         Command::Memory { command } => match command.unwrap_or(MemoryCommand::List) {
             MemoryCommand::List => commands::memory_list(&hedy, &dir),

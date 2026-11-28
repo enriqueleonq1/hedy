@@ -13,6 +13,7 @@ use hedy_core::application::{
 use hedy_core::domain::PermissionMode;
 use hedy_core::domain::memory::USER_AUTHOR;
 use hedy_core::domain::permissions::BlockedFiles;
+use hedy_core::domain::plan_usage::KeyCheck;
 use hedy_core::domain::{
     Account, Category, ConfigFolder, Credentials, LoginState, Note, Phase, Project, PromptTemplate,
     Provider, Skill, SkillStatus, TaskState, UsageProblem, UsageSource, UsageWindow, WindowKind,
@@ -1048,6 +1049,9 @@ pub fn list_accounts(hedy: &Hedy) -> Result<()> {
                 Credentials::Subscription(ConfigFolder::Default) => {}
                 Credentials::ApiKey => {
                     details.push(tr!("llavero del sistema", "system keyring"));
+                    if let Ok(Some(url)) = hedy.own_api_url(&a) {
+                        details.push(url);
+                    }
                 }
             }
             if default.as_deref() == Some(a.id.as_str()) {
@@ -1095,6 +1099,9 @@ pub fn add_account(hedy: &Hedy, args: AddAccount) -> Result<()> {
         )));
     }
     mascot::print_beside(&s, Mood::Happy, &text);
+    if let Some(url) = &args.api_url {
+        hedy.set_account_api_url(account.id.as_str(), Some(url))?;
+    }
     if provider == Provider::Gemini && !api_key {
         println!(
             "{}",
@@ -1124,6 +1131,7 @@ pub fn login(hedy: &Hedy, id: &str) -> Result<()> {
                 "✔ API key saved in the system keyring."
             ))
         );
+        print_key_check(&s, &account, &hedy.check_api_key(id)?);
         return Ok(());
     }
     if let LoginState::LoggedIn { plan } = hedy.login_state(&account)? {
@@ -1184,6 +1192,49 @@ fn login_hint(provider: Provider) -> String {
         ),
         _ => tr!("Abriendo el login oficial…", "Opening the official login…"),
     }
+}
+
+/// What the free test call said about a key just saved.
+fn print_key_check(s: &Style, account: &Account, check: &KeyCheck) {
+    let provider = account.provider.display_name();
+    let line = match check {
+        KeyCheck::Works { balance: Some(b) } => {
+            let amount = format!("{:.2} {}", b.available, b.currency);
+            s.ok(tr!(
+                "✔ {provider} acepta la key · saldo {amount}",
+                "✔ {provider} accepts the key · balance {amount}"
+            ))
+        }
+        KeyCheck::Works { balance: None } => s.ok(tr!(
+            "✔ {provider} acepta la key.",
+            "✔ {provider} accepts the key."
+        )),
+        KeyCheck::Rejected { status } => {
+            let id = &account.id;
+            s.warn(tr!(
+                "{provider} rechazó la key (HTTP {status}). Revisa que esté entera y sea de esta dirección; se cambia con `hedy account url {id}`.",
+                "{provider} rejected the key (HTTP {status}). Check that it is complete and belongs to this address; change it with `hedy account url {id}`."
+            ))
+        }
+        KeyCheck::Unknown { detail } => s.muted(tr!(
+            "No se pudo comprobar la key ({detail}); se probará en la primera tarea.",
+            "Could not check the key ({detail}); the first task will try it."
+        )),
+    };
+    println!("{line}");
+}
+
+pub fn set_account_url(hedy: &Hedy, id: &str, url: Option<&str>) -> Result<()> {
+    let s = Style::for_stdout();
+    let account = hedy.set_account_api_url(id, url)?;
+    let label = account_label(&s, &account);
+    let now = hedy.api_url_of(&account)?;
+    println!(
+        "{} {}",
+        s.ok("✔"),
+        tr!("{label} llama a {now}", "{label} calls {now}")
+    );
+    Ok(())
 }
 
 fn read_api_key(account: &Account) -> Result<String> {

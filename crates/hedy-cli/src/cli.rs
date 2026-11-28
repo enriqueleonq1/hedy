@@ -629,6 +629,14 @@ fn help_texts() -> Vec<(&'static str, &'static str, String)> {
         ),
         (
             "account add",
+            "api_url",
+            tr!(
+                "Dirección propia de esta cuenta (p. ej. el GLM Coding Plan)",
+                "This account's own address (e.g. the GLM Coding Plan)"
+            ),
+        ),
+        (
+            "account add",
             "default_folder",
             tr!(
                 "Usa la carpeta que la CLI ya usa por defecto (p. ej. ~/.claude) en vez de crear una",
@@ -700,6 +708,30 @@ fn help_texts() -> Vec<(&'static str, &'static str, String)> {
             "account default",
             "clear",
             tr!("Quita la cuenta por defecto", "Remove the default account"),
+        ),
+        (
+            "account url",
+            "",
+            tr!(
+                "Dirección que llama una cuenta por API key (p. ej. el GLM Coding Plan o Kimi Code)",
+                "Set the address an API-key account calls (e.g. the GLM Coding Plan or Kimi Code)"
+            ),
+        ),
+        (
+            "account url",
+            "url",
+            tr!(
+                "p. ej. https://api.z.ai/api/coding/paas/v4",
+                "e.g. https://api.z.ai/api/coding/paas/v4"
+            ),
+        ),
+        (
+            "account url",
+            "clear",
+            tr!(
+                "Vuelve a la dirección del proveedor",
+                "Go back to the provider's address"
+            ),
         ),
         (
             "memory",
@@ -2230,6 +2262,14 @@ pub enum AccountCommand {
         #[arg(long)]
         clear: bool,
     },
+
+    Url {
+        account: String,
+        #[arg(required_unless_present = "clear", conflicts_with = "clear")]
+        url: Option<String>,
+        #[arg(long)]
+        clear: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -2647,6 +2687,8 @@ pub struct AddAccount {
     pub antigravity: bool,
     #[arg(long)]
     pub api: Option<Provider>,
+    #[arg(long, requires = "api")]
+    pub api_url: Option<String>,
     #[arg(long, conflicts_with = "api")]
     pub default_folder: bool,
     #[arg(long)]
