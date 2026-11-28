@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useAction } from "../api/context";
 import { Markdown } from "../components/Markdown";
 import { useToast } from "../components/ui/Toast";
-import { modKey } from "../components/palette/keys";
+import { useKeys } from "../screens/workspace/keys";
 import { useT } from "../i18n";
 import { lineRef, useReviewComments, type ReviewComment } from "./comments";
 import { CheckIcon, PencilIcon, RuleIcon, SendIcon, TrashIcon } from "./icons";
@@ -27,6 +27,7 @@ export function CommentComposer({
   onCancel: () => void;
 }) {
   const t = useT();
+  const keys = useKeys();
   const [text, setText] = useState(initial);
   const field = useRef<HTMLTextAreaElement>(null);
   const hint = useId();
@@ -69,7 +70,7 @@ export function CommentComposer({
       />
       <div className="rv-composer__actions">
         <span id={hint} className="rv-composer__hint">
-          {t("reviewer.composer.hint", { mod: modKey() })}
+          {t("reviewer.composer.hint", { keys: keys.submit })}
         </span>
         <button type="button" className="btn btn--ghost btn--small" onClick={onCancel}>
           {t("common.cancel")}
