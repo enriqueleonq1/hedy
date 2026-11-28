@@ -281,29 +281,16 @@ export function BoardRow({
             label
           )}
         </span>
-        <span aria-hidden>·</span>
-        <span className="board-row__project">{item.projectName}</span>
-        <span aria-hidden>·</span>
+        {/* Fields only when they have something to say: the "·" between them is drawn by the CSS. */}
+        {item.projectName && <span className="board-row__project">{item.projectName}</span>}
         <span className="board-row__who">
           <span className="dot" style={{ background: account?.color ?? DEFAULT_ACCOUNT_COLOR }} aria-hidden />
           {account?.name ?? task.account}
         </span>
-        <span aria-hidden>·</span>
-        <span>{item.agent}</span>
-        {task.mode === "project" && (
-          <>
-            <span aria-hidden>·</span>
-            <span>{t(PHASE_LABEL[item.phase])}</span>
-          </>
-        )}
-        <span aria-hidden>·</span>
+        {item.agent && <span>{item.agent}</span>}
+        {task.mode === "project" && <span>{t(PHASE_LABEL[item.phase])}</span>}
         <span>{time}</span>
-        {item.queued > 0 && (
-          <>
-            <span aria-hidden>·</span>
-            <span className="board-row__queued">{t("queue.count", { n: item.queued })}</span>
-          </>
-        )}
+        {item.queued > 0 && <span className="board-row__queued">{t("queue.count", { n: item.queued })}</span>}
         <WaitCountdown task={task} now={now} />
       </span>
     </button>
@@ -538,17 +525,11 @@ export function ProposalRow({
               <span aria-hidden>◇</span>
               {state}
             </span>
-            <span aria-hidden>·</span>
             <span className="board-row__project">{where}</span>
-            <span aria-hidden>·</span>
             <span>{t("activity.inbox.proposedBy", { author: author === "user" ? t("memory.note.you") : author })}</span>
-            <span aria-hidden>·</span>
             <span>{timeAgo(createdAt, t, now)}</span>
             {needsContext && entry.kind === "note" && entry.proposal.similar.length > 0 && (
-              <>
-                <span aria-hidden>·</span>
-                <span className="board-row__warn">{t("home.looksLike")}</span>
-              </>
+              <span className="board-row__warn">{t("home.looksLike")}</span>
             )}
           </span>
         </button>
@@ -581,10 +562,5 @@ function WaitCountdown({ task, now }: { task: ActivityItem["task"]; now: number 
   const left = wait.until ? formatCountdown(wait.until - now, t) : null;
   const text = wait.ready ? t("wait.boardReady") : left ? t("wait.board", { time: left }) : null;
   if (!text) return null;
-  return (
-    <>
-      <span aria-hidden>·</span>
-      <span className="board-row__wait">{text}</span>
-    </>
-  );
+  return <span className="board-row__wait">{text}</span>;
 }

@@ -66,7 +66,7 @@ describe("English", () => {
     setup(api);
     expect(await screen.findByRole("heading", { level: 1, name: "Hi, Alex!" })).toBeInTheDocument();
     expect(
-      await screen.findByText("7 things are waiting; you can answer them right here. Claude personal is already at 83 % (this week)."),
+      await screen.findByText("7 things are waiting; you can answer them right here. Claude personal is already at 83% (this week)."),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New task" })).toBeInTheDocument();
 
@@ -101,7 +101,7 @@ describe("English", () => {
     // The plans.
     const plans = screen.getByRole("region", { name: "Your plans" });
     expect(within(plans).getByRole("button", { name: "Accounts" })).toBeInTheDocument();
-    expect(within(plans).getByRole("meter", { name: "Claude trabajo: Current session (5 h) 34 %" })).toBeInTheDocument();
+    expect(within(plans).getByRole("meter", { name: "Claude trabajo: Current session (5 h) 34%" })).toBeInTheDocument();
     expect(within(plans).getByRole("button", { name: /^Claude personal/ })).toHaveTextContent(/This week · Resets (today|tomorrow|on .+) at .+$/);
     expect(within(plans).getByRole("button", { name: /^ChatGPT/ })).toHaveTextContent("No data");
     expect(await within(plans).findByRole("button", { name: /^Kimi/ })).toHaveTextContent("Pay as you go");
@@ -322,8 +322,9 @@ describe("English", () => {
     expect(within(limit).getByRole("button", { name: "Stop waiting" })).toBeInTheDocument();
     const failed = screen.getByRole("region", { name: "Stopped with an error (1)" });
     expect(within(failed).getByRole("button", { name: "See what happened" })).toBeInTheDocument();
-    const side = screen.getByRole("complementary", { name: "Your plans and what is running" });
-    expect(within(side).getByRole("heading", { name: "Running" })).toBeInTheDocument();
+    // The side keeps to the plans: what is running is its own filter.
+    const side = screen.getByRole("complementary", { name: "Your plans" });
+    expect(within(side).queryByRole("heading", { name: "Running" })).not.toBeInTheDocument();
     expect(spanishLeftovers()).toEqual([]);
 
     await user.click(screen.getByRole("radio", { name: /^Running\s*1$/ }));

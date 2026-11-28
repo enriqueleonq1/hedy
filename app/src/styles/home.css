@@ -8,23 +8,44 @@
 
 .home__body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-7); }
 .home__main { flex: 999 1 520px; min-width: 0; display: grid; gap: var(--space-4); }
-.home__side { flex: 1 1 260px; display: grid; gap: var(--space-4); }
+.home__side { flex: 1 1 248px; display: grid; gap: var(--space-4); }
 
 .home__filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.home__filters select { width: auto; min-height: 28px; padding-top: 0; padding-bottom: 0; font-size: var(--text-callout); }
-/* As tall as the pills; it takes the room left on their line, up to enough
-   for "Search tasks and pending items". */
-.home__search {
-  flex: 1 1 200px;
-  margin-left: auto;
-  min-width: 160px;
-  max-width: 260px;
+.home__filters .pills { gap: 6px; flex-wrap: nowrap; }
+
+/* The project filter: a native select dressed as one more pill, its chevron drawn over it. */
+.home__project { position: relative; display: inline-flex; align-items: center; min-width: 0; }
+.home__filters .home__project select {
+  appearance: none;
   width: auto;
+  max-width: 200px;
   height: 28px;
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 28px 0 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-callout);
+}
+.home__project .icon { position: absolute; right: 10px; color: var(--muted); pointer-events: none; }
+
+/* As tall as the pills; it takes the room left on their line. */
+.home__search {
+  position: relative;
+  flex: 1 1 140px;
+  display: flex;
+  align-items: center;
+  min-width: 120px;
+  max-width: 260px;
+  margin-left: auto;
+}
+.home__search .icon { position: absolute; left: 9px; width: 14px; height: 14px; color: var(--muted); pointer-events: none; }
+.home__search input {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px 0 28px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--ink);
   font-size: var(--text-callout);
@@ -37,7 +58,7 @@
   align-items: center;
   gap: 6px;
   min-height: 28px;
-  padding: 0 12px;
+  padding: 0 10px;
   background: transparent;
   color: var(--muted);
   font-weight: 500;
@@ -79,28 +100,21 @@
 .plan-row__pct--warn,
 .plan-row__pct--danger { color: var(--ink); }
 
-.home-mini {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 4px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--ink);
-  text-align: left;
-  cursor: pointer;
-}
-.home-mini:hover { background: var(--panel-2); }
-.home-mini .dot { width: 7px; height: 7px; }
-.home-mini__text { display: grid; min-width: 0; }
-.home-mini__title { font-size: var(--text-callout); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dot--activity { background: var(--activity); }
-
 /* One meter for every usage figure. */
 .meter { display: block; height: 4px; border-radius: var(--radius-pill); background: var(--line); overflow: hidden; }
 .meter__fill { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--muted); }
 .meter--warn .meter__fill { background: var(--warning); }
 .meter--danger .meter__fill { background: var(--danger); }
-.plan-row__retry { margin: -2px 0 6px 10px; }
+/* The board while it loads: the outline of three rows, breathing (still with reduced motion). */
+.board-loading { display: grid; gap: var(--space-3); }
+.board-loading__row { display: grid; gap: 8px; padding: 16px var(--space-4) 16px 36px; }
+.board-loading__row + .board-loading__row { border-top: 1px solid var(--line); }
+.board-loading__line { display: block; width: 62%; height: 10px; border-radius: var(--radius-pill); background: var(--line); animation: board-loading 1.4s ease-in-out infinite; }
+.board-loading__line--short { width: 38%; height: 8px; }
+@keyframes board-loading { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .board-loading__line { animation: none; } }
+
+/* A plan that could not be read: "Reintentar" takes the figure's place, at the end of its name's line. */
+.home-card__list > li { position: relative; }
+.home-card__list .plan-row__retry { position: absolute; top: 0; right: 0; }
+.home-card__list > li:has(> .plan-row__retry) .plan-row__name { padding-right: 88px; }
