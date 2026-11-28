@@ -6,8 +6,9 @@ const es = {
   "onboarding.hello": "Hola, soy Hedy.",
   "onboarding.tagline": "Tus IAs de programación y tus cuentas, en un solo lugar.",
   "onboarding.start": "Empezar",
-  "onboarding.privacy": "Todo se queda en tu equipo: sin servidores ni telemetría.",
+  "onboarding.privacy": "Todo se queda en tu computadora: sin servidores ni telemetría.",
   "onboarding.step": "Paso {current} de {total}",
+  "onboarding.tryIt": "Ejemplo · pruébalo",
   "onboarding.mascotHello": "Hedy, la mascota de lava, sonríe y te saluda",
 
   "onboarding.concept.eyebrow": "Así funciona",
@@ -30,7 +31,7 @@ const es = {
 
   "onboarding.accounts.eyebrow": "Tus cuentas",
   "onboarding.accounts.title": "Conecta tus IAs",
-  "onboarding.accounts.body": "Esto es lo que encontramos en tu equipo. Puedes agregar más cuentas cuando quieras.",
+  "onboarding.accounts.body": "Esto es lo que encontramos en tu computadora. Puedes agregar más cuentas cuando quieras.",
   "onboarding.accounts.searching": "Buscando las apps de tus IAs…",
   "onboarding.accounts.loginWindow": "Iniciar sesión · ChatGPT",
   "onboarding.accounts.continueWith": "Continúa con tu cuenta de ChatGPT",
@@ -38,7 +39,7 @@ const es = {
   "onboarding.accounts.loggedIn": "✓ Sesión iniciada. Ya puedes volver a Hedy.",
   "onboarding.accounts.privacy":
     "Hedy nunca ve tus contraseñas ni tus tokens. Cada cuenta inicia sesión con la app oficial de su empresa y guarda la sesión en su propia carpeta.",
-  "onboarding.accounts.sessionFound": "Ya tienes la sesión abierta en este equipo",
+  "onboarding.accounts.sessionFound": "Ya tienes la sesión abierta en esta computadora",
   "onboarding.accounts.installedNoSession": "Instalado · sin sesión",
   "onboarding.accounts.installed": "Instalado",
   "onboarding.accounts.notInstalled": "No instalado",
@@ -106,6 +107,7 @@ const en: Record<keyof typeof es, string> = {
   "onboarding.start": "Get started",
   "onboarding.privacy": "Everything stays on your computer: no servers, no telemetry.",
   "onboarding.step": "Step {current} of {total}",
+  "onboarding.tryIt": "Example · try it",
   "onboarding.mascotHello": "Hedy, the lava mascot, smiles and says hi",
 
   "onboarding.concept.eyebrow": "How it works",

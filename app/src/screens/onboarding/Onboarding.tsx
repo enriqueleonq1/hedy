@@ -14,7 +14,7 @@ import { AddProjectDialog, useAddProject } from "../accounts/AddProjectDialog";
 
 const STEPS = 6;
 const READY = STEPS - 1;
-const VERSION = "0.1";
+const VERSION = __APP_VERSION__;
 
 /** How each CLI is shown, its dot color and where to get it. */
 const CLIS: Record<ProviderId, { name: string; color: string; install: string }> = {
@@ -388,13 +388,10 @@ function AccountsText({ heading, overview }: HeadingRef & { overview: Overview }
                   {d.login.state === "loggedIn" ? t("onboarding.accounts.useSession") : t("onboarding.accounts.logIn")}
                 </Button>
               ) : (
-                <button
-                  type="button"
-                  className="link-button"
-                  onClick={() => void api.openLink(CLIS[d.provider].install)}
-                >
+                <Button small onClick={() => void api.openLink(CLIS[d.provider].install)}>
                   {t("onboarding.accounts.howToInstall")}
-                </button>
+                  <span aria-hidden> ↗</span>
+                </Button>
               )}
             </li>
           );
@@ -416,6 +413,7 @@ function SafetyIllustration() {
   const [answer, setAnswer] = useState<"allow" | "reject" | null>(null);
   return (
     <div className="onboarding__stack">
+      <TryIt />
       <div className="permission-card onboarding__permission">
         <h3>{t("onboarding.safety.cardTitle")}</h3>
         <code className="permission-card__what">{t("onboarding.safety.file")}</code>
@@ -484,6 +482,7 @@ function MemoryIllustration() {
   const [result, setResult] = useState<"saved" | "discarded" | null>(null);
   return (
     <div className="onboarding__stack onboarding__stack--notes">
+      <TryIt />
       <SampleNote text="onboarding.memory.note1" category="decision" uses={23} />
       <SampleNote text="onboarding.memory.note2" category="convention" uses={31} />
       <div className="note note--proposed">
@@ -523,6 +522,12 @@ function MemoryIllustration() {
       </div>
     </div>
   );
+}
+
+/** Over an illustration whose buttons answer: an example to try, not the real thing. */
+function TryIt() {
+  const t = useT();
+  return <span className="onboarding__label onboarding__try">{t("onboarding.tryIt")}</span>;
 }
 
 function SampleNote({ text, category, uses }: { text: MessageKey; category: "decision" | "convention"; uses: number }) {
@@ -572,8 +577,6 @@ function ReadyStep({
         <button type="button" className="link-button" onClick={onBack}>
           ← {t("common.back")}
         </button>
-        <Progress step={READY} />
-        <span className="onboarding__spacer" />
       </header>
       <main className="onboarding__center">
         <Mascot color={color} state="done" size={220} label={t("onboarding.mascotDone")} />
@@ -593,7 +596,11 @@ function ReadyStep({
           </Button>
         </div>
       </main>
-      <footer className="onboarding__privacy small muted">{t("onboarding.ready.later")}</footer>
+      {/* The dots stay at the bottom, where the tour has them. */}
+      <footer className="onboarding__ready-foot">
+        <Progress step={READY} />
+        <p className="small muted">{t("onboarding.ready.later")}</p>
+      </footer>
       {adding.path && (
         <AddProjectDialog
           overview={overview}

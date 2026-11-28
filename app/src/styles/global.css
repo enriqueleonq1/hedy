@@ -2387,7 +2387,6 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
 .onboarding__welcome { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding: 28px 40px; }
 .onboarding__brand { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .onboarding__wordmark { display: inline-flex; align-items: center; gap: 10px; font: 800 22px var(--font-brand); }
-.onboarding__spacer { width: 64px; }
 .onboarding__center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; text-align: center; padding: 24px 0; }
 .onboarding__intro { display: grid; gap: 12px; justify-items: center; }
 .onboarding__intro p { font-size: var(--text-title); line-height: 1.5; color: var(--muted); max-width: 560px; }
@@ -2396,6 +2395,8 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
 .onboarding__cta { min-height: 52px; padding: 0 26px; font-size: var(--text-headline); display: inline-flex; align-items: center; gap: 10px; }
 .onboarding__privacy { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .onboarding__ready-actions { justify-content: center; }
+.onboarding__ready-foot { display: grid; justify-items: center; gap: var(--space-4); }
+.onboarding__try { align-self: flex-start; }
 
 /* The welcome mascot arrives with a small bounce. */
 .onboarding__enter { animation: onboarding-enter 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) both; transform-origin: 50% 100%; }
