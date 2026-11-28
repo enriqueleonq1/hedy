@@ -364,3 +364,21 @@
 @media (prefers-reduced-motion: reduce) {
   .plan-figure--busy { animation: none; opacity: 0.7; }
 }
+
+/* ---------------------------------------------------------------- toasts */
+
+/* Top center, dropping in: the bottom right holds the composer's send button
+   and the panels' controls, which a toast must not cover. */
+.toasts {
+  top: 12px;
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  width: max-content;
+  max-width: min(480px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  justify-items: center;
+}
+.toast { align-items: center; animation-name: toast-drop; }
+.toast__text { min-width: 0; overflow-wrap: anywhere; }
+@keyframes toast-drop { from { opacity: 0; transform: translateY(-6px); } }
