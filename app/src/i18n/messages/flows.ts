@@ -2,6 +2,8 @@
 // the selected step and running a flow.
 
 const es = {
+  "flows.frame.add": "Agregar objetivo y reglas",
+  "flows.loadError": "No se pudieron cargar los flujos.",
   "flows.picker.label": "Flujo",
   "flows.picker.templates": "Plantillas de Hedy",
   "flows.picker.project": "De este proyecto",
@@ -27,7 +29,6 @@ const es = {
   "flows.status.saved": "Guardado",
   "flows.status.saving": "Guardando…",
   "flows.status.unsaved": "Cambios sin guardar",
-  "flows.status.template": "Plantilla · solo lectura",
   "flows.issues.count": "{count} por resolver",
   "flows.note.reviewers": "{count} revisores de IA: más de uno suele gastar más sin mejorar el resultado",
   "flows.value.heavy": "En tus últimas {runs} tareas con este flujo se gastó {ratio}× lo de una tarea con un solo agente, y aceptaste {accepted} de {runs} (con un agente, {aloneAccepted} de {aloneRuns}).",
@@ -190,6 +191,8 @@ const es = {
 };
 
 const en: Record<keyof typeof es, string> = {
+  "flows.frame.add": "Add a goal and rules",
+  "flows.loadError": "Couldn't load the flows.",
   "flows.picker.label": "Flow",
   "flows.picker.templates": "Hedy's templates",
   "flows.picker.project": "This project's",
@@ -215,7 +218,6 @@ const en: Record<keyof typeof es, string> = {
   "flows.status.saved": "Saved",
   "flows.status.saving": "Saving…",
   "flows.status.unsaved": "Unsaved changes",
-  "flows.status.template": "Template · read-only",
   "flows.issues.count": "{count} to fix",
   "flows.note.reviewers": "{count} AI reviewers: more than one tends to cost more without a better result",
   "flows.value.heavy": "Over your last {runs} tasks with this flow it spent {ratio}× a task with one agent, and you accepted {accepted} of {runs} (one agent: {aloneAccepted} of {aloneRuns}).",

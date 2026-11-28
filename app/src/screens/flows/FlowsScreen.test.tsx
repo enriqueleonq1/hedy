@@ -67,15 +67,31 @@ describe("A project's flows", () => {
     // No flow of its own: the first template opens.
     await step("Programador con tests");
     expect(picker()).toHaveTextContent("Esencial");
-    expect(screen.getByText("Es una plantilla de Hedy. Duplícala para cambiarla.")).toBeInTheDocument();
+    // Said once, beside its fields; one way to duplicate it.
+    expect(within(panel()).getByRole("note")).toHaveTextContent("Es una plantilla de Hedy. Duplícala para cambiarla.");
     expect(screen.queryByRole("button", { name: "Agregar paso" })).not.toBeInTheDocument();
-    await user.click(screen.getAllByRole("button", { name: "Duplicar para editar" })[0]!);
+    expect(saveState()).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Duplicar para editar" }));
     expect(saveState()).toHaveTextContent("Cambios sin guardar");
     await user.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(saveState()).toHaveTextContent("Guardado"));
     const mine = (await api.flows(HEDY)).filter((f) => f.scope === "project");
     expect(mine.map((f) => f.flow.name)).toEqual(["Esencial (copia)"]);
     expect(window.location.hash).toBe(`${flowsOf(HEDY)}&${encodeURIComponent(mine[0]!.key)}`);
+  });
+
+  it("says when the flows did not load, with nothing to save or run, and tries again", async () => {
+    const api = MockApi.withSampleData();
+    const real = api.flows.bind(api);
+    let fail = true;
+    api.flows = (project) => (fail ? Promise.reject("sin disco") : real(project));
+    const { user } = await setup(flowsOf(HEDY), api);
+    expect(await screen.findByText("No se pudieron cargar los flujos.", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ejecutar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Guardar" })).not.toBeInTheDocument();
+    fail = false;
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await step("Programador con tests")).toBeInTheDocument();
   });
 
   it("adds a step after the selected one, edits it in the panel, and undoes it", async () => {

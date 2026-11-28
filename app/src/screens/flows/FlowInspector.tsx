@@ -45,12 +45,15 @@ export function FlowInspector({
   projectAccount,
   issues,
   readOnly,
+  readOnlyNote,
   scope,
   onChange,
   onSelect,
   onRemove,
 }: {
   flow: Flow;
+  /** Why the flow cannot change here (a template, a team's flow), over every panel. */
+  readOnlyNote?: string;
   scope?: FlowScope;
   selection: Selection;
   roles: RoleDef[];
@@ -73,10 +76,15 @@ export function FlowInspector({
       : undefined;
   return (
     <aside
-      className="flow-inspector"
+      className={`flow-inspector${readOnly ? " flow-inspector--readonly" : ""}`}
       aria-label={useT()("flows.inspector")}
       onPointerDown={(e) => e.stopPropagation()}
     >
+      {readOnlyNote && (
+        <p className="flow-inspector__readonly" role="note">
+          {readOnlyNote}
+        </p>
+      )}
       {node ? (
         <StepPanel
           key={node.id}
