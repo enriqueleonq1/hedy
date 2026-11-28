@@ -4,15 +4,17 @@ import { useQuery } from "@tanstack/react-query";
 import { useT, type LanguageSetting, type MessageKey } from "../i18n";
 import type { SettingsSection } from "../components/Layout";
 
-import { OVERVIEW_KEY, useAction, useApi } from "../api/context";
+import { errorMessage, OVERVIEW_KEY, useAction, useApi } from "../api/context";
 import { useTerminals } from "../components/Terminal/TerminalProvider";
 import { Button } from "../components/ui/Button";
-import type { CheckLevel, CliProviderId, Overview, SettingKey, ThemeSetting } from "../api/types";
+import type { Account, Check, CheckLevel, CliProviderId, Overview, SettingKey, ThemeSetting } from "../api/types";
 import { Mascot, MASCOT_STATE_LABEL, type MascotState } from "../components/Mascot/Mascot";
 import { ACTIVITY_LABEL, ACTIVITY_WORDS, WORKING_ACTIVITIES } from "../components/Mascot/activity";
 import { ColorPicker, Field, Segmented, Switch } from "../components/ui/controls";
+import { EmptyState } from "../components/ui/EmptyState";
 import { DEFAULT_ACCOUNT_COLOR } from "../theme/tokens";
 import { AccountsScreen } from "./accounts/AccountsScreen";
+import { ApiKeyDialog } from "./accounts/ApiKeyDialog";
 import { SyncSection } from "./sync/SyncSection";
 import { TeamsSection } from "./team/TeamsSection";
 import { TemplatesSection } from "./templates/TemplatesSection";
@@ -334,16 +336,16 @@ function AdvancedSection({ overview, onAccounts }: { overview: Overview; onAccou
         ))}
       </section>
 
-      <Diagnosis />
+      <Diagnosis overview={overview} />
 
       <section className="card settings__section">
         <h2>{t("settings.apis")}</h2>
-        <p className="hint">
-          {t("settings.apiPointer")}{" "}
-          <button type="button" className="link-button" onClick={onAccounts}>
+        <p className="hint">{t("settings.apiPointer")}</p>
+        <div>
+          <Button small onClick={onAccounts}>
             {t("settings.apiPointerLink")}
-          </button>
-        </p>
+          </Button>
+        </div>
       </section>
 
       <section className="card settings__section">
@@ -372,11 +374,17 @@ const LEVEL_LABEL: Record<CheckLevel, MessageKey> = {
  * since Hedy was checked with it shows here, not on the home screen), plus
  * any other warning or problem it found.
  */
-function Diagnosis() {
+function Diagnosis({ overview }: { overview: Overview }) {
   const api = useApi();
   const t = useT();
-  const doctor = useQuery({ queryKey: ["doctor"], queryFn: () => api.doctor(), staleTime: 10 * 60_000 }).data;
-  const checks = doctor?.checks.filter((c) => c.area === "cli" || c.level === "warning" || c.level === "error");
+  const terminals = useTerminals();
+  const [keyFor, setKeyFor] = useState<Account | null>(null);
+  const doctor = useQuery({ queryKey: ["doctor"], queryFn: () => api.doctor(), staleTime: 10 * 60_000 });
+  const checks = doctor.data?.checks.filter((c) => c.area === "cli" || c.level === "warning" || c.level === "error");
+  // An account's check names it "Name (id)" and fixes it with a command: here,
+  // its name and the button that does the same.
+  const accountOf = (c: Check) =>
+    c.area === "account" ? overview.accounts.find((a) => c.subject === `${a.name} (${a.id})`) : undefined;
   return (
     <section className="card settings__section">
       <h2>{t("settings.doctor")}</h2>
@@ -386,20 +394,45 @@ function Diagnosis() {
       </p>
       {checks ? (
         <ul className="diagnosis" aria-label={t("settings.doctor.list")}>
-          {checks.map((c) => (
-            <li key={`${c.area}-${c.subject}`} className="diagnosis__row">
-              <span className={`diagnosis__dot diagnosis__dot--${c.level}`} role="img" aria-label={t(LEVEL_LABEL[c.level])} />
-              <span className="diagnosis__subject">{c.subject}</span>
-              <span className={`diagnosis__message${c.level === "ok" || c.level === "info" ? " muted" : ""}`}>
-                {c.message}
-                {c.fix && <span className="mono diagnosis__fix">{c.fix}</span>}
-              </span>
-            </li>
-          ))}
+          {checks.map((c) => {
+            const account = accountOf(c);
+            const login = account && c.fix === `hedy account login ${account.id}` ? account : undefined;
+            return (
+              <li key={`${c.area}-${c.subject}`} className="diagnosis__row">
+                <span className={`diagnosis__dot diagnosis__dot--${c.level}`} role="img" aria-label={t(LEVEL_LABEL[c.level])} />
+                <span className="diagnosis__subject">{account?.name ?? c.subject}</span>
+                <span className={`diagnosis__message${c.level === "ok" || c.level === "info" ? " muted" : ""}`}>
+                  {c.message}
+                  {c.fix && !login && <span className="mono diagnosis__fix">{c.fix}</span>}
+                </span>
+                {login && (
+                  <Button
+                    small
+                    className="diagnosis__action"
+                    onClick={() =>
+                      login.kind === "apiKey"
+                        ? setKeyFor(login)
+                        : terminals.open({ kind: "login", account: login.id }, `Login · ${login.name}`)
+                    }
+                  >
+                    {login.kind === "apiKey" ? t("accounts.card.saveKey") : t("accounts.card.signIn")}
+                  </Button>
+                )}
+              </li>
+            );
+          })}
         </ul>
+      ) : doctor.isError ? (
+        <EmptyState
+          error
+          title={t("settings.doctor.error")}
+          text={errorMessage(doctor.error, t)}
+          onRetry={() => void doctor.refetch()}
+        />
       ) : (
         <p className="small muted">{t("settings.doctor.checking")}</p>
       )}
+      {keyFor && <ApiKeyDialog account={keyFor} onClose={() => setKeyFor(null)} />}
     </section>
   );
 }

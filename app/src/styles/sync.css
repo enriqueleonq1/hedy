@@ -74,7 +74,7 @@ p.sync__titles { margin: 0; }
 .sync-hero--pending .sync-hero__mark { background: var(--selection); color: var(--muted); }
 .sync-hero__text { display: grid; gap: 3px; flex: 1; min-width: 0; }
 .sync-hero__text strong { font-size: var(--text-headline); font-weight: 600; color: var(--ink); }
-.sync-hero__text .mono { font-size: var(--text-caption); }
+.sync-hero__text .mono { font-size: var(--text-caption); white-space: nowrap; }
 .sync-hero__error { color: var(--danger); overflow-wrap: anywhere; }
 
 /* A failure in plain words, with git's message behind "Detalles". */

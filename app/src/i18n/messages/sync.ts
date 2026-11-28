@@ -6,6 +6,7 @@ const es = {
   "sync.title": "Sincronización",
   "sync.tagline": "Tu Hedy, igual en todas tus computadoras.",
   "sync.off": "Desactivada",
+  "sync.reading": "Leyendo el estado…",
   "sync.loadError": "No se pudo leer el estado de la sincronización",
   "sync.loadErrorText": "Puede ser algo pasajero: vuelve a intentarlo.",
   "sync.offText":
@@ -172,6 +173,7 @@ const en: Record<keyof typeof es, string> = {
   "sync.title": "Sync",
   "sync.tagline": "Your Hedy, the same on every computer.",
   "sync.off": "Off",
+  "sync.reading": "Reading the state…",
   "sync.loadError": "Couldn't read the sync status",
   "sync.loadErrorText": "It may pass: try again.",
   "sync.offText":

@@ -80,14 +80,21 @@ function SyncOff({ loading, onSetup, onJoin }: { loading: boolean; onSetup: () =
         {!loading && <span className="sync__pill">{t("sync.off")}</span>}
       </div>
       <p className="muted small">{t("sync.offText")}</p>
-      <div className="row">
-        <Button variant="primary" disabled={loading} onClick={onSetup}>
-          {t("sync.setUp")}
-        </Button>
-        <button type="button" className="sync-link" disabled={loading} onClick={onJoin}>
-          {t("sync.joinLink")}
-        </button>
-      </div>
+      {/* While reading, no disabled "Configurar": it would look set up already, or broken. */}
+      {loading ? (
+        <p className="small muted" role="status">
+          {t("sync.reading")}
+        </p>
+      ) : (
+        <div className="row">
+          <Button variant="primary" onClick={onSetup}>
+            {t("sync.setUp")}
+          </Button>
+          <button type="button" className="sync-link" onClick={onJoin}>
+            {t("sync.joinLink")}
+          </button>
+        </div>
+      )}
     </>
   );
 }
@@ -124,7 +131,8 @@ function SyncOn({ status }: { status: SyncStatus }) {
         </div>
         {/* A failure has its own "Reintentar" below. */}
         {!status.lastError && (
-          <Button variant="primary" disabled={now.isPending} onClick={() => now.mutate()}>
+          // It syncs on its own: by hand is secondary, a conflict's choice is the one primary.
+          <Button disabled={now.isPending} onClick={() => now.mutate()}>
             {t("sync.now")}
           </Button>
         )}

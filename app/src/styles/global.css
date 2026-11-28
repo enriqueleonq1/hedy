@@ -1196,7 +1196,7 @@ input[type="radio"]:disabled { opacity: 0.5; cursor: not-allowed; }
 .disclosure--quiet { min-height: 28px; margin-top: -8px; color: var(--muted); font-weight: 500; font-size: var(--text-mono); }
 .disclosure--quiet:hover { color: var(--ink); }
 .diagnosis { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.diagnosis__row { display: grid; grid-template-columns: auto minmax(110px, 160px) minmax(0, 1fr); align-items: baseline; gap: 10px; font-size: var(--text-callout); }
+.diagnosis__row { display: grid; grid-template-columns: auto minmax(110px, 160px) minmax(0, 1fr) auto; align-items: baseline; gap: 10px; font-size: var(--text-callout); }
 .diagnosis__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); transform: translateY(-1px); }
 .diagnosis__dot--ok { background: var(--success); }
 .diagnosis__dot--warning { background: var(--warning); }
@@ -1204,6 +1204,7 @@ input[type="radio"]:disabled { opacity: 0.5; cursor: not-allowed; }
 .diagnosis__subject { font-weight: 600; }
 .diagnosis__message { min-width: 0; overflow-wrap: anywhere; }
 .diagnosis__fix { display: block; margin-top: 2px; color: var(--muted); }
+.diagnosis__action { align-self: center; }
 .settings__color-row { padding: 6px 0; border-bottom: 1px solid var(--line); }
 
 .mascot-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-3); padding: var(--space-2) 0; }
@@ -1958,12 +1959,25 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
 }
 
 .template-row__main { flex: 1; min-width: 0; display: grid; gap: 4px; }
-.template-row__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.template-row__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.template-row__meta { color: var(--muted); font-size: var(--text-caption); }
 .template-row__text { margin: 0; color: var(--muted); font-size: var(--text-callout); white-space: pre-wrap; overflow-wrap: anywhere; }
-.template-row__actions { display: flex; gap: 4px; flex: none; }
+/* The row's actions show on hover or focus (always where there is no hover). */
+.template-row__actions { display: flex; gap: 4px; flex: none; opacity: 0; transition: opacity 0.12s ease; }
+.template-row:hover .template-row__actions,
+.template-row:focus-within .template-row__actions,
+.template-row__actions:has(.btn--armed) { opacity: 1; }
+@media (hover: none) { .template-row__actions { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .template-row__actions { transition: none; } }
+.templates__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+.templates__tools { display: flex; flex: none; gap: var(--space-2); }
+
+/* A quiet label that is not a control: a template's project, for instance. */
+.tag { display: inline-block; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--panel); color: var(--muted); font-size: var(--text-caption); font-weight: 500; white-space: nowrap; }
 
 @media (max-width: 640px) {
   .template-row { flex-direction: column; }
+  .templates__head { flex-direction: column; }
 }
 
 .side-panel {
