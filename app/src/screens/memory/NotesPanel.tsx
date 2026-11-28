@@ -51,7 +51,8 @@ export function NotesPanel({ overview, project, query }: { overview: Overview; p
   return (
     <>
       <div className="memory__panel-tools">
-        <Button variant="primary" onClick={() => setAdding(true)}>
+        {/* Only once the notes are there: a failed load has nowhere to put one. */}
+        <Button variant="primary" disabled={!memory.data} onClick={() => setAdding(true)}>
           {t("memory.newNoteButton")}
         </Button>
       </div>
@@ -83,7 +84,7 @@ export function NotesPanel({ overview, project, query }: { overview: Overview; p
               ) : (
                 <>
                   {team && layer !== "mine" && <TeamNotes team={team} notes={teamNotes} layer={layer} />}
-                  {(!team || layer === "all" || layer === "mine") && <Groups project={project} view={memory.data} />}
+                  {(!team || layer === "all" || layer === "mine") && <Groups project={project} view={memory.data} onAdd={() => setAdding(true)} />}
                 </>
               )}
             </div>
@@ -138,7 +139,7 @@ function Contradiction({ project, a, b }: { project: string; a: Note; b: Note })
   );
 }
 
-function Groups({ project, view }: { project: string; view: MemoryView }) {
+function Groups({ project, view, onAdd }: { project: string; view: MemoryView; onAdd: () => void }) {
   const own = view.notes.filter((n) => n.project !== null);
   const global = view.notes.filter((n) => n.project === null);
   const empty = view.notes.length === 0;
@@ -175,10 +176,15 @@ function Groups({ project, view }: { project: string; view: MemoryView }) {
         </section>
       )}
       {empty && (
-        <div className="empty">
-          <p>{t("memory.empty")}</p>
-          <p className="hint">{t("memory.emptyHint")}</p>
-        </div>
+        <EmptyState
+          title={t("memory.empty")}
+          text={t("memory.emptyHint")}
+          actions={
+            <Button variant="primary" onClick={onAdd}>
+              {t("memory.newNoteButton")}
+            </Button>
+          }
+        />
       )}
     </>
   );

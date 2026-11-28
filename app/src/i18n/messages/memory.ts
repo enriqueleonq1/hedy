@@ -1,13 +1,14 @@
 // A project's memory: notes, proposals, contradictions and who reads it.
 
 const es = {
+  "memory.hub.seeNotes": "Ver las notas",
+  "memory.hub.searchPlaceholder": "Busca en las notas o pregúntale algo a tu memoria",
   "memory.hub.title": "Memoria",
-  "memory.hub.projectTitle": "Memoria de {name}",
   "memory.hub.subtitle": "Notas: hechos y reglas. Habilidades: pasos para hacer algo. Todo se guarda en tu computadora.",
   "memory.hub.for": "Para",
   "memory.hub.forAll": "Todo",
   "memory.hub.ask": "Pregunta o busca en tu memoria",
-  "memory.hub.askPlaceholder": "Pregunta o busca… (Enter pregunta)",
+  "memory.hub.askPlaceholder": "Pregúntale algo a tu memoria",
   "memory.hub.tabs": "Secciones de la memoria",
   "memory.hub.pickNotes": "Las notas viven en cada proyecto. Elige uno:",
   "memory.hub.noProjects": "A\u00fan no hay proyectos",
@@ -94,13 +95,14 @@ const es = {
 };
 
 const en: Record<keyof typeof es, string> = {
+  "memory.hub.seeNotes": "See the notes",
+  "memory.hub.searchPlaceholder": "Search the notes or ask your memory something",
   "memory.hub.title": "Memory",
-  "memory.hub.projectTitle": "{name} memory",
   "memory.hub.subtitle": "Notes: facts and rules. Skills: steps to do something. Everything stays on your computer.",
   "memory.hub.for": "For",
   "memory.hub.forAll": "Everything",
   "memory.hub.ask": "Ask or search your memory",
-  "memory.hub.askPlaceholder": "Ask or search… (Enter asks)",
+  "memory.hub.askPlaceholder": "Ask your memory something",
   "memory.hub.tabs": "Memory sections",
   "memory.hub.pickNotes": "Notes live in each project. Pick one:",
   "memory.hub.noProjects": "No projects yet",

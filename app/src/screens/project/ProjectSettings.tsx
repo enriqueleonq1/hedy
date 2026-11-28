@@ -50,25 +50,16 @@ export function ProjectSettings({
 
   return (
     <div className="screen project-settings">
-      <div className="project-settings__head">
-        <button type="button" className="link-button project-settings__back" onClick={() => onNavigate?.({ screen: "workspace", project: path })}>
-          <span aria-hidden>← </span>
-          {t("projectSettings.back", { name: project.name })}
-        </button>
-        <ProjectHead
-          name={project.name}
-          title={t("projectSettings.title", { name: project.name })}
-          path={path}
-          current="settings"
-          onTab={(tab) => onNavigate?.(projectTabView(tab, path))}
-        />
+      {/* The same head as the project's other tabs: the tabs are the way back. */}
+      <ProjectHead name={project.name} path={path} current="settings" onTab={(tab) => onNavigate?.(projectTabView(tab, path))} />
+      <div className="project-settings__cards">
+        <AccountCard project={project} overview={overview} />
+        <WorkingCard project={project} more={<StepsFields project={project} overview={overview} />} />
+        <GeneralCard project={project} />
+        <BlockedFilesCard project={project} />
+        <MemoryHomeCard project={path} />
+        <DangerCard project={project} onRemoved={() => onNavigate?.({ screen: "welcome" })} />
       </div>
-      <AccountCard project={project} overview={overview} />
-      <WorkingCard project={project} more={<StepsFields project={project} overview={overview} />} />
-      <GeneralCard project={project} />
-      <BlockedFilesCard project={project} />
-      <MemoryHomeCard project={path} />
-      <DangerCard project={project} onRemoved={() => onNavigate?.({ screen: "welcome" })} />
     </div>
   );
 }

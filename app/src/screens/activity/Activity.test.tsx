@@ -380,7 +380,7 @@ describe("Inicio's board", () => {
     expect(within(like).queryByRole("button", { name: "Aprobar" })).not.toBeInTheDocument();
     expect(within(like).queryByRole("button", { name: "Rechazar" })).not.toBeInTheDocument();
     await user.click(within(like).getByRole("button", { name: "Ver y decidir" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Memoria de hedy" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "hedy" })).toBeInTheDocument();
     expect(window.location.hash).toBe(`#m=${encodeURIComponent("/code/hedy")}&pending`);
     expect(screen.getByRole("tab", { name: /^Por aprobar/ })).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByText("Los precios se guardan en USD")).toBeInTheDocument();
@@ -587,7 +587,7 @@ describe("Inicio's board", () => {
     const { user } = setup();
     const needs = await screen.findByRole("region", { name: NEEDS }, SLOW);
     await user.click(within(needs).getByRole("button", { name: /^agregar-endpoint/ }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Memoria de hedy" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "hedy" })).toBeInTheDocument();
     expect(window.location.hash).toBe(`#m=${encodeURIComponent("/code/hedy")}&pending`);
     expect(screen.getByRole("tab", { name: /^Por aprobar/ })).toHaveAttribute("aria-selected", "true");
   });

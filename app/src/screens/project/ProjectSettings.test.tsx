@@ -101,10 +101,10 @@ describe("A project's settings", () => {
     await waitFor(async () => expect((await projectOf(api, HEDY)).blockedFiles).toContain("secretos.yml"));
   });
 
-  it("has the project's tabs and a way back to it", async () => {
+  it("has the project's tabs, the way back to it", async () => {
     const { api, user } = await setup();
     const editor = vi.spyOn(api, "openInEditor");
-    const heading = await screen.findByRole("heading", { level: 1, name: "Ajustes de hedy" }, { timeout: 5000 });
+    const heading = await screen.findByRole("heading", { level: 1, name: "hedy" }, { timeout: 5000 });
     const head = heading.closest("header") as HTMLElement;
     const tabs = within(head).getByRole("navigation", { name: "Secciones del proyecto" });
     expect(within(tabs).getByRole("button", { name: "Ajustes" })).toHaveAttribute("aria-current", "page");
@@ -114,9 +114,11 @@ describe("A project's settings", () => {
     await user.click(within(tabs).getByRole("button", { name: "Resumen" }));
     expect(window.location.hash).toBe(`#s=${encodeURIComponent(HEDY)}`);
     history.back();
-    await screen.findByRole("heading", { level: 1, name: "Ajustes de hedy" });
+    // Every tab has the same head: back on Ajustes once its tab is the current one.
+    const nav = () => screen.getByRole("navigation", { name: "Secciones del proyecto" });
+    await waitFor(() => expect(within(nav()).getByRole("button", { name: "Ajustes" })).toHaveAttribute("aria-current", "page"));
 
-    await user.click(screen.getByRole("button", { name: "Volver a hedy" }));
+    await user.click(within(nav()).getByRole("button", { name: "Tareas" }));
     expect(window.location.hash).toBe(`#p=${encodeURIComponent(HEDY)}`);
     expect(await screen.findByRole("heading", { level: 1, name: "hedy" })).toBeInTheDocument();
   });
@@ -125,7 +127,7 @@ describe("A project's settings", () => {
     const { user } = await setup("#accounts");
     const table = await screen.findByRole("table", { name: "Proyectos y cuentas" }, { timeout: 5000 });
     await user.click(within(table).getByRole("link", { name: "tienda" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Ajustes de tienda" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "tienda" })).toBeInTheDocument();
     expect(window.location.hash).toBe(sheet(TIENDA));
   });
 

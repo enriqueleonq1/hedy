@@ -16,7 +16,7 @@ async function setup(api = MockApi.withSampleData()) {
   await user.click(await screen.findByRole("button", { name: /^hedy/ }));
   const sections = await screen.findByRole("navigation", { name: "Secciones del proyecto" });
   await user.click(within(sections).getByRole("button", { name: "Memoria" }));
-  await screen.findByRole("heading", { level: 1, name: "Memoria de hedy" });
+  await screen.findByRole("heading", { level: 1, name: "hedy" });
   await user.click(screen.getByRole("tab", { name: /^Habilidades/ }));
   return { api, user };
 }

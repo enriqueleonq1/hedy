@@ -3,7 +3,6 @@
 
 const es = {
   "projectSettings.title": "Ajustes de {name}",
-  "projectSettings.back": "Volver a {name}",
   "projectSettings.missing": "Este proyecto ya no está en Hedy.",
   "projectSettings.goHome": "Ir a Inicio",
 
@@ -83,7 +82,6 @@ const es = {
 
 const en: Record<keyof typeof es, string> = {
   "projectSettings.title": "{name} settings",
-  "projectSettings.back": "Back to {name}",
   "projectSettings.missing": "This project is no longer in Hedy.",
   "projectSettings.goHome": "Go to Home",
 

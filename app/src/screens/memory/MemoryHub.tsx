@@ -124,7 +124,8 @@ export function MemoryHub({
   };
   const onCited = useCallback((list: { ref: SourceRef; n: number }[], asked: number) => setCited({ cited: list, asked }), []);
   // Typing searches the project's notes as it goes; Enter asks.
-  const searching = tab === "notes" && !!projectPath ? query : "";
+  const searching = tab === "notes" && !!projectPath ? query : null;
+  const noProjects = overview.projects.length === 0;
 
   // "Para": everything, a project or a team.
   const pickFor = (
@@ -154,14 +155,8 @@ export function MemoryHub({
   return (
     <div className="screen memory-hub">
       {projectPath ? (
-        <ProjectHead
-          name={info?.name ?? projectPath}
-          title={t("memory.hub.projectTitle", { name: info?.name ?? projectPath })}
-          path={projectPath}
-          current="memory"
-          tools={pickFor}
-          onTab={onTab}
-        />
+        // The same head as the project's other tabs; "Para" moves to the ask bar.
+        <ProjectHead name={info?.name ?? projectPath} path={projectPath} current="memory" onTab={onTab} />
       ) : (
         <header className="page-head">
           <div>
@@ -172,142 +167,155 @@ export function MemoryHub({
         </header>
       )}
 
-      <form className="memory-hub__bar" role="search" onSubmit={ask}>
-        <input
-          type="search"
-          aria-label={t("memory.hub.ask")}
-          placeholder={t("memory.hub.askPlaceholder")}
-          maxLength={1000}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <Button variant="primary" type="submit" disabled={!query.trim() || asking}>
-          {t("ask.submit")}
-        </Button>
-      </form>
+      {/* Without projects there is nothing to ask (a team's memory aside) and nothing to list yet. */}
+      {(!noProjects || teams.length > 0) && (
+        <>
+          <form className="memory-hub__bar" role="search" onSubmit={ask}>
+            {projectPath && pickFor}
+            <input
+              type="search"
+              aria-label={t("memory.hub.ask")}
+              placeholder={t(searching !== null ? "memory.hub.searchPlaceholder" : "memory.hub.askPlaceholder")}
+              maxLength={1000}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <Button variant="primary" type="submit" disabled={!query.trim() || asking}>
+              {t("ask.submit")}
+            </Button>
+          </form>
 
-      {request && (
-        <AskPanel
-          overview={overview}
-          request={request}
-          onCited={onCited}
-          onOpenProject={(path) => {
-            setTeam(null);
-            go({ project: path, tab: "notes" });
-          }}
-          onWrite={(path, text) => setWriting({ project: path, text })}
-          onBusy={setAsking}
-          onClose={() => {
-            setRequest(null);
-            setAsking(false);
-            setCited({ cited: [], asked: 0 });
-          }}
-        />
+          {request && (
+            <AskPanel
+              overview={overview}
+              request={request}
+              onCited={onCited}
+              onOpenProject={(path) => {
+                setTeam(null);
+                go({ project: path, tab: "notes" });
+              }}
+              onWrite={(path, text) => setWriting({ project: path, text })}
+              onBusy={setAsking}
+              onClose={() => {
+                setRequest(null);
+                setAsking(false);
+                setCited({ cited: [], asked: 0 });
+              }}
+            />
+          )}
+        </>
       )}
 
-      <div className="memory__tabs" role="tablist" aria-label={t("memory.hub.tabs")} onKeyDown={rovingKeyDown}>
-        {TABS.map(({ id, label }) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            id={`memory-tab-${id}`}
-            aria-selected={tab === id}
-            // Only the shown panel exists: the others' tabs point nowhere.
-            aria-controls={tab === id ? `memory-panel-${id}` : undefined}
-            tabIndex={tab === id ? 0 : -1}
-            className="side-tab"
-            onClick={() => go({ tab: id })}
-          >
-            {t(label)}
-            {id === "pending" && proposals.length > 0 && <span className="memory__badge">{proposals.length}</span>}
-          </button>
-        ))}
-      </div>
+      {noProjects ? (
+        <PickProject overview={overview} hint="memory.hub.pickNotes" onPick={(path) => go({ project: path })} />
+      ) : (
+        <>
+          <div className="memory__tabs" role="tablist" aria-label={t("memory.hub.tabs")} onKeyDown={rovingKeyDown}>
+            {TABS.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`memory-tab-${id}`}
+                aria-selected={tab === id}
+                // Only the shown panel exists: the others' tabs point nowhere.
+                aria-controls={tab === id ? `memory-panel-${id}` : undefined}
+                tabIndex={tab === id ? 0 : -1}
+                className="side-tab"
+                onClick={() => go({ tab: id })}
+              >
+                {t(label)}
+                {id === "pending" && proposals.length > 0 && <span className="memory__badge">{proposals.length}</span>}
+              </button>
+            ))}
+          </div>
 
-      <div role="tabpanel" id={`memory-panel-${tab}`} aria-labelledby={`memory-tab-${tab}`} className="memory__panel-body">
-        {tab === "notes" &&
-          (projectPath ? (
-            <NotesPanel key={projectPath} overview={overview} project={projectPath} query={searching} />
-          ) : (
-            <PickProject overview={overview} hint={shown.kind === "team" ? "memory.hub.teamNotes" : "memory.hub.pickNotes"} onPick={(path) => go({ project: path })} />
-          ))}
-        {tab === "skills" &&
-          (projectPath ? (
-            <>
-              <div className="memory__panel-tools">
-                <Button variant="primary" onClick={() => setAddingSkill(true)}>
-                  {t("skills.newButton")}
-                </Button>
-                <Button variant="ghost" onClick={() => go({ project: undefined })}>
-                  {t("memory.hub.allSkills")}
-                </Button>
-              </div>
-              <SkillsPanel project={projectPath} skills={projectSkills} color={color} />
-            </>
-          ) : (
-            <SkillsScreen overview={overview} embedded />
-          ))}
-        {tab === "pending" &&
-          (proposals.length === 0 ? (
-            <div className="empty">
-              <p>{t("memory.hub.nothingPending")}</p>
-              <p className="hint">{t("memory.hub.nothingPendingHint")}</p>
-            </div>
-          ) : (
-            <ul className="memory__list">
-              {proposals.map((entry) =>
-                entry.kind === "note" ? (
-                  <NoteCard
-                    key={entry.key}
-                    project={entry.project}
-                    note={entry.proposal.note}
-                    replaces={entry.proposal.replaces}
-                    similar={entry.proposal.similar}
-                  />
-                ) : (
-                  <SkillCard
-                    key={entry.key}
-                    project={entry.project}
-                    skill={entry.proposal.skill}
-                    replaces={entry.proposal.replaces}
-                    canBeGlobal={!overview.projects.find((p) => p.path === entry.project)?.protected}
-                  />
-                ),
-              )}
-            </ul>
-          ))}
-        {tab === "map" &&
-          (graph.data && graph.data.nodes.some((n) => n.kind === "note") ? (
-            <div className="memory-hub__map">
-              <MemoryGraphView graph={graph.data} cited={cited.cited} answer={cited.asked} onSelect={setNode} />
-              {node && (
-                <aside className="ask-node" aria-label={t(`ask.node.${node.kind}`)}>
-                  <div className="ask-node__head">
-                    <span className="ask__label">{t(`ask.node.${node.kind}`)}</span>
-                    <button type="button" className="ask-node__close" onClick={() => setNode(null)}>
-                      {t("ask.node.close")}
-                    </button>
+          <div role="tabpanel" id={`memory-panel-${tab}`} aria-labelledby={`memory-tab-${tab}`} className="memory__panel-body">
+            {tab === "notes" &&
+              (projectPath ? (
+                <NotesPanel key={projectPath} overview={overview} project={projectPath} query={searching ?? ""} />
+              ) : (
+                <PickProject overview={overview} hint={shown.kind === "team" ? "memory.hub.teamNotes" : "memory.hub.pickNotes"} onPick={(path) => go({ project: path })} />
+              ))}
+            {tab === "skills" &&
+              (projectPath ? (
+                <>
+                  <div className="memory__panel-tools">
+                    <Button variant="primary" onClick={() => setAddingSkill(true)}>
+                      {t("skills.newButton")}
+                    </Button>
+                    <Button variant="ghost" onClick={() => go({ project: undefined })}>
+                      {t("memory.hub.allSkills")}
+                    </Button>
                   </div>
-                  <p className="ask-node__text">{revealHidden(node.label)}</p>
-                </aside>
-              )}
-            </div>
-          ) : (
-            <div className="ask-graph ask-graph--empty">
-              {graph.isError ? (
+                  <SkillsPanel project={projectPath} skills={projectSkills} color={color} />
+                </>
+              ) : (
+                <SkillsScreen overview={overview} embedded />
+              ))}
+            {tab === "pending" &&
+              (proposals.length === 0 ? (
                 <EmptyState
-                  error
-                  title={t("memory.hub.mapError")}
-                  text={errorMessage(graph.error, t)}
-                  onRetry={() => void graph.refetch()}
+                  title={t("memory.hub.nothingPending")}
+                  text={t("memory.hub.nothingPendingHint")}
+                  actions={<Button onClick={() => go({ tab: "notes" })}>{t("memory.hub.seeNotes")}</Button>}
                 />
               ) : (
-                <p>{graph.isLoading ? t("ask.thinking") : t("ask.graph.empty")}</p>
-              )}
-            </div>
-          ))}
-      </div>
+                <ul className="memory__list">
+                  {proposals.map((entry) =>
+                    entry.kind === "note" ? (
+                      <NoteCard
+                        key={entry.key}
+                        project={entry.project}
+                        note={entry.proposal.note}
+                        replaces={entry.proposal.replaces}
+                        similar={entry.proposal.similar}
+                      />
+                    ) : (
+                      <SkillCard
+                        key={entry.key}
+                        project={entry.project}
+                        skill={entry.proposal.skill}
+                        replaces={entry.proposal.replaces}
+                        canBeGlobal={!overview.projects.find((p) => p.path === entry.project)?.protected}
+                      />
+                    ),
+                  )}
+                </ul>
+              ))}
+            {tab === "map" &&
+              (graph.data && graph.data.nodes.some((n) => n.kind === "note") ? (
+                <div className="memory-hub__map">
+                  <MemoryGraphView graph={graph.data} cited={cited.cited} answer={cited.asked} onSelect={setNode} />
+                  {node && (
+                    <aside className="ask-node" aria-label={t(`ask.node.${node.kind}`)}>
+                      <div className="ask-node__head">
+                        <span className="ask__label">{t(`ask.node.${node.kind}`)}</span>
+                        <button type="button" className="ask-node__close" onClick={() => setNode(null)}>
+                          {t("ask.node.close")}
+                        </button>
+                      </div>
+                      <p className="ask-node__text">{revealHidden(node.label)}</p>
+                    </aside>
+                  )}
+                </div>
+              ) : (
+                <div className="ask-graph ask-graph--empty">
+                  {graph.isError ? (
+                    <EmptyState
+                      error
+                      title={t("memory.hub.mapError")}
+                      text={errorMessage(graph.error, t)}
+                      onRetry={() => void graph.refetch()}
+                    />
+                  ) : (
+                    <p>{graph.isLoading ? t("ask.thinking") : t("ask.graph.empty")}</p>
+                  )}
+                </div>
+              ))}
+          </div>
+        </>
+      )}
 
       <details className="memory-hub__how">
         <summary>{t("memory.hub.how")}</summary>
