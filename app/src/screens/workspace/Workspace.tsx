@@ -76,7 +76,7 @@ import { FilePicker } from "./FilePicker";
 import { insertMention, mentionAt, rankFiles } from "./mentions";
 import { Suggestions, useSuggestions, type Suggestion } from "./Suggestions";
 import { QueuedMessages } from "./QueuedMessages";
-import { CarryIcon, PanelIcon, PlusIcon, StopIcon } from "./icons";
+import { CarryIcon, ModelIcon, PanelIcon, PlusIcon, ShieldIcon, StopIcon } from "./icons";
 import { CarryDialog } from "./carry/CarryDialog";
 import { ContextCard, useCarryDraft } from "./carry/ContextCard";
 import { CarrySuggestion, ContinuedIn } from "./carry/links";
@@ -1336,6 +1336,7 @@ function Composer({
                 label: t(PERMISSION_LABEL[value]),
                 detail: t(PERMISSION_DETAIL[value]),
               }))}
+              renderValue={(option) => <ChipValue icon={<ShieldIcon />} text={option?.label ?? ""} />}
               onChange={(value) => (followUp && task ? setTaskPermissions.mutate(value) : setPickedPermissions(value))}
             />
           )}
@@ -1447,6 +1448,7 @@ function Composer({
                       return { value: m, label: modelLabel(m), detail: hint ? t(hint) : undefined };
                     }),
                   ]}
+                  renderValue={(option) => <ChipValue icon={<ModelIcon />} text={option?.label ?? ""} />}
                   onChange={setModel}
                 />
               )}
@@ -1564,6 +1566,18 @@ const SOURCE_LABEL: Partial<Record<CommandSource, MessageKey>> = {
   custom: "commands.source.custom",
   builtin: "commands.source.builtin",
 };
+
+/** A composer chip's value with the icon of what it sets (permissions, model). */
+function ChipValue({ icon, text }: { icon: ReactNode; text: string }) {
+  return (
+    <>
+      <span className="chip__mark" aria-hidden>
+        {icon}
+      </span>
+      <span className="select__text">{text}</span>
+    </>
+  );
+}
 
 /**
  * The "/" picker: the templates, then (when the account tells Hedy its

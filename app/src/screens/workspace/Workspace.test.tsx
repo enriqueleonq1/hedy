@@ -665,9 +665,9 @@ describe("Composer", () => {
     expect(screen.getByText("Enter enviar · Mayús+Enter salto")).toBeInTheDocument();
 
     const model = screen.getByRole("combobox", { name: "Modelo" });
-    expect(model).toHaveTextContent("Automático");
+    expect(model).toHaveTextContent("Según la fase");
     await user.click(model);
-    expect(optionLabels()).toEqual(["Automático", "Fable", "Opus", "Sonnet", "Haiku"]);
+    expect(optionLabels()).toEqual(["Según la fase", "Fable", "Opus", "Sonnet", "Haiku"]);
     expect(screen.getByRole("option", { name: "Haiku" })).toHaveAccessibleDescription("El más rápido · $");
     await user.click(screen.getByRole("option", { name: "Sonnet" }));
     expect(model).toHaveTextContent("Sonnet");

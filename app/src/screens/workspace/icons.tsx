@@ -110,3 +110,22 @@ export function NoteIcon() {
     </svg>
   );
 }
+
+/** A shield: what the agent may do without asking (its permissions). */
+export function ShieldIcon() {
+  return (
+    <svg {...common} width={14} height={14} className="icon">
+      <path d="M12 3.5 5 6v5.5c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V6z" />
+    </svg>
+  );
+}
+
+/** A chip with its pins: the model that answers. */
+export function ModelIcon() {
+  return (
+    <svg {...common} width={14} height={14} className="icon">
+      <rect x="6.5" y="6.5" width="11" height="11" rx="2" />
+      <path d="M10 3.5v3M14 3.5v3M10 17.5v3M14 17.5v3M3.5 10h3M3.5 14h3M17.5 10h3M17.5 14h3" />
+    </svg>
+  );
+}
