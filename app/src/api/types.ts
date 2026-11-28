@@ -26,7 +26,19 @@ export interface Account {
   /** Paths of the projects assigned to this account. */
   projects: string[];
   usage: Usage;
+  /** API keys: the address it calls (`null` for subscriptions). */
+  apiUrl?: string | null;
+  /** Whether that address is its own, not its provider's. */
+  ownApiUrl?: boolean;
+  /** API keys: the model used when a task picks none. */
+  defaultModel?: string | null;
 }
+
+/** What a free test call said about a saved key (`hedy_core::domain::plan_usage::KeyCheck`). */
+export type KeyCheck =
+  | { state: "works"; balance: { available: number; currency: string } | null }
+  | { state: "rejected"; status: number }
+  | { state: "unknown"; detail: string };
 
 export interface Project {
   path: string;
@@ -393,6 +405,8 @@ export interface NewAccountInput {
   apiKey: boolean;
   defaultFolder: boolean;
   color: string | null;
+  /** API keys: an address of its own (the GLM Coding Plan, Kimi Code). */
+  apiUrl?: string | null;
 }
 
 export type SettingKey =

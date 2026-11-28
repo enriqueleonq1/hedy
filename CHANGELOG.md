@@ -10,7 +10,18 @@ All notable changes to Hedy are listed here. The format follows
 
 - DeepSeek and GLM (Z.ai) by API key, on the same agent as Kimi and Gemini: `hedy account add
   <name> --api deepseek|glm`, or Cuentas → Agregar cuenta → Con una API key. DeepSeek's balance
-  shows on its card. The GLM Coding Plan works by setting its address in the account's Avanzado.
+  shows on its card.
+- Each API-key account picks how it pays: pay as you go, the GLM Coding Plan, Kimi Code, China or
+  a proxy (`hedy account url <id> <url>`). Two GLM accounts can now use different plans.
+- Saving an API key tries it with a call that costs nothing and says whether the provider took
+  it, with the balance where there is one. The key dialog links to the provider's key page.
+- An account's card shows its default model, and says when the provider publishes no balance.
+- The composer says when the model reads only text and offers the provider's model that reads
+  images. Avanzado offers the published price of DeepSeek and GLM.
+
+### Changed
+
+- Agregar cuenta shows the providers in one grid instead of a heading per maker.
 
 ### Fixed
 

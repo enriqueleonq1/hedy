@@ -289,15 +289,67 @@ describe("Accounts", () => {
     await waitFor(() => expect(within(card).getByText(/Key guardada/)).toBeInTheDocument());
   });
 
-  it("adds a GLM account, which takes only an API key", async () => {
-    const { user } = await openAccounts();
+  it("adds a GLM Coding Plan account, tries its key and says why it shows no balance", async () => {
+    const { api, user } = await openAccounts();
+    const added = vi.spyOn(api, "addAccount");
+    const opened = vi.spyOn(api, "openLink");
     await user.click(screen.getByRole("button", { name: "+ Agregar cuenta" }));
     const dialog = screen.getByRole("dialog", { name: "Agregar cuenta" });
     await user.click(within(dialog).getByRole("button", { name: /^Con una API key/ }));
     await user.click(within(dialog).getByRole("radio", { name: /GLM Coding Plan/ }));
+    const pay = within(dialog).getByRole("radiogroup", { name: "Cómo pagas GLM" });
+    expect(within(pay).getByRole("radio", { name: "Pago por uso" })).toBeChecked();
+    await user.click(within(pay).getByRole("radio", { name: "Coding Plan" }));
+    expect(within(dialog).getByText("https://api.z.ai/api/coding/paas/v4")).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText("Nombre"), "GLM");
     await user.click(within(dialog).getByRole("button", { name: "Crear y guardar key" }));
-    expect(await screen.findByRole("dialog", { name: "API key de GLM" })).toBeInTheDocument();
+    expect(added).toHaveBeenCalledWith(expect.objectContaining({ provider: "glm", apiUrl: "https://api.z.ai/api/coding/paas/v4" }));
+
+    // Where to get the key, and a wrong one keeps the dialog open.
+    const keyDialog = await screen.findByRole("dialog", { name: "API key de GLM" });
+    await user.click(within(keyDialog).getByRole("button", { name: "z.ai/manage-apikey/apikey-list" }));
+    expect(opened).toHaveBeenCalledWith("https://z.ai/manage-apikey/apikey-list");
+    await user.type(within(keyDialog).getByLabelText("API key"), "bad-key");
+    await user.click(within(keyDialog).getByRole("button", { name: "Guardar en el llavero" }));
+    expect(await within(keyDialog).findByRole("alert")).toHaveTextContent("GLM rechazó la key (HTTP 401)");
+
+    await user.clear(within(keyDialog).getByLabelText("API key"));
+    await user.type(within(keyDialog).getByLabelText("API key"), "sk-good");
+    await user.click(within(keyDialog).getByRole("button", { name: "Guardar en el llavero" }));
+    expect(await screen.findByText("GLM acepta la key")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "API key de GLM" })).toBeNull());
+
+    const card = await screen.findByRole("article", { name: "GLM" });
+    expect(await within(card).findByText(/Z\.ai · API key · Coding Plan · glm-5\.3/)).toBeInTheDocument();
+    expect(within(card).getByText(/Saldo: Z\.ai no lo publica/)).toBeInTheDocument();
+    await user.click(within(card).getByRole("button", { name: "ver en z.ai" }));
+    expect(opened).toHaveBeenLastCalledWith("https://z.ai/manage-apikey/billing");
+    // A plan's quota has no per-token price to suggest.
+    await user.click(within(card).getByRole("button", { name: "Avanzado" }));
+    expect(within(card).queryByRole("button", { name: /^Usar 1\.4/ })).toBeNull();
+  });
+
+  it("shows DeepSeek's balance when its key is saved and offers its published price", async () => {
+    const { api, user } = await openAccounts();
+    const setSetting = vi.spyOn(api, "setSetting");
+    await user.click(screen.getByRole("button", { name: "+ Agregar cuenta" }));
+    const dialog = screen.getByRole("dialog", { name: "Agregar cuenta" });
+    await user.click(within(dialog).getByRole("button", { name: /^Con una API key/ }));
+    await user.click(within(dialog).getByRole("radio", { name: /^DeepSeek/ }));
+    // One way to pay: nothing to choose.
+    expect(within(dialog).queryByRole("radiogroup", { name: /Cómo pagas/ })).toBeNull();
+    await user.type(within(dialog).getByLabelText("Nombre"), "DeepSeek");
+    await user.click(within(dialog).getByRole("button", { name: "Crear y guardar key" }));
+    const keyDialog = await screen.findByRole("dialog", { name: "API key de DeepSeek" });
+    await user.type(within(keyDialog).getByLabelText("API key"), "sk-ds");
+    await user.click(within(keyDialog).getByRole("button", { name: "Guardar en el llavero" }));
+    expect(await screen.findByText(/DeepSeek acepta la key · saldo/)).toBeInTheDocument();
+
+    const card = await screen.findByRole("article", { name: "DeepSeek" });
+    expect(await within(card).findByText("Saldo")).toBeInTheDocument();
+    await user.click(within(card).getByRole("button", { name: "Avanzado" }));
+    await user.click(within(card).getByRole("button", { name: /Usar 1\.32 \/ 3\.96/ }));
+    expect(setSetting).toHaveBeenCalledWith("api_price.deepseek", "1.32/3.96");
   });
 
   it("warns that Gemini CLI does not accept personal accounts", async () => {

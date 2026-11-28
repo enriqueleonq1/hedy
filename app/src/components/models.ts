@@ -17,6 +17,15 @@ export const MODEL_SUGGESTIONS: Record<ProviderId, string[]> = {
   glm: ["glm-5.3", "glm-5.3-flash"],
 };
 
+/**
+ * Models that read only text, with the one of the same provider that reads
+ * images (docs/decisions.md §62). The API answers an image to them with an error.
+ */
+export const VISION_ALTERNATIVE: Record<string, string> = {
+  "deepseek-v4-pro": "deepseek-flash",
+  "glm-5.3": "glm-5.3-flash",
+};
+
 /** How a model name reads in menus: Claude's aliases capitalized ("Opus"); other ids as the CLI takes them. */
 export function modelLabel(model: string): string {
   return /^[a-z]+$/.test(model) ? model.charAt(0).toUpperCase() + model.slice(1) : model;

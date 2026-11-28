@@ -10,6 +10,7 @@ use hedy_core::application::{
 };
 use hedy_core::domain::ImageSupport;
 use hedy_core::domain::command::reports_commands;
+use hedy_core::domain::plan_usage::KeyCheck;
 use hedy_core::domain::{
     AgentEvent, Category, Color, Commit, Decision, FileDiff, Note, OutputFile, PhasePlan,
     QueuedMessage, TaskId, TemplateId,
@@ -70,6 +71,9 @@ pub async fn add_account(
             default_folder: input.default_folder,
             color,
         })?;
+        if let Some(url) = input.api_url.as_deref() {
+            h.set_account_api_url(account.id.as_str(), Some(url))?;
+        }
         if h.setting(Setting::DefaultAccount)?.is_none() {
             h.set_setting(Setting::DefaultAccount, Some(account.id.as_str()))?;
         }
@@ -81,6 +85,25 @@ pub async fn add_account(
 #[tauri::command]
 pub async fn set_api_key(state: State<'_, AppState>, id: String, key: String) -> CommandResult<()> {
     blocking(&state, move |h| h.set_api_key(&id, &key)).await
+}
+
+/// Tries the saved key with a call that costs nothing (balance or model list).
+#[tauri::command]
+pub async fn check_api_key(state: State<'_, AppState>, id: String) -> CommandResult<KeyCheck> {
+    blocking(&state, move |h| h.check_api_key(&id)).await
+}
+
+/// The address one API-key account calls; `None` goes back to the provider's.
+#[tauri::command]
+pub async fn set_account_api_url(
+    state: State<'_, AppState>,
+    id: String,
+    url: Option<String>,
+) -> CommandResult<()> {
+    blocking(&state, move |h| {
+        h.set_account_api_url(&id, url.as_deref()).map(drop)
+    })
+    .await
 }
 
 #[tauri::command]

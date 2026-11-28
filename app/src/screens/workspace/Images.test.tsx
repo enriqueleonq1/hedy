@@ -38,6 +38,27 @@ async function newTaskInHedy(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("Images in the composer", () => {
+  it("says when the model reads only text and offers the provider's one that reads images", async () => {
+    const api = MockApi.withSampleData();
+    await api.addAccount({ name: "DeepSeek", provider: "deepseek", apiKey: true, defaultFolder: false, color: null });
+    await api.setApiKey("deepseek", "sk-test");
+    await api.useAccount("/code/hedy", "deepseek");
+    const started = vi.spyOn(api, "startTask");
+    const { user } = setup(api);
+    const composer = await newTaskInHedy(user);
+
+    fireEvent.paste(composer, { clipboardData: transfer([png("captura.png")]) });
+    await screen.findByRole("list", { name: "Imágenes adjuntas" });
+    const note = await screen.findByText(/deepseek-v4-pro no lee imágenes\./);
+    await user.click(within(note).getByRole("button", { name: "Usar deepseek-flash en esta tarea" }));
+    await waitFor(() => expect(screen.queryByText(/no lee imágenes/)).toBeNull());
+
+    await user.type(composer, "¿Qué falla aquí?");
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+    await waitFor(() => expect(started).toHaveBeenCalled());
+    expect(started.mock.calls[0]?.[0]).toMatchObject({ model: "deepseek-flash" });
+  });
+
   it("pastes an image, sends it with the message and shows it in the chat", async () => {
     const { user } = setup();
     const composer = await newTaskInHedy(user);

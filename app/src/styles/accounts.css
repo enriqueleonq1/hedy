@@ -78,6 +78,7 @@
 .account-advanced { display: grid; gap: var(--space-2); }
 .account-advanced__body { display: grid; gap: var(--space-3); }
 .account-advanced__body[hidden] { display: none; }
+.account-advanced__price { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 
 /* Adding an account: how it is paid, then the provider. */
 .pay-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-3); }
@@ -101,10 +102,8 @@
 /* One step of "Agregar cuenta": a hook for focus, not a box. */
 .add-account__step { display: contents; }
 .add-account__section { display: grid; gap: var(--space-2); }
-.add-account__groups { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
-.add-account__groups > legend { margin-bottom: 6px; }
-.add-account__group { display: grid; gap: 6px; }
-.add-account__group-name { font-size: var(--text-caption); font-weight: 600; color: var(--muted); }
+.endpoint-picker { display: grid; gap: 6px; }
+.endpoint-picker__url .mono { overflow-wrap: anywhere; }
 
 /* Projects and accounts: a read-only summary whose rows open each project's sheet. */
 .table__row--link { cursor: pointer; }

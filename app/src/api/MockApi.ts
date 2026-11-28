@@ -22,6 +22,7 @@ import { resolveLanguage } from "../i18n";
 import { placeholders } from "../templates/placeholders";
 import { buildTheme } from "../theme/derive";
 import type {
+  KeyCheck,
   BoardEntry,
   Flow,
   FlowDefaults,
@@ -134,6 +135,8 @@ import type {
   UsageWindow,
 } from "./types";
 import { taskState } from "../tasks/state";
+import { isApiProvider, officialApiUrl } from "../components/apiEndpoints";
+import { MODEL_SUGGESTIONS } from "../components/models";
 
 const NO_PLAN: PlanState = { usage: null, attemptedAt: null, problem: null, supported: false };
 const NO_USAGE: Usage = { weekTokens: 0, weekCostUsd: null, limit: null, plan: NO_PLAN };
@@ -143,7 +146,7 @@ const AFTER_OK: WorkingStyle = { plan: true, tests: true, e2e: true, review: fal
 
 /** Like the backend: Claude Code and Codex subscriptions, and Kimi API keys. */
 function planSupported(provider: string, kind: Account["kind"]): boolean {
-  return kind === "subscription" ? provider === "claude" || provider === "codex" : provider === "kimi";
+  return kind === "subscription" ? provider === "claude" || provider === "codex" : provider === "kimi" || provider === "deepseek";
 }
 
 /** A `/usage` reading of Claude Code, as the backend caches it. */
@@ -1332,8 +1335,19 @@ export class MockApi implements HedyApi {
   }
 
   async overview(): Promise<Overview> {
+    for (const a of this.state.accounts) {
+      if (a.kind !== "apiKey" || !isApiProvider(a.provider)) continue;
+      const own = this.ownApiUrls.get(a.id);
+      a.apiUrl = own ?? this.state.apiUrls[a.provider] ?? officialApiUrl(a.provider);
+      a.ownApiUrl = own !== undefined;
+      a.defaultModel = MODEL_SUGGESTIONS[a.provider][0] ?? null;
+    }
     return structuredClone(this.state);
   }
+
+  /** API keys' own addresses and the keys saved, like the backend's state and keyring. */
+  private ownApiUrls = new Map<string, string>();
+  private keys = new Map<string, string>();
 
   async addAccount(input: NewAccountInput): Promise<string> {
     const id = slug(input.name);
@@ -1370,6 +1384,7 @@ export class MockApi implements HedyApi {
       },
     });
     this.state.defaultAccount ??= id;
+    if (input.apiUrl) await this.setAccountApiUrl(id, input.apiUrl);
     this.recomputeOffers();
     return id;
   }
@@ -1377,6 +1392,37 @@ export class MockApi implements HedyApi {
   async setApiKey(id: string, key: string): Promise<void> {
     if (!key.trim()) throw "la API key está vacía";
     this.account(id).login = { state: "loggedIn", plan: null };
+    this.keys.set(id, key.trim());
+  }
+
+  /** Sample rule: a key that starts with "bad" is rejected; DeepSeek reports a balance. */
+  async checkApiKey(id: string): Promise<KeyCheck> {
+    const account = this.account(id);
+    const key = this.keys.get(id);
+    if (!key) throw `la cuenta «${id}» no tiene API key`;
+    if (key.startsWith("bad")) return { state: "rejected", status: 401 };
+    if (account.provider === "deepseek") {
+      // Like the backend, the balance read is the account's reading too.
+      const balance = { available: 4.2, currency: "USD" };
+      const now = Math.floor(Date.now() / 1000);
+      account.usage = {
+        ...account.usage,
+        plan: { ...account.usage.plan, usage: { windows: [], checkedAt: now, source: "deepSeekBalance", balance }, attemptedAt: now, problem: null },
+      };
+      return { state: "works", balance };
+    }
+    return { state: "works", balance: null };
+  }
+
+  async setAccountApiUrl(id: string, url: string | null): Promise<void> {
+    if (this.account(id).kind !== "apiKey") throw `la cuenta «${id}» es de suscripción: no usa API key`;
+    const clean = url?.trim().replace(/\/+$/, "") ?? "";
+    if (!clean) {
+      this.ownApiUrls.delete(id);
+      return;
+    }
+    if (!/^https?:\/\//.test(clean)) throw `«${clean}» no es una dirección: empieza por https://`;
+    this.ownApiUrls.set(id, clean);
   }
 
   async removeAccount(id: string): Promise<void> {

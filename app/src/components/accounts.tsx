@@ -1,5 +1,6 @@
 import type { Account, Login } from "../api/types";
 import { useT, type Translate } from "../i18n";
+import { endpointOf } from "./apiEndpoints";
 import { PROVIDER_NAMES } from "./providers";
 import { ColorDot, type SelectOption } from "./ui/Select";
 
@@ -16,7 +17,7 @@ export function accountOption(account: Account, detail: string = account.provide
   return { value: account.id, label: account.name, detail, icon: <ColorDot color={account.color} /> };
 }
 
-/** "Anthropic · Team", "OpenAI · Plus · Codex", "Moonshot · API key". */
+/** "Anthropic · Team", "OpenAI · Plus · Codex", "Z.ai · API key · Coding Plan · glm-5.3". */
 export function accountSubtitle(account: Account, t: Translate): string {
   const plan =
     account.kind === "apiKey"
@@ -28,7 +29,23 @@ export function accountSubtitle(account: Account, t: Translate): string {
   if (account.provider === "codex") parts.push("Codex");
   if (account.provider === "gemini" && account.kind === "subscription") parts.push("Gemini CLI");
   if (account.provider === "kimi" && account.kind === "subscription") parts.push("Kimi Code");
+  if (account.kind === "apiKey") {
+    // How it pays, when it is not the official way: its plan, or the host.
+    if (account.ownApiUrl && account.apiUrl) {
+      const endpoint = endpointOf(account.provider, account.apiUrl);
+      parts.push(endpoint ? t(endpoint.label) : hostOf(account.apiUrl));
+    }
+    if (account.defaultModel) parts.push(account.defaultModel);
+  }
   return parts.join(" · ");
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
 }
 
 export function AccountChip({ account, muted }: { account: Pick<Account, "name" | "color">; muted?: boolean }) {

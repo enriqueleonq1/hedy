@@ -60,7 +60,7 @@ import {
   type TimelineItem,
 } from "../../tasks/timeline";
 import { useMascot } from "../../tasks/useMascot";
-import { MODEL_HINTS, MODEL_SUGGESTIONS, modelLabel } from "../../components/models";
+import { MODEL_HINTS, MODEL_SUGGESTIONS, modelLabel, VISION_ALTERNATIVE } from "../../components/models";
 import { useT, type MessageKey } from "../../i18n";
 import { keyLabels } from "../../platform";
 import { stopsOf } from "../../tasks/stops";
@@ -858,6 +858,17 @@ function Composer({
   const keys = keyLabels();
   const templates = useTemplates(scope);
   const images = useComposerImages({ account: disabled ? null : imageAccount, queueing });
+  // An image for a model that reads only text: said before sending, with the
+  // provider's model that reads it (a new task can switch; an open one cannot).
+  const imageModel = (() => {
+    const owner = overview.data?.accounts.find((a) => a.id === imageAccount);
+    const chosen = followUp && task ? task.model : model || null;
+    return chosen ?? owner?.defaultModel ?? null;
+  })();
+  const textOnly =
+    imageModel && VISION_ALTERNATIVE[imageModel] && images.images.some((i) => !i.pdf)
+      ? { model: imageModel, other: VISION_ALTERNATIVE[imageModel] }
+      : null;
   const [dropping, setDropping] = useState(false);
   // `@file` mentions: only in a project (a quick question has no files).
   const [caret, setCaret] = useState(0);
@@ -1192,6 +1203,20 @@ function Composer({
         </p>
       )}
       <ImageTray images={images.images} onRemove={images.remove} onEmptied={focusInput} />
+      {textOnly && (
+        <p className="composer__note" role="status">
+          {followUp ? (
+            t("composer.images.textOnlyTask", { model: textOnly.model, other: textOnly.other })
+          ) : (
+            <>
+              {t("composer.images.textOnly", { model: textOnly.model })}{" "}
+              <button type="button" className="link-btn" onClick={() => setModel(textOnly.other)}>
+                {t("composer.images.useModel", { model: textOnly.other })}
+              </button>
+            </>
+          )}
+        </p>
+      )}
       {argsFor?.argumentHint && (
         <p className="composer__command" id={`${listId}-command`}>
           {t("commands.takes", { name: argsFor.name, hint: argsFor.argumentHint })}

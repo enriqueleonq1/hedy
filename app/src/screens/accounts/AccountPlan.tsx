@@ -2,7 +2,10 @@
 // the figures come from (with "Actualizar"), the week in Hedy, and the tasks
 // paused at its limit, a click away. Hedy never moves them to another account.
 
+import { useApi } from "../../api/context";
 import type { Account, ActivityItem, Project, Task, UsageWindow } from "../../api/types";
+import { BILLING_PAGES, isApiProvider } from "../../components/apiEndpoints";
+import { PROVIDER_NAMES } from "../../components/providers";
 import { formatTokens, formatUsd } from "../../format";
 import { useLanguage, useT, type Language, type MessageKey, type Translate } from "../../i18n";
 import {
@@ -140,6 +143,7 @@ export function AccountPlan({ account }: { account: Account }) {
     );
   }
   if (state === "loading") return <p className="usage__note">{t("accounts.plan.checking")}</p>;
+  if (state === "payAsYouGo" && !plan.supported) return <NoBalance account={account} />;
   if (state !== "noData") return null;
 
   // Nothing read: what the CLI said during Hedy's tasks, if anything.
@@ -167,6 +171,26 @@ export function AccountPlan({ account }: { account: Account }) {
         <RefreshButton account={account} />
       </p>
     </div>
+  );
+}
+
+/** An API key whose provider has no balance endpoint: said, so nothing looks broken. */
+function NoBalance({ account }: { account: Account }) {
+  const t = useT();
+  const api = useApi();
+  const billing = isApiProvider(account.provider) ? BILLING_PAGES[account.provider] : undefined;
+  return (
+    <p className="usage__note">
+      {t("accounts.plan.noBalance", { vendor: PROVIDER_NAMES[account.provider].vendor })}
+      {billing && (
+        <>
+          {" · "}
+          <button type="button" className="link-btn" onClick={() => void api.openLink(billing)}>
+            {t("accounts.plan.billing", { host: new URL(billing).host })}
+          </button>
+        </>
+      )}
+    </p>
   );
 }
 

@@ -77,18 +77,32 @@ describe("The accounts list", () => {
     expect(switchAccount).not.toHaveBeenCalled();
   });
 
-  it("keeps an API account's address and price behind its own Avanzado", async () => {
+  it("keeps how an API account pays and its provider's price behind its own Avanzado", async () => {
     const { api, user } = await openAccounts();
-    const setSetting = vi.spyOn(api, "setSetting");
+    const setUrl = vi.spyOn(api, "setAccountApiUrl");
     const kimi = screen.getByRole("article", { name: "Kimi" });
     const advanced = within(kimi).getByRole("button", { name: "Avanzado" });
     expect(advanced).toHaveAttribute("aria-expanded", "false");
-    expect(within(kimi).queryByRole("textbox", { name: "Kimi: dirección" })).not.toBeInTheDocument();
+    expect(within(kimi).queryByRole("radiogroup", { name: "Cómo pagas Kimi" })).toBeNull();
     await user.click(advanced);
-    const url = within(kimi).getByRole("textbox", { name: "Kimi: dirección" });
-    await user.type(url, "https://api.moonshot.cn/v1");
+    const pay = within(kimi).getByRole("radiogroup", { name: "Cómo pagas Kimi" });
+    expect(within(pay).getByRole("radio", { name: "Pago por uso" })).toBeChecked();
+    expect(within(kimi).getByText("https://api.moonshot.ai/v1")).toBeInTheDocument();
+
+    // This account alone moves to Kimi Code, and its card says so.
+    await user.click(within(pay).getByRole("radio", { name: "Kimi Code" }));
+    expect(setUrl).toHaveBeenLastCalledWith("kimi", "https://api.kimi.ai/coding/v1");
+    expect(await within(kimi).findByText(/Moonshot · API key · Kimi Code · kimi-k3\.1-pro/)).toBeInTheDocument();
+
+    // The official way is no address of its own.
+    await user.click(within(kimi).getByRole("radio", { name: "Pago por uso" }));
+    expect(setUrl).toHaveBeenLastCalledWith("kimi", null);
+
+    // A proxy: "Otra" asks for its address.
+    await user.click(within(kimi).getByRole("radio", { name: "Otra" }));
+    await user.type(within(kimi).getByRole("textbox", { name: "Dirección" }), "https://proxy.example.com/v1");
     await user.tab();
-    expect(setSetting).toHaveBeenCalledWith("api_url.kimi", "https://api.moonshot.cn/v1");
+    expect(setUrl).toHaveBeenLastCalledWith("kimi", "https://proxy.example.com/v1");
     // Subscriptions have no such section.
     expect(within(screen.getByRole("article", { name: "Claude personal" })).queryByRole("button", { name: "Avanzado" })).toBeNull();
   });
@@ -148,16 +162,12 @@ describe("Adding an account", () => {
     expect(within(dialog).queryByRole("radio")).not.toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: /^Con tu suscripción/ }));
-    const groups = () =>
+    // One grid in the order of their makers, without a heading per maker.
+    const titles = () =>
       within(within(dialog).getByRole("group", { name: "Proveedor" }))
-        .getAllByRole("group")
-        .map((g) => g.getAttribute("aria-label"));
-    expect(groups()).toEqual(["Claude", "ChatGPT", "Google", "Kimi"]);
-    const google = within(dialog).getByRole("group", { name: "Google" });
-    expect(within(google).getAllByRole("radio").map((r) => r.closest("label")?.querySelector(".kind__title")?.textContent)).toEqual([
-      "Antigravity",
-      "Gemini CLI",
-    ]);
+        .getAllByRole("radio")
+        .map((r) => r.closest("label")?.querySelector(".kind__title")?.textContent);
+    expect(titles()).toEqual(["Claude Code", "Codex", "Antigravity", "Gemini CLI", "Kimi Code"]);
     expect(within(dialog).getByRole("radio", { name: /^Claude Code/ })).toBeChecked();
     // Each step starts at its first control: the chosen provider, then the first choice.
     expect(within(dialog).getByRole("radio", { name: /^Claude Code/ })).toHaveFocus();
@@ -166,7 +176,7 @@ describe("Adding an account", () => {
     expect(dialog.querySelector(".add-account__step button")).toHaveFocus();
     await user.click(within(dialog).getByRole("button", { name: /^Con una API key/ }));
     // DeepSeek and GLM have no CLI: only here.
-    expect(groups()).toEqual(["Google", "Kimi", "DeepSeek", "GLM"]);
+    expect(titles()).toEqual(["Gemini", "Kimi (API)", "DeepSeek", "GLM"]);
     expect(within(dialog).getByRole("radio", { name: /^Gemini/ })).toBeChecked();
     expect(within(dialog).getByRole("radio", { name: /^Gemini/ })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Crear y guardar key" })).toBeDisabled();

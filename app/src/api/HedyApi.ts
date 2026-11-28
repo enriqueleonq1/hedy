@@ -15,6 +15,7 @@ import type {
   WriteResult,
 } from "./codeTypes";
 import type {
+  KeyCheck,
   AcceptMode,
   AcceptPreview,
   FolderStatus,
@@ -115,6 +116,10 @@ export interface HedyApi {
 
   addAccount(input: NewAccountInput): Promise<string>;
   setApiKey(id: string, key: string): Promise<void>;
+  /** Tries the saved key with a call that costs nothing (balance or model list). */
+  checkApiKey(id: string): Promise<KeyCheck>;
+  /** The address one API-key account calls; `null` goes back to its provider's. */
+  setAccountApiUrl(id: string, url: string | null): Promise<void>;
   removeAccount(id: string): Promise<void>;
   /** Display name only; the id stays. */
   renameAccount(id: string, name: string): Promise<void>;

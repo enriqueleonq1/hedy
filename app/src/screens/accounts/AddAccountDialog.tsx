@@ -8,6 +8,8 @@ import { Button } from "../../components/ui/Button";
 import { Dialog } from "../../components/ui/Dialog";
 import { ColorPicker, Field } from "../../components/ui/controls";
 import { useT, type MessageKey } from "../../i18n";
+import { isApiProvider, officialApiUrl } from "../../components/apiEndpoints";
+import { EndpointPicker } from "./EndpointPicker";
 import { accountPalette, DEFAULT_ACCOUNT_COLOR } from "../../theme/tokens";
 import "../../styles/accounts.css";
 
@@ -146,6 +148,8 @@ export function AddAccountDialog({
   const [kind, setKind] = useState<Kind>(CLAUDE);
   const [name, setName] = useState("");
   const [useDefault, setUseDefault] = useState(false);
+  // API keys: the address of the way of paying picked (pay as you go first).
+  const [apiUrl, setApiUrl] = useState<string | null>(null);
   const [color, setColor] = useState(
     accountPalette[overview.accounts.length % accountPalette.length]?.hex ?? DEFAULT_ACCOUNT_COLOR,
   );
@@ -258,7 +262,18 @@ export function AddAccountDialog({
             variant="primary"
             disabled={!name.trim() || create.isPending || (kind.onlyDefault && defaultTaken)}
             onClick={() =>
-              create.mutate({ name: name.trim(), provider: kind.provider, apiKey: kind.apiKey, defaultFolder, color })
+              create.mutate({
+                name: name.trim(),
+                provider: kind.provider,
+                apiKey: kind.apiKey,
+                defaultFolder,
+                color,
+                // Only a way of paying other than the official one is the account's own.
+                apiUrl:
+                  kind.apiKey && apiUrl && isApiProvider(kind.provider) && apiUrl !== officialApiUrl(kind.provider)
+                    ? apiUrl
+                    : null,
+              })
             }
           >
             {kind.apiKey
@@ -271,29 +286,34 @@ export function AddAccountDialog({
       }
     >
       <div ref={step} className="add-account__step">
-        <fieldset className="add-account__groups">
+        {/* One grid, in the order of their makers: a heading over a single choice said nothing. */}
+        <fieldset className="kind-picker">
           <legend className="field__label">{t("accounts.add.provider")}</legend>
-          {GROUPS.map((group) => {
-            const options = kinds.filter((k) => k.group === group);
-            if (options.length === 0) return null;
-            return (
-              <div key={group} className="add-account__group" role="group" aria-label={group}>
-                <span className="add-account__group-name" aria-hidden>
-                  {group}
-                </span>
-                <div className="kind-picker">
-                  {options.map((k) => (
-                    <label key={k.id} className={`kind${k.id === kind.id ? " kind--selected" : ""}`}>
-                      <input type="radio" name="kind" checked={k.id === kind.id} onChange={() => setKind(k)} />
-                      <span className="kind__title">{k.title}</span>
-                      <span className="kind__detail">{t(k.detail)}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
+          {kinds.map((k) => (
+            <label key={k.id} className={`kind${k.id === kind.id ? " kind--selected" : ""}`}>
+              <input
+                type="radio"
+                name="kind"
+                checked={k.id === kind.id}
+                onChange={() => {
+                  setKind(k);
+                  setApiUrl(null);
+                }}
+              />
+              <span className="kind__title">{k.title}</span>
+              <span className="kind__detail">{t(k.detail)}</span>
+            </label>
+          ))}
         </fieldset>
+
+        {kind.apiKey && isApiProvider(kind.provider) && (
+          <EndpointPicker
+            provider={kind.provider}
+            providerName={kind.title}
+            url={apiUrl ?? officialApiUrl(kind.provider)}
+            onChange={setApiUrl}
+          />
+        )}
 
         {kind.warning && <p className="warning">{t(kind.warning)}</p>}
 

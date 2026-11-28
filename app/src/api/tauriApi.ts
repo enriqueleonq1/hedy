@@ -44,6 +44,8 @@ export const tauriApi: HedyApi = {
 
   addAccount: (input) => invoke("add_account", { input }),
   setApiKey: (id, key) => invoke("set_api_key", { id, key }),
+  checkApiKey: (id) => invoke("check_api_key", { id }),
+  setAccountApiUrl: (id, url) => invoke("set_account_api_url", { id, url }),
   removeAccount: (id) => invoke("remove_account", { id }),
   renameAccount: (id, name) => invoke("rename_account", { id, name }),
   setDefaultAccount: (id) => invoke("set_default_account", { id }),

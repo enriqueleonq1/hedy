@@ -2,25 +2,17 @@ import { useId, useState } from "react";
 
 import { useAction } from "../../api/context";
 import type { Account, Overview, SettingKey } from "../../api/types";
+import { endpointOf, isApiProvider, officialApiUrl, PUBLISHED_PRICES } from "../../components/apiEndpoints";
+import { Button } from "../../components/ui/Button";
 import { Field } from "../../components/ui/controls";
 import { useT } from "../../i18n";
-
-/** The API providers whose address and price can be set (`api_url.*`, `api_price.*`). */
-const APIS = {
-  kimi: { name: "Kimi", placeholder: "https://api.moonshot.ai/v1" },
-  gemini: { name: "Gemini", placeholder: "https://generativelanguage.googleapis.com/v1beta/openai" },
-  deepseek: { name: "DeepSeek", placeholder: "https://api.deepseek.com" },
-  glm: { name: "GLM", placeholder: "https://api.z.ai/api/paas/v4" },
-} as const;
-
-type ApiProvider = keyof typeof APIS;
-
-const isApiProvider = (provider: string): provider is ApiProvider => provider in APIS;
+import { EndpointPicker } from "./EndpointPicker";
 
 /**
- * "Avanzado" of an API-key account: its provider's address and price, which
- * few people touch, closed by default. This is their only home (Ajustes →
- * Avanzado points here); they apply to every key of that provider.
+ * "Avanzado" of an API-key account, closed by default: how this account
+ * pays (its own address: the GLM Coding Plan, Kimi Code, a proxy) and its
+ * provider's price, which every key of that provider shares. Ajustes →
+ * Avanzado points here.
  */
 export function ApiAdvanced({ account, overview }: { account: Account; overview: Overview }) {
   const t = useT();
@@ -29,11 +21,16 @@ export function ApiAdvanced({ account, overview }: { account: Account; overview:
   const setSetting = useAction((api, vars: { key: SettingKey; value: string | null }) =>
     api.setSetting(vars.key, vars.value),
   );
+  const setUrl = useAction((api, url: string | null) => api.setAccountApiUrl(account.id, url));
   const provider = account.provider;
   if (account.kind !== "apiKey" || !isApiProvider(provider)) return null;
-  const { name, placeholder } = APIS[provider];
-  const url = overview.apiUrls[provider] ?? "";
+  const name = account.providerName;
+  const official = officialApiUrl(provider);
+  const url = account.apiUrl ?? overview.apiUrls[provider] ?? official;
   const price = overview.apiPrices[provider] ?? "";
+  // A per-token price fits pay as you go only, not a plan's quota (Coding Plan, Kimi Code).
+  const published = endpointOf(provider, url)?.id === "paygo" ? PUBLISHED_PRICES[provider] : undefined;
+  const savePrice = (value: string | null) => setSetting.mutate({ key: `api_price.${provider}`, value });
 
   return (
     <div className="account-advanced">
@@ -50,23 +47,16 @@ export function ApiAdvanced({ account, overview }: { account: Account; overview:
         {t("accounts.card.advanced")}
       </button>
       <div id={detailId} className="account-advanced__body" hidden={!open}>
-        <p className="usage__note">{t("accounts.card.advancedHint", { provider: name })}</p>
-        <Field label={t("settings.apiUrl", { name })} hint={t("settings.apiUrlHint")}>
-          {(id) => (
-            <input
-              id={id}
-              className="mono"
-              key={url}
-              defaultValue={url}
-              placeholder={placeholder}
-              spellCheck={false}
-              onBlur={(e) =>
-                e.target.value.trim() !== url && setSetting.mutate({ key: `api_url.${provider}`, value: e.target.value })
-              }
-            />
-          )}
-        </Field>
-        <Field label={t("settings.price", { name })} hint={t("settings.priceHint")}>
+        <EndpointPicker
+          custom
+          provider={provider}
+          providerName={name}
+          url={url}
+          // The official address is no address of its own: the provider's applies.
+          onChange={(next) => setUrl.mutate(next === official ? null : next)}
+        />
+        <p className="usage__note">{t("accounts.endpoint.thisAccount")}</p>
+        <Field label={t("settings.price", { name })} hint={`${t("settings.priceHint")} ${t("accounts.card.priceHint", { provider: name })}`}>
           {(id) => (
             <input
               id={id}
@@ -75,13 +65,18 @@ export function ApiAdvanced({ account, overview }: { account: Account; overview:
               defaultValue={price}
               placeholder={t("settings.pricePlaceholder")}
               spellCheck={false}
-              onBlur={(e) =>
-                e.target.value.trim() !== price &&
-                setSetting.mutate({ key: `api_price.${provider}`, value: e.target.value.trim() || null })
-              }
+              onBlur={(e) => e.target.value.trim() !== price && savePrice(e.target.value.trim() || null)}
             />
           )}
         </Field>
+        {!price && published && (
+          <div className="account-advanced__price">
+            <Button small onClick={() => savePrice(published.price)}>
+              {t("accounts.price.use", { price: published.price.replace("/", " / ") })}
+            </Button>
+            <span className="usage__note">{t(published.note)}</span>
+          </div>
+        )}
       </div>
     </div>
   );

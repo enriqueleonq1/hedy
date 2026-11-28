@@ -30,6 +30,9 @@ Verified facts live in `docs/decisions.md`; read it before touching adapters.
   tus reglas". Real eval (spends tokens; use claude-personal):
   `scripts/rules-eval.py <claude-account-folder> [model] [runs]`
 - Health check (CLIs and their versions, accounts, Hedy, environment): `hedy doctor`
+- API-key accounts (Kimi, Gemini, DeepSeek, GLM): `hedy account add <name> --api <provider>
+  [--api-url <url>]`; how one pays (GLM Coding Plan, Kimi Code, a proxy):
+  `hedy account url <id> <url|--clear>`; saving its key tries it for free (docs/decisions.md §62)
 - Running and recent tasks across projects: `hedy tasks`
 - A task with one AI and the project's way of working (docs/decisions.md §60), followed in the
   terminal: `hedy do "<request>" [--plan|--direct] [--model M]` (Enter approves its plan, text

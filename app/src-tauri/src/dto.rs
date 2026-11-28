@@ -233,6 +233,12 @@ pub struct AccountDto {
     /// Paths of the projects assigned to this account.
     pub projects: Vec<String>,
     pub usage: UsageDto,
+    /// API keys: the address it calls, and whether it is its own (not the
+    /// provider's). `None` for subscriptions.
+    pub api_url: Option<String>,
+    pub own_api_url: bool,
+    /// API keys: the model used when a task picks none.
+    pub default_model: Option<&'static str>,
 }
 
 /// What Hedy recorded: its own token tally for the last 7 days, and the last
@@ -677,6 +683,9 @@ pub struct NewAccountInput {
     pub api_key: bool,
     pub default_folder: bool,
     pub color: Option<String>,
+    /// API keys: an address of its own (the GLM Coding Plan, Kimi Code).
+    #[serde(default)]
+    pub api_url: Option<String>,
 }
 
 /// An official CLI found (or not) on this computer, for the onboarding.
@@ -784,6 +793,11 @@ impl AccountDto {
             login: login.into(),
             projects: projects.iter().map(|p| path_string(&p.path)).collect(),
             usage: UsageDto::default(),
+            api_url: None,
+            own_api_url: false,
+            default_model: (kind == "apiKey")
+                .then(|| account.provider.default_api_model())
+                .flatten(),
         }
     }
 }
@@ -884,6 +898,10 @@ pub fn overview(hedy: &Hedy, data_dir: &Path) -> AppResult<OverviewDto> {
             .map(|s| {
                 let mut dto = AccountDto::from(s);
                 dto.usage = hedy.account_usage(&s.account.id)?.into();
+                if !s.account.is_subscription() {
+                    dto.api_url = Some(hedy.api_url_of(&s.account)?);
+                    dto.own_api_url = hedy.own_api_url(&s.account)?.is_some();
+                }
                 Ok(dto)
             })
             .collect::<AppResult<_>>()?,

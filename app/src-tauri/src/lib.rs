@@ -63,6 +63,8 @@ pub fn run() {
             commands::overview,
             commands::add_account,
             commands::set_api_key,
+            commands::check_api_key,
+            commands::set_account_api_url,
             commands::remove_account,
             commands::rename_account,
             commands::set_default_account,
