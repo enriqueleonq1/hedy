@@ -156,7 +156,9 @@
 .sidebar__item[aria-current="page"] .icon { color: var(--ink); }
 .sidebar__nav { position: relative; }
 
-.sidebar__toggle {
+/* Folds the sidebar into its rail (not the project rows' ▸, `.sidebar__toggle`). */
+.sidebar__collapse {
+  flex: none;
   width: 28px;
   height: 28px;
   display: grid;
@@ -168,11 +170,11 @@
   cursor: pointer;
 }
 
-.sidebar__toggle:hover { background: var(--selection); color: var(--ink); }
+.sidebar__collapse:hover { background: var(--selection); color: var(--ink); }
 
 .sidebar--rail { padding: 10px 8px 14px; gap: 14px; align-items: center; overflow-x: hidden; }
 .sidebar--rail .sidebar__top { flex-direction: column; }
-.sidebar--rail .sidebar__toggle { width: 44px; height: 32px; }
+.sidebar--rail .sidebar__collapse { width: 44px; height: 32px; }
 .sidebar--rail .sidebar__search { width: 44px; justify-content: center; padding: 0; }
 .sidebar--rail .sidebar__group,
 .sidebar--rail .sidebar__foot { width: 100%; justify-items: center; }
