@@ -24,7 +24,7 @@ documented is marked **unverified**.
 | Claude Code | `claude -p` with stream-json both ways | interactive `claude` in a PTY |
 | Codex | `codex app-server` (JSON-RPC over stdio) | interactive `codex` in a PTY |
 | Gemini ⚠️ | `gemini --acp` (Agent Client Protocol) | interactive `gemini` in a PTY |
-| Kimi / Gemini API | OpenAI-compatible HTTP (`ureq`) | — |
+| Kimi / Gemini / DeepSeek / GLM API | OpenAI-compatible HTTP (`ureq`) | — |
 
 ⚠️ Gemini CLI **no longer accepts personal Google accounts** (see section 5): it only
 works with Code Assist Standard/Enterprise or a paid API key.
@@ -4758,3 +4758,41 @@ in a copy is excluded, and a fresh checkout does not renormalize.
   to pull, merge or rebase (`prompts::copy_rules`).
 - **Still shown, by design:** files the agent or its commands leave that the project does
   not ignore (a lock file, build output). They are changes in its copy.
+
+## 62. DeepSeek and GLM by API key (Nov 28, 2026)
+
+**Question.** Can Hedy work with DeepSeek and Z.ai's GLM models?
+
+**Checked** in the official docs (api-docs.deepseek.com: pricing, tool calls, thinking mode,
+get user balance; docs.z.ai: quick start, pricing, GLM-5.3, GLM-5.3-Flash, thinking mode,
+devpack; docs.bigmodel.cn: quick start, Coding Plan quick start). Not yet run against a real
+key of either.
+
+- **No official CLI.** Neither ships a coding agent of its own, so rules 1–2 (official
+  binaries, account folders) have nothing to apply to: both are `Provider`s with
+  `program() == None` and **API keys only** (`DomainError::SubscriptionNotSupported`
+  otherwise). `hedy doctor` and the onboarding's CLI detection skip them.
+- **Same agent as Kimi and Gemini by API key** (§1): OpenAI-compatible chat completions with
+  Hedy's own tools. Defaults:
+  - DeepSeek: `https://api.deepseek.com`, `deepseek-v4-pro` (1M context, tools, no images).
+    `deepseek-flash` is cheaper and reads images. Prices change between peak and off-peak
+    hours, so Hedy shows no fixed price; one can be set in Avanzado.
+  - GLM: `https://api.z.ai/api/paas/v4`, `glm-5.3` (1M context, tools, text only).
+    `glm-5.3-flash` is cheaper and reads images. China: `https://open.bigmodel.cn/api/paas/v4`.
+    **The GLM Coding Plan** uses its own keys and URL,
+    `https://api.z.ai/api/coding/paas/v4` (China: `open.bigmodel.cn/api/coding/paas/v4`),
+    set in the account's Avanzado; its quota is points per 5 hours and week, with no API.
+- **Thinking must go back.** Both think by default (GLM-5.3 cannot turn it off). With tools,
+  the assistant message's `reasoning_content` must be sent back unchanged in every later
+  request; DeepSeek answers 400 otherwise. Hedy already keeps each assistant message whole in
+  the conversation, which a test now pins (`thinking_goes_back_with_its_tool_calls`).
+- **Cache hits.** DeepSeek reports them as `usage.prompt_cache_hit_tokens`; Z.ai uses
+  OpenAI's `prompt_tokens_details.cached_tokens`. Both are counted.
+- **Balance.** DeepSeek documents `GET /user/balance` (`balance_infos[]` with `currency` USD
+  or CNY and `total_balance` as a string); Hedy shows it like Moonshot's, preferring USD,
+  only on `api.deepseek.com`. Z.ai documents no balance or quota endpoint (only its web
+  console), so GLM shows none.
+- **Not wired:** both also offer an Anthropic-compatible endpoint
+  (`api.deepseek.com/anthropic`, `api.z.ai/api/anthropic`) that Claude Code could use through
+  `ANTHROPIC_BASE_URL` and a key. Hedy strips those variables on purpose (billing rule), and
+  that mode would put a third-party key inside Claude Code; left out.

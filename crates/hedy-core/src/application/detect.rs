@@ -15,13 +15,14 @@ pub struct DetectedCli {
 }
 
 impl Hedy {
-    /// Checks every provider's CLI. Login checks run in parallel, since each
-    /// one starts a process.
+    /// Checks every provider's CLI (API-only ones have none). Login checks
+    /// run in parallel, since each one starts a process.
     pub fn detect_clis(&self) -> AppResult<Vec<DetectedCli>> {
         let accounts = self.accounts()?;
         let checks: Vec<AppResult<DetectedCli>> = std::thread::scope(|scope| {
             let handles: Vec<_> = Provider::ALL
                 .into_iter()
+                .filter(|p| p.has_cli())
                 .map(|provider| {
                     let accounts = &accounts;
                     scope.spawn(move || self.detect(provider, accounts))
@@ -93,7 +94,9 @@ mod tests {
         );
         let kimi = found.iter().find(|d| d.provider == Provider::Kimi).unwrap();
         assert!(!kimi.installed);
-        assert_eq!(found.len(), Provider::ALL.len());
+        // API-only providers have nothing to detect.
+        assert!(found.iter().all(|d| d.provider.has_cli()));
+        assert_eq!(found.len(), 5);
     }
 
     #[test]

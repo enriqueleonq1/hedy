@@ -10,8 +10,7 @@ use super::ports::Secret;
 use super::ports::{PlanUsageRecord, RateLimit};
 use super::{AppResult, Hedy};
 use crate::domain::plan_usage::{
-    ClaudeUsageAnswer, moonshot_currency, parse_claude_usage, parse_codex_rate_limits,
-    parse_moonshot_balance, resolve_windows,
+    BalanceApi, ClaudeUsageAnswer, parse_claude_usage, parse_codex_rate_limits, resolve_windows,
 };
 use crate::domain::version::parse_version;
 use crate::domain::{
@@ -62,11 +61,12 @@ pub struct PlanUsageState {
 
 impl Hedy {
     /// Whether Hedy has a usage source for this account: Claude Code and
-    /// Codex subscriptions, and Kimi API keys on Moonshot's own platform.
+    /// Codex subscriptions, and Kimi and DeepSeek API keys on the providers'
+    /// own platforms.
     pub fn plan_usage_supported(&self, account: &Account) -> AppResult<bool> {
         Ok(match (account.provider, account.is_subscription()) {
             (Provider::Claude | Provider::Codex, true) => true,
-            (Provider::Kimi, false) => moonshot_currency(&self.api_base_url(account)?).is_some(),
+            (provider, false) => BalanceApi::of(provider, &self.api_base_url(account)?).is_some(),
             _ => false,
         })
     }
@@ -204,12 +204,12 @@ impl Hedy {
         }
     }
 
-    /// Moonshot's balance endpoint, with the key from the keyring.
+    /// The provider's balance endpoint, with the key from the keyring.
     fn read_api_balance(&self, account: &Account, now: i64) -> Result<PlanUsage, UsageProblem> {
         let base_url = self
             .api_base_url(account)
             .map_err(|_| UsageProblem::Unavailable)?;
-        let currency = moonshot_currency(&base_url).ok_or(UsageProblem::Unsupported)?;
+        let api = BalanceApi::of(account.provider, &base_url).ok_or(UsageProblem::Unsupported)?;
         let key = self
             .secrets
             .api_key(&account.id)
@@ -218,9 +218,9 @@ impl Hedy {
             .ok_or(UsageProblem::Unavailable)?;
         let body = self
             .usage
-            .moonshot_balance(&base_url, &Secret::new(key), BALANCE_TIMEOUT)
+            .api_balance(&api.url(&base_url), &Secret::new(key), BALANCE_TIMEOUT)
             .map_err(|_| UsageProblem::Unavailable)?;
-        parse_moonshot_balance(&body, currency, now).ok_or(UsageProblem::Unavailable)
+        api.parse(&body, now).ok_or(UsageProblem::Unavailable)
     }
 
     /// `claude -p /usage --output-format json`. If an answer ever shows a
@@ -488,7 +488,10 @@ mod tests {
         );
         assert_eq!(
             f.probe.balance_calls(),
-            [("https://api.moonshot.ai/v1".to_owned(), "sk-1".to_owned())]
+            [(
+                "https://api.moonshot.ai/v1/users/me/balance".to_owned(),
+                "sk-1".to_owned()
+            )]
         );
 
         // Kimi Code's endpoint has no documented balance.
@@ -499,6 +502,29 @@ mod tests {
             )
             .unwrap();
         assert!(!f.hedy.plan_usage("kimi").unwrap().supported);
+    }
+
+    #[test]
+    fn deepseek_api_keys_read_their_balance_and_glm_has_none() {
+        let f = Fixture::new();
+        f.add("DeepSeek", Provider::DeepSeek, true);
+        f.add("GLM", Provider::Glm, true);
+        f.hedy.set_api_key("deepseek", "sk-d").unwrap();
+        f.probe.reply_balance(Ok(
+            r#"{"is_available":true,"balance_infos":[{"currency":"USD","total_balance":"3.50"}]}"#
+                .into(),
+        ));
+        let state = f.hedy.refresh_plan_usage("deepseek").unwrap();
+        let balance = state.usage.unwrap().balance.unwrap();
+        assert_eq!((balance.available, balance.currency.as_str()), (3.5, "USD"));
+        assert_eq!(
+            f.probe.balance_calls(),
+            [(
+                "https://api.deepseek.com/user/balance".to_owned(),
+                "sk-d".to_owned()
+            )]
+        );
+        assert!(!f.hedy.plan_usage("glm").unwrap().supported);
     }
 
     #[test]

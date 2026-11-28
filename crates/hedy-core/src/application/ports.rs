@@ -574,11 +574,11 @@ pub trait UsageProbe: Send + Sync {
         spec: &LaunchSpec,
         timeout: std::time::Duration,
     ) -> PortResult<String>;
-    /// `GET {base_url}/users/me/balance` with the API key (Moonshot). Returns
-    /// the body. The key is only sent in the header, never logged.
-    fn moonshot_balance(
+    /// `GET {url}` with the API key: a provider's balance endpoint
+    /// ([`crate::domain::plan_usage::BalanceApi`]). Returns the body. The key is only sent in the header, never logged.
+    fn api_balance(
         &self,
-        base_url: &str,
+        url: &str,
         api_key: &Secret,
         timeout: std::time::Duration,
     ) -> PortResult<String>;
@@ -773,7 +773,7 @@ impl Eq for MemoryLink {}
 pub enum AgentBackend {
     ClaudeCode,
     Codex,
-    /// A chat-completions API (Kimi, Gemini); Hedy runs the tools itself.
+    /// A chat-completions API (Kimi, Gemini, DeepSeek, GLM); Hedy runs the tools itself.
     OpenAiCompatible {
         base_url: String,
         api_key: Secret,

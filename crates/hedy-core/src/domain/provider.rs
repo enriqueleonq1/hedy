@@ -13,15 +13,21 @@ pub enum Provider {
     /// Google's Antigravity CLI (`agy`), which replaced Gemini CLI for personal
     /// Google accounts.
     Antigravity,
+    /// DeepSeek's API. No official CLI: API keys only (docs/decisions.md §62).
+    DeepSeek,
+    /// Z.ai's GLM models. No official CLI: API keys only (docs/decisions.md §62).
+    Glm,
 }
 
 impl Provider {
-    pub const ALL: [Provider; 5] = [
+    pub const ALL: [Provider; 7] = [
         Self::Claude,
         Self::Codex,
         Self::Gemini,
         Self::Kimi,
         Self::Antigravity,
+        Self::DeepSeek,
+        Self::Glm,
     ];
 
     /// Stable identifier used in storage and on the command line.
@@ -32,6 +38,8 @@ impl Provider {
             Self::Gemini => "gemini",
             Self::Kimi => "kimi",
             Self::Antigravity => "antigravity",
+            Self::DeepSeek => "deepseek",
+            Self::Glm => "glm",
         }
     }
 
@@ -42,12 +50,19 @@ impl Provider {
             Self::Gemini => "Gemini",
             Self::Kimi => "Kimi",
             Self::Antigravity => "Antigravity",
+            Self::DeepSeek => "DeepSeek",
+            Self::Glm => "GLM",
         }
     }
 
     /// Whether the provider can be used over HTTP with an API key.
     pub fn supports_api_key(self) -> bool {
-        matches!(self, Self::Gemini | Self::Kimi)
+        matches!(self, Self::Gemini | Self::Kimi | Self::DeepSeek | Self::Glm)
+    }
+
+    /// Whether it has an official CLI, and so subscription accounts.
+    pub fn has_cli(self) -> bool {
+        self.program().is_some()
     }
 
     /// Official CLI binary name.
@@ -58,6 +73,7 @@ impl Provider {
             Self::Gemini => Some("gemini"),
             Self::Kimi => Some("kimi"),
             Self::Antigravity => Some("agy"),
+            Self::DeepSeek | Self::Glm => None,
         }
     }
 
@@ -70,7 +86,7 @@ impl Provider {
             Self::Codex => Some("CODEX_HOME"),
             Self::Gemini => Some("GEMINI_CLI_HOME"),
             Self::Kimi => Some("KIMI_CODE_HOME"),
-            Self::Antigravity => None,
+            Self::Antigravity | Self::DeepSeek | Self::Glm => None,
         }
     }
 
@@ -80,7 +96,7 @@ impl Provider {
         match self {
             Self::Gemini => Some(&["--acp"]),
             Self::Kimi | Self::Antigravity => Some(&["acp"]),
-            Self::Claude | Self::Codex => None,
+            Self::Claude | Self::Codex | Self::DeepSeek | Self::Glm => None,
         }
     }
 
@@ -92,6 +108,8 @@ impl Provider {
             Self::Gemini => "Gemini CLI",
             Self::Kimi => "Kimi Code",
             Self::Antigravity => "Antigravity",
+            Self::DeepSeek => "DeepSeek",
+            Self::Glm => "GLM",
         }
     }
 
@@ -102,7 +120,7 @@ impl Provider {
             Self::Claude => Some("2.1.306"),
             Self::Codex => Some("0.169.0"),
             Self::Gemini => Some("0.68.0"),
-            Self::Kimi | Self::Antigravity => None,
+            Self::Kimi | Self::Antigravity | Self::DeepSeek | Self::Glm => None,
         }
     }
 
@@ -132,6 +150,8 @@ impl Provider {
         match self {
             Self::Kimi => Some("https://api.moonshot.ai/v1"),
             Self::Gemini => Some("https://generativelanguage.googleapis.com/v1beta/openai"),
+            Self::DeepSeek => Some("https://api.deepseek.com"),
+            Self::Glm => Some("https://api.z.ai/api/paas/v4"),
             _ => None,
         }
     }
@@ -141,6 +161,8 @@ impl Provider {
         match self {
             Self::Kimi => Some("kimi-k3.1-pro"),
             Self::Gemini => Some("gemini-4-hydrogen"),
+            Self::DeepSeek => Some("deepseek-v4-pro"),
+            Self::Glm => Some("glm-5.3"),
             _ => None,
         }
     }
@@ -211,16 +233,19 @@ mod tests {
     }
 
     #[test]
-    fn every_provider_has_an_official_cli() {
+    fn every_provider_has_an_official_cli_or_an_api() {
         for p in Provider::ALL {
-            assert!(p.program().is_some(), "{p}");
+            let api_only = matches!(p, Provider::DeepSeek | Provider::Glm);
+            assert_eq!(p.has_cli(), !api_only, "{p}");
+            assert!(p.has_cli() || p.api_base_url().is_some(), "{p}");
             // Only Antigravity keeps one login per machine.
             assert_eq!(
                 p.folder_env_var().is_none(),
-                p == Provider::Antigravity,
+                p == Provider::Antigravity || api_only,
                 "{p}"
             );
         }
+        assert!(!Provider::DeepSeek.always_in_worktree());
         assert_eq!(Provider::Gemini.acp_args(), Some(&["--acp"][..]));
         assert!(Provider::Kimi.always_in_worktree() && Provider::Codex.always_in_worktree());
         assert!(!Provider::Claude.always_in_worktree());
@@ -232,6 +257,7 @@ mod tests {
         assert_eq!(Provider::Claude.agent_label(None), "Claude");
         assert_eq!(Provider::Codex.agent_label(Some("gpt-x")), "Codex");
         assert_eq!(Provider::Kimi.agent_label(None), "Kimi");
+        assert_eq!(Provider::Glm.agent_label(Some("glm-5.3")), "GLM");
     }
 
     #[test]

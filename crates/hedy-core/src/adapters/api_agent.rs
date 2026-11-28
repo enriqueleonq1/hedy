@@ -660,8 +660,10 @@ impl Agent {
             return;
         }
         let n = |v: &Value| v.as_u64().unwrap_or(0);
-        let cached =
-            n(&usage["prompt_tokens_details"]["cached_tokens"]).max(n(&usage["cached_tokens"]));
+        // OpenAI's field, Moonshot's, then DeepSeek's.
+        let cached = n(&usage["prompt_tokens_details"]["cached_tokens"])
+            .max(n(&usage["cached_tokens"]))
+            .max(n(&usage["prompt_cache_hit_tokens"]));
         self.emit(AgentEvent::Usage(UsageSample {
             input_tokens: n(&usage["prompt_tokens"]).saturating_sub(cached),
             output_tokens: n(&usage["completion_tokens"]),
@@ -1268,6 +1270,36 @@ mod tests {
     }
 
     /// An agent on `dir` that is only used to call its tools.
+    /// DeepSeek and GLM answer 400 unless a tool call's `reasoning_content`
+    /// comes back in every later request (docs/decisions.md §62).
+    #[test]
+    fn thinking_goes_back_with_its_tool_calls() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().canonicalize().unwrap();
+        std::fs::write(dir.join("a.txt"), "hola").unwrap();
+        let (url, seen) = serve(vec![
+            json!({"choices": [{"message": {"role": "assistant", "content": "",
+                       "reasoning_content": "Primero leo a.txt.",
+                       "tool_calls": [call("c1", "read_file", json!({"path": "a.txt"}))]}}],
+                   "usage": {"prompt_tokens": 50, "completion_tokens": 5, "prompt_cache_hit_tokens": 40}}),
+            reply("Dice hola.", json!(null)),
+        ]);
+        let (mut session, rx) = start(url, &dir, TaskMode::Project, Phase::Implement);
+        let events = until(&rx, |e| matches!(e, AgentEvent::Finished { .. }));
+        assert!(events.iter().any(|e| matches!(e, AgentEvent::Usage(u) if u.input_tokens == 10 && u.cache_read_tokens == 40)));
+        let requests = seen.lock().unwrap();
+        let assistant = requests[1].1["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|m| m["role"] == "assistant")
+            .unwrap()
+            .clone();
+        assert_eq!(assistant["reasoning_content"], "Primero leo a.txt.");
+        assert_eq!(assistant["tool_calls"][0]["id"], "c1");
+        session.stop();
+    }
+
     fn local_agent(dir: &Path) -> Agent {
         Agent {
             http: ureq::Agent::new_with_defaults(),

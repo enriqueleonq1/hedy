@@ -940,6 +940,7 @@ fn plan_lines(s: &Style, account: &Account, plan: &PlanUsageState) -> Vec<String
         UsageSource::CodexRateLimits => tr!("según Codex", "from Codex"),
         UsageSource::TaskReport => tr!("según una tarea de Hedy", "from a Hedy task"),
         UsageSource::MoonshotBalance => tr!("según Moonshot", "from Moonshot"),
+        UsageSource::DeepSeekBalance => tr!("según DeepSeek", "from DeepSeek"),
     };
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

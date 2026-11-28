@@ -35,6 +35,8 @@ pub enum DomainError {
     #[error("{}", self.message())]
     ApiKeyNotSupported { provider: Provider },
     #[error("{}", self.message())]
+    SubscriptionNotSupported { provider: Provider },
+    #[error("{}", self.message())]
     NothingToLaunch,
     #[error("{}", self.message())]
     SingleAccountProvider { provider: Provider },
@@ -143,6 +145,10 @@ impl DomainError {
             Self::ApiKeyNotSupported { provider } => tr!(
                 "{provider} no admite cuentas por API key",
                 "{provider} does not take API-key accounts"
+            ),
+            Self::SubscriptionNotSupported { provider } => tr!(
+                "{provider} no tiene CLI oficial: se usa con una API key",
+                "{provider} has no official CLI: use it with an API key"
             ),
             Self::NothingToLaunch => tr!(
                 "las cuentas por API key no tienen CLI que lanzar; se usan desde el chat de Hedy",

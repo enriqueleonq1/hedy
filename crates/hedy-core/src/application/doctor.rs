@@ -132,6 +132,7 @@ impl Hedy {
         let accounts = self.accounts()?;
         let programs: Vec<(Provider, Option<String>, String)> = Provider::ALL
             .into_iter()
+            .filter(|p| p.has_cli())
             .map(|p| {
                 let configured = self.binary_for(p)?;
                 let program = configured
@@ -1070,6 +1071,7 @@ mod tests {
         let mut sorted = areas.clone();
         sorted.sort();
         assert_eq!(areas, sorted);
-        assert_eq!(report.in_area(CheckArea::Cli).count(), Provider::ALL.len());
+        let clis = Provider::ALL.iter().filter(|p| p.has_cli()).count();
+        assert_eq!(report.in_area(CheckArea::Cli).count(), clis);
     }
 }

@@ -63,20 +63,14 @@ impl UsageProbe for SystemUsageProbe {
         result.map(|v| v.to_string())
     }
 
-    fn moonshot_balance(
-        &self,
-        base_url: &str,
-        api_key: &Secret,
-        timeout: Duration,
-    ) -> PortResult<String> {
+    fn api_balance(&self, url: &str, api_key: &Secret, timeout: Duration) -> PortResult<String> {
         let http: ureq::Agent = ureq::Agent::config_builder()
             .timeout_global(Some(timeout))
             .http_status_as_error(false)
             .build()
             .into();
-        let url = format!("{}/users/me/balance", base_url.trim_end_matches('/'));
         let mut response = http
-            .get(&url)
+            .get(url)
             .header("Authorization", &format!("Bearer {}", api_key.expose()))
             .call()
             .map_err(|e| PortError::new(format!("{e}")))?;
@@ -183,7 +177,7 @@ for line in sys.stdin:
     }
 
     #[test]
-    fn moonshot_balance_sends_the_key() {
+    fn api_balance_sends_the_key() {
         use std::io::Read;
         use std::net::TcpListener;
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -203,7 +197,11 @@ for line in sys.stdin:
             request
         });
         let body = SystemUsageProbe
-            .moonshot_balance(&url, &Secret::new("sk-test"), Duration::from_secs(10))
+            .api_balance(
+                &format!("{url}/users/me/balance"),
+                &Secret::new("sk-test"),
+                Duration::from_secs(10),
+            )
             .unwrap();
         assert!(body.contains("available_balance"));
         let request = server.join().unwrap();

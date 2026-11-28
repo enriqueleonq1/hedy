@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::LimitLevel;
+use super::{LimitLevel, Provider};
 
 /// What a limit window covers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,9 +62,11 @@ pub enum UsageSource {
     TaskReport,
     /// Moonshot's `GET /v1/users/me/balance` (Kimi API keys).
     MoonshotBalance,
+    /// DeepSeek's `GET /user/balance` (DeepSeek API keys).
+    DeepSeekBalance,
 }
 
-/// Prepaid API credit (Kimi API keys), as the provider reports it.
+/// Prepaid API credit (Kimi and DeepSeek API keys), as the provider reports it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Balance {
@@ -510,24 +512,52 @@ pub fn parse_codex_rate_limits(json: &str, checked_at: i64) -> Option<PlanUsage>
     })
 }
 
-/// The currency of Moonshot's balance, by API host: the global platform
-/// (`api.moonshot.ai`) reports USD and the China one (`api.moonshot.cn`)
-/// CNY. `None` for any other endpoint (Kimi Code, a proxy), which has no
-/// documented balance.
-pub fn moonshot_currency(base_url: &str) -> Option<&'static str> {
-    let host = base_url
+/// Where an API key's prepaid balance is documented. Only the providers'
+/// own hosts have one: Kimi Code, a proxy or GLM do not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BalanceApi {
+    /// The global platform (`api.moonshot.ai`) reports USD and the China
+    /// one (`api.moonshot.cn`) CNY.
+    Moonshot { currency: &'static str },
+    /// `api.deepseek.com`, which names the currency of each amount.
+    DeepSeek,
+}
+
+impl BalanceApi {
+    pub fn of(provider: Provider, base_url: &str) -> Option<Self> {
+        match (provider, api_host(base_url).as_str()) {
+            (Provider::Kimi, "api.moonshot.ai") => Some(Self::Moonshot { currency: "USD" }),
+            (Provider::Kimi, "api.moonshot.cn") => Some(Self::Moonshot { currency: "CNY" }),
+            (Provider::DeepSeek, "api.deepseek.com") => Some(Self::DeepSeek),
+            _ => None,
+        }
+    }
+
+    pub fn url(self, base_url: &str) -> String {
+        let base = base_url.trim_end_matches('/');
+        match self {
+            Self::Moonshot { .. } => format!("{base}/users/me/balance"),
+            Self::DeepSeek => format!("{base}/user/balance"),
+        }
+    }
+
+    pub fn parse(self, json: &str, checked_at: i64) -> Option<PlanUsage> {
+        match self {
+            Self::Moonshot { currency } => parse_moonshot_balance(json, currency, checked_at),
+            Self::DeepSeek => parse_deepseek_balance(json, checked_at),
+        }
+    }
+}
+
+fn api_host(base_url: &str) -> String {
+    base_url
         .split("://")
         .nth(1)
         .unwrap_or(base_url)
         .split(['/', ':'])
         .next()
         .unwrap_or_default()
-        .to_ascii_lowercase();
-    match host.as_str() {
-        "api.moonshot.ai" => Some("USD"),
-        "api.moonshot.cn" => Some("CNY"),
-        _ => None,
-    }
+        .to_ascii_lowercase()
 }
 
 /// Reads `GET /v1/users/me/balance` (platform.kimi.ai/docs/api/balance):
@@ -545,6 +575,28 @@ pub fn parse_moonshot_balance(json: &str, currency: &str, checked_at: i64) -> Op
         balance: Some(Balance {
             available,
             currency: currency.to_owned(),
+        }),
+    })
+}
+
+/// Reads `GET /user/balance` (api-docs.deepseek.com/api/get-user-balance):
+/// `{"is_available":true,"balance_infos":[{"currency":"USD","total_balance":"110.00",...}]}`.
+/// Amounts are strings; USD wins when both currencies are there.
+fn parse_deepseek_balance(json: &str, checked_at: i64) -> Option<PlanUsage> {
+    let value: serde_json::Value = serde_json::from_str(json).ok()?;
+    let infos = value["balance_infos"].as_array()?;
+    let info = infos
+        .iter()
+        .find(|i| i["currency"] == "USD")
+        .or_else(|| infos.first())?;
+    let available = info["total_balance"].as_str()?.trim().parse().ok()?;
+    Some(PlanUsage {
+        windows: Vec::new(),
+        checked_at,
+        source: UsageSource::DeepSeekBalance,
+        balance: Some(Balance {
+            available,
+            currency: info["currency"].as_str()?.to_owned(),
         }),
     })
 }
@@ -1013,13 +1065,53 @@ mod tests {
             ),
             None
         );
-        assert_eq!(moonshot_currency("https://api.moonshot.ai/v1"), Some("USD"));
+        let kimi = |url| BalanceApi::of(Provider::Kimi, url);
         assert_eq!(
-            moonshot_currency("https://api.moonshot.cn/v1/"),
-            Some("CNY")
+            kimi("https://api.moonshot.ai/v1"),
+            Some(BalanceApi::Moonshot { currency: "USD" })
         );
-        assert_eq!(moonshot_currency("https://api.kimi.com/coding/v1"), None);
-        assert_eq!(moonshot_currency("http://127.0.0.1:9/v1"), None);
+        assert_eq!(
+            kimi("https://api.moonshot.cn/v1/"),
+            Some(BalanceApi::Moonshot { currency: "CNY" })
+        );
+        assert_eq!(kimi("https://api.kimi.com/coding/v1"), None);
+        assert_eq!(kimi("http://127.0.0.1:9/v1"), None);
+        assert_eq!(
+            BalanceApi::Moonshot { currency: "USD" }.url("https://api.moonshot.ai/v1/"),
+            "https://api.moonshot.ai/v1/users/me/balance"
+        );
+    }
+
+    #[test]
+    fn reads_the_deepseek_balance() {
+        let api = BalanceApi::of(Provider::DeepSeek, "https://api.deepseek.com").unwrap();
+        assert_eq!(
+            api.url("https://api.deepseek.com/"),
+            "https://api.deepseek.com/user/balance"
+        );
+        let body = r#"{"is_available":true,"balance_infos":[{"currency":"CNY","total_balance":"110.00","granted_balance":"10.00","topped_up_balance":"100.00"},{"currency":"USD","total_balance":"4.20","granted_balance":"0.00","topped_up_balance":"4.20"}]}"#;
+        let usage = api.parse(body, 3).unwrap();
+        assert_eq!(usage.source, UsageSource::DeepSeekBalance);
+        assert_eq!(
+            usage.balance,
+            Some(Balance {
+                available: 4.2,
+                currency: "USD".into()
+            })
+        );
+        let cny =
+            r#"{"is_available":false,"balance_infos":[{"currency":"CNY","total_balance":"0.00"}]}"#;
+        assert_eq!(api.parse(cny, 3).unwrap().balance.unwrap().currency, "CNY");
+        assert_eq!(api.parse(r#"{"balance_infos":[]}"#, 3), None);
+        // GLM and other DeepSeek hosts have no documented balance.
+        assert_eq!(
+            BalanceApi::of(Provider::Glm, "https://api.z.ai/api/paas/v4"),
+            None
+        );
+        assert_eq!(
+            BalanceApi::of(Provider::DeepSeek, "http://127.0.0.1:9"),
+            None
+        );
     }
 
     #[test]

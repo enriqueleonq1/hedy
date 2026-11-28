@@ -24,7 +24,11 @@ impl LoginState {
                 Some(_) => Self::LoggedOut,
                 None => Self::Unknown,
             },
-            Provider::Gemini | Provider::Kimi | Provider::Antigravity => Self::Unknown,
+            Provider::Gemini
+            | Provider::Kimi
+            | Provider::Antigravity
+            | Provider::DeepSeek
+            | Provider::Glm => Self::Unknown,
         }
     }
 }

@@ -136,6 +136,9 @@ impl Account {
             Credentials::ApiKey if !provider.supports_api_key() => {
                 return Err(DomainError::ApiKeyNotSupported { provider });
             }
+            Credentials::Subscription(_) if !provider.has_cli() => {
+                return Err(DomainError::SubscriptionNotSupported { provider });
+            }
             Credentials::Subscription(ConfigFolder::Managed(_))
                 if provider.folder_env_var().is_none() =>
             {
@@ -222,7 +225,38 @@ mod tests {
                 provider: Provider::Claude
             })
         );
-        assert!(Account::new(id, "Gemini", Provider::Gemini, Credentials::ApiKey, color()).is_ok());
+        assert!(
+            Account::new(
+                id.clone(),
+                "Gemini",
+                Provider::Gemini,
+                Credentials::ApiKey,
+                color()
+            )
+            .is_ok()
+        );
+        assert!(
+            Account::new(
+                id.clone(),
+                "GLM",
+                Provider::Glm,
+                Credentials::ApiKey,
+                color()
+            )
+            .is_ok()
+        );
+        assert_eq!(
+            Account::new(
+                id,
+                "DeepSeek",
+                Provider::DeepSeek,
+                Credentials::Subscription(ConfigFolder::Default),
+                color()
+            ),
+            Err(DomainError::SubscriptionNotSupported {
+                provider: Provider::DeepSeek
+            })
+        );
     }
 
     #[test]

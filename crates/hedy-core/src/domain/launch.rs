@@ -81,6 +81,10 @@ impl LaunchSpec {
                     .to_vec()
             }
             (_, LaunchPurpose::LoginStatus | LaunchPurpose::PlanUsage) => return Ok(None),
+            // No CLI, already turned away above.
+            (super::Provider::DeepSeek | super::Provider::Glm, LaunchPurpose::Login) => {
+                return Err(DomainError::NothingToLaunch);
+            }
         };
 
         let env = match folder {

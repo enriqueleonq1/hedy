@@ -543,16 +543,16 @@ impl UsageProbe for FakeUsageProbe {
             .clone()
             .unwrap_or_else(|| Err(PortError::new("no reply configured")))
     }
-    fn moonshot_balance(
+    fn api_balance(
         &self,
-        base_url: &str,
+        url: &str,
         api_key: &super::ports::Secret,
         _timeout: std::time::Duration,
     ) -> PortResult<String> {
         self.balance_calls
             .lock()
             .unwrap()
-            .push((base_url.to_owned(), api_key.expose().to_owned()));
+            .push((url.to_owned(), api_key.expose().to_owned()));
         self.balance
             .lock()
             .unwrap()

@@ -623,8 +623,8 @@ fn help_texts() -> Vec<(&'static str, &'static str, String)> {
             "account add",
             "api",
             tr!(
-                "Proveedor por API key: kimi o gemini",
-                "API-key provider: kimi or gemini"
+                "Proveedor por API key: kimi, gemini, deepseek o glm",
+                "API-key provider: kimi, gemini, deepseek or glm"
             ),
         ),
         (
@@ -2786,6 +2786,11 @@ mod tests {
             panic!("expected account add");
         };
         assert_eq!(add.provider(), Provider::Kimi);
+        let cli = Cli::try_parse_from(["hedy", "account", "add", "Z", "--api", "glm"]).unwrap();
+        let Some(Command::Account(AccountCommand::Add(add))) = cli.command else {
+            panic!("expected account add");
+        };
+        assert_eq!(add.provider(), Provider::Glm);
         assert!(matches!(
             Cli::try_parse_from(["hedy", "use", "trabajo", "--protect"])
                 .unwrap()
