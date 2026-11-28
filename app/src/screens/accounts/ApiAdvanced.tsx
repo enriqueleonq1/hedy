@@ -47,36 +47,47 @@ export function ApiAdvanced({ account, overview }: { account: Account; overview:
         {t("accounts.card.advanced")}
       </button>
       <div id={detailId} className="account-advanced__body" hidden={!open}>
-        <EndpointPicker
-          custom
-          provider={provider}
-          providerName={name}
-          url={url}
-          // The official address is no address of its own: the provider's applies.
-          onChange={(next) => setUrl.mutate(next === official ? null : next)}
-        />
-        <p className="usage__note">{t("accounts.endpoint.thisAccount")}</p>
-        <Field label={t("settings.price", { name })} hint={`${t("settings.priceHint")} ${t("accounts.card.priceHint", { provider: name })}`}>
-          {(id) => (
-            <input
-              id={id}
-              className="mono"
-              key={price}
-              defaultValue={price}
-              placeholder={t("settings.pricePlaceholder")}
-              spellCheck={false}
-              onBlur={(e) => e.target.value.trim() !== price && savePrice(e.target.value.trim() || null)}
-            />
+        {/* What is this account's, apart from what all keys of its provider share. */}
+        <section className="account-advanced__group" aria-label={t("accounts.advanced.thisAccount")}>
+          <span className="account-advanced__scope">{t("accounts.advanced.thisAccount")}</span>
+          <EndpointPicker
+            custom
+            provider={provider}
+            providerName={name}
+            url={url}
+            // The official address is no address of its own: the provider's applies.
+            onChange={(next) => setUrl.mutate(next === official ? null : next)}
+          />
+        </section>
+        <section
+          className="account-advanced__group"
+          aria-label={t("accounts.advanced.allAccounts", { provider: name })}
+        >
+          <span className="account-advanced__scope">{t("accounts.advanced.allAccounts", { provider: name })}</span>
+          <Field label={t("settings.price", { name })} hint={t("settings.priceHint")}>
+            {(id) => (
+              <input
+                id={id}
+                className="mono"
+                key={price}
+                defaultValue={price}
+                placeholder={t("settings.pricePlaceholder")}
+                spellCheck={false}
+                onBlur={(e) => e.target.value.trim() !== price && savePrice(e.target.value.trim() || null)}
+              />
+            )}
+          </Field>
+          {!price && published && (
+            <div className="account-advanced__price">
+              <Button small onClick={() => savePrice(published.price)}>
+                {t("accounts.price.use", {
+                  price: published.price.replace("/", " / "),
+                })}
+              </Button>
+              <span className="usage__note">{t(published.note)}</span>
+            </div>
           )}
-        </Field>
-        {!price && published && (
-          <div className="account-advanced__price">
-            <Button small onClick={() => savePrice(published.price)}>
-              {t("accounts.price.use", { price: published.price.replace("/", " / ") })}
-            </Button>
-            <span className="usage__note">{t(published.note)}</span>
-          </div>
-        )}
+        </section>
       </div>
     </div>
   );

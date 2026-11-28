@@ -445,7 +445,7 @@ describe("English", () => {
     expect(screen.getByRole("heading", { name: "Data" })).toBeInTheDocument();
     expect(spanishLeftovers()).toEqual([]);
 
-    expect(screen.getByText(/under each API-key account's “Advanced”/)).toBeInTheDocument();
+    expect(screen.getByText(/under each one's “Advanced”/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Go to Accounts" })).toBeInTheDocument();
 
     // The search narrows the index, in English too.

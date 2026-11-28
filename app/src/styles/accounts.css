@@ -78,6 +78,8 @@
 .account-advanced { display: grid; gap: var(--space-2); }
 .account-advanced__body { display: grid; gap: var(--space-3); }
 .account-advanced__body[hidden] { display: none; }
+.account-advanced__group { display: grid; gap: var(--space-2); }
+.account-advanced__scope { font: 600 var(--text-eyebrow) var(--font-ui); letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; color: var(--muted); }
 .account-advanced__price { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 
 /* Adding an account: how it is paid, then the provider. */

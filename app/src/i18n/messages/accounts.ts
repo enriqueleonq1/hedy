@@ -90,7 +90,7 @@ const es = {
   "accounts.add.paySubscriptionDetail":
     "Claude, ChatGPT, Google o Kimi Code. Inicias sesión con su CLI oficial; Hedy nunca ve tus credenciales.",
   "accounts.add.payApiKey": "Con una API key",
-  "accounts.add.payApiKeyDetail": "Gemini o Kimi, pagando por uso. La key va al llavero del sistema.",
+  "accounts.add.payApiKeyDetail": "Gemini, Kimi, DeepSeek o GLM, pagando por uso o con su plan. La key va al llavero del sistema.",
   "accounts.add.found": "Ya hay una sesión en esta computadora",
   "accounts.add.foundIn": "Usar la sesión abierta en {folder}",
   "accounts.add.foundHere": "Usar la sesión abierta en esta computadora",
@@ -143,14 +143,14 @@ const es = {
   "accounts.endpoint.glmChina": "bigmodel.cn, en CNY. Cuenta y key aparte.",
   "accounts.endpoint.deepseekPaygo": "Saldo prepago en platform.deepseek.com. Fuera de hora pico cuesta la mitad.",
   "accounts.endpoint.geminiPaygo": "API key de Google AI Studio.",
-  "accounts.endpoint.thisAccount": "Solo cambia esta cuenta.",
+  "accounts.advanced.thisAccount": "Esta cuenta",
+  "accounts.advanced.allAccounts": "Todas tus cuentas de {provider}",
 
   "accounts.plan.noBalance": "Saldo: {vendor} no lo publica",
   "accounts.plan.billing": "ver en {host}",
   "accounts.price.use": "Usar {price} · publicado nov 2026",
   "accounts.price.deepseekNote": "Precio de deepseek-v4-pro en hora pico; fuera de ella cuesta la mitad.",
   "accounts.price.glmNote": "Precio de glm-5.3.",
-  "accounts.card.priceHint": "El precio vale para todas tus cuentas de {provider} con API key.",
 
   "accounts.phaseSummary.plan": "{agent} planifica",
   "accounts.phaseSummary.implement": "{agent} implementa",
@@ -269,7 +269,7 @@ const en: Record<keyof typeof es, string> = {
   "accounts.add.paySubscriptionDetail":
     "Claude, ChatGPT, Google or Kimi Code. You sign in with its official CLI; Hedy never sees your credentials.",
   "accounts.add.payApiKey": "With an API key",
-  "accounts.add.payApiKeyDetail": "Gemini or Kimi, paying per use. The key goes to the system keychain.",
+  "accounts.add.payApiKeyDetail": "Gemini, Kimi, DeepSeek or GLM, paying per use or with its plan. The key goes to the system keychain.",
   "accounts.add.found": "There's already a session on this computer",
   "accounts.add.foundIn": "Use the session signed in at {folder}",
   "accounts.add.foundHere": "Use the session signed in on this computer",
@@ -322,14 +322,14 @@ const en: Record<keyof typeof es, string> = {
   "accounts.endpoint.glmChina": "bigmodel.cn, in CNY. Separate account and key.",
   "accounts.endpoint.deepseekPaygo": "Prepaid balance at platform.deepseek.com. Half price off peak hours.",
   "accounts.endpoint.geminiPaygo": "Google AI Studio API key.",
-  "accounts.endpoint.thisAccount": "Only this account changes.",
+  "accounts.advanced.thisAccount": "This account",
+  "accounts.advanced.allAccounts": "All your {provider} accounts",
 
   "accounts.plan.noBalance": "Balance: {vendor} does not publish it",
   "accounts.plan.billing": "see it at {host}",
   "accounts.price.use": "Use {price} · published Nov 2026",
   "accounts.price.deepseekNote": "deepseek-v4-pro at peak hours; half price off peak.",
   "accounts.price.glmNote": "glm-5.3's price.",
-  "accounts.card.priceHint": "The price applies to all your {provider} API-key accounts.",
 
   "accounts.phaseSummary.plan": "{agent} plans",
   "accounts.phaseSummary.implement": "{agent} implements",
