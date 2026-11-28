@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use super::carry::Carry;
 use super::ports::{AgentBackend, AgentRequest, AgentSession, RateLimit, Secret, UsageRecord};
-use super::{AppError, AppResult, Hedy, NewImage, Setting};
+use super::{AppError, AppResult, Hedy, NewImage};
 
 /// Refuses a model name a CLI could read as one of its options.
 pub(crate) fn check_model(model: Option<&str>) -> AppResult<()> {
@@ -137,14 +137,7 @@ impl Hedy {
                 .secrets
                 .api_key(&account.id)?
                 .ok_or_else(|| AppError::MissingApiKey(account.id.clone()))?;
-            let base_url = match self.setting(Setting::ApiUrl(account.provider))? {
-                Some(url) => url,
-                None => account
-                    .provider
-                    .api_base_url()
-                    .ok_or(AppError::ProviderNotYetSupported(account.provider))?
-                    .to_owned(),
-            };
+            let base_url = self.api_url_of(account)?;
             let backend = AgentBackend::OpenAiCompatible {
                 base_url,
                 api_key: Secret::new(key),
@@ -2619,6 +2612,16 @@ mod tests {
             Some("kimi-k3.1-pro"),
             "API default model"
         );
+
+        // An account's own address wins (Kimi Code).
+        f.hedy
+            .set_account_api_url("kimi", Some("https://api.kimi.com/coding/v1"))
+            .unwrap();
+        start().unwrap();
+        assert!(matches!(
+            &f.agents.last_request().backend,
+            AgentBackend::OpenAiCompatible { base_url, .. } if base_url == "https://api.kimi.com/coding/v1"
+        ));
     }
 
     #[test]

@@ -63,7 +63,7 @@ impl UsageProbe for SystemUsageProbe {
         result.map(|v| v.to_string())
     }
 
-    fn api_balance(&self, url: &str, api_key: &Secret, timeout: Duration) -> PortResult<String> {
+    fn api_get(&self, url: &str, api_key: &Secret, timeout: Duration) -> PortResult<(u16, String)> {
         let http: ureq::Agent = ureq::Agent::config_builder()
             .timeout_global(Some(timeout))
             .http_status_as_error(false)
@@ -75,13 +75,9 @@ impl UsageProbe for SystemUsageProbe {
             .call()
             .map_err(|e| PortError::new(format!("{e}")))?;
         let status = response.status().as_u16();
-        if !(200..300).contains(&status) {
-            return Err(PortError::new(format!("HTTP {status}")));
-        }
-        response
-            .body_mut()
-            .read_to_string()
-            .map_err(|e| PortError::new(format!("{e}")))
+        // An error page's body may be unreadable; its status still counts.
+        let body = response.body_mut().read_to_string().unwrap_or_default();
+        Ok((status, body))
     }
 }
 
@@ -177,7 +173,7 @@ for line in sys.stdin:
     }
 
     #[test]
-    fn api_balance_sends_the_key() {
+    fn api_get_sends_the_key() {
         use std::io::Read;
         use std::net::TcpListener;
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -196,13 +192,14 @@ for line in sys.stdin:
             .unwrap();
             request
         });
-        let body = SystemUsageProbe
-            .api_balance(
+        let (status, body) = SystemUsageProbe
+            .api_get(
                 &format!("{url}/users/me/balance"),
                 &Secret::new("sk-test"),
                 Duration::from_secs(10),
             )
             .unwrap();
+        assert_eq!(status, 200);
         assert!(body.contains("available_balance"));
         let request = server.join().unwrap();
         assert!(request.starts_with("GET /v1/users/me/balance"), "{request}");

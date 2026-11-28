@@ -549,6 +549,56 @@ impl BalanceApi {
     }
 }
 
+/// What a free test call says about an API key: the balance endpoint
+/// ([`BalanceApi`]) where there is one, else `GET {base}/models`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "camelCase")]
+pub enum KeyCheck {
+    Works {
+        balance: Option<Balance>,
+    },
+    /// HTTP 401 or 403: a wrong key, or one of another plan (the GLM Coding
+    /// Plan's keys only work on its own address).
+    Rejected {
+        status: u16,
+    },
+    /// Anything else (no network, an endpoint without `/models`): not known,
+    /// which is not a failure.
+    Unknown {
+        detail: String,
+    },
+}
+
+impl KeyCheck {
+    /// The test call's URL for an account calling `base_url`.
+    pub fn url(balance: Option<BalanceApi>, base_url: &str) -> String {
+        match balance {
+            Some(api) => api.url(base_url),
+            None => format!("{}/models", base_url.trim_end_matches('/')),
+        }
+    }
+
+    /// Reads the answer to [`KeyCheck::url`].
+    pub fn from_reply(
+        balance: Option<BalanceApi>,
+        status: u16,
+        body: &str,
+        checked_at: i64,
+    ) -> Self {
+        match status {
+            200..=299 => Self::Works {
+                balance: balance
+                    .and_then(|api| api.parse(body, checked_at))
+                    .and_then(|usage| usage.balance),
+            },
+            401 | 403 => Self::Rejected { status },
+            _ => Self::Unknown {
+                detail: format!("HTTP {status}"),
+            },
+        }
+    }
+}
+
 fn api_host(base_url: &str) -> String {
     base_url
         .split("://")
@@ -1079,6 +1129,48 @@ mod tests {
         assert_eq!(
             BalanceApi::Moonshot { currency: "USD" }.url("https://api.moonshot.ai/v1/"),
             "https://api.moonshot.ai/v1/users/me/balance"
+        );
+    }
+
+    #[test]
+    fn checks_a_key_with_its_balance_or_the_model_list() {
+        let deepseek = BalanceApi::of(Provider::DeepSeek, "https://api.deepseek.com");
+        assert_eq!(
+            KeyCheck::url(deepseek, "https://api.deepseek.com"),
+            "https://api.deepseek.com/user/balance"
+        );
+        assert_eq!(
+            KeyCheck::url(None, "https://api.z.ai/api/paas/v4/"),
+            "https://api.z.ai/api/paas/v4/models"
+        );
+        let body = r#"{"balance_infos":[{"currency":"USD","total_balance":"4.20"}]}"#;
+        assert_eq!(
+            KeyCheck::from_reply(deepseek, 200, body, 1),
+            KeyCheck::Works {
+                balance: Some(Balance {
+                    available: 4.2,
+                    currency: "USD".into()
+                })
+            }
+        );
+        assert_eq!(
+            KeyCheck::from_reply(None, 200, "{}", 1),
+            KeyCheck::Works { balance: None }
+        );
+        assert_eq!(
+            KeyCheck::from_reply(None, 401, "", 1),
+            KeyCheck::Rejected { status: 401 }
+        );
+        assert_eq!(
+            KeyCheck::from_reply(None, 404, "", 1),
+            KeyCheck::Unknown {
+                detail: "HTTP 404".into()
+            }
+        );
+        let json = serde_json::to_value(KeyCheck::Rejected { status: 403 }).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({"state": "rejected", "status": 403})
         );
     }
 

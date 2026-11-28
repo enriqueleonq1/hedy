@@ -4792,6 +4792,20 @@ key of either.
   or CNY and `total_balance` as a string); Hedy shows it like Moonshot's, preferring USD,
   only on `api.deepseek.com`. Z.ai documents no balance or quota endpoint (only its web
   console), so GLM shows none.
+- **How each account pays (added the same day).** The address is the account's own
+  (`account.<id>.api_url`, internal state like `plan_usage.spends_tokens.*`), with the
+  provider's `api_url.*` setting and then the official address as defaults: two GLM accounts
+  can be pay-as-you-go and Coding Plan at once. The UI offers the known ways to pay (pay as you
+  go, Coding Plan, Kimi Code at `api.kimi.ai/coding/v1`, China) and "Otra" for a proxy;
+  `hedy account url <id> <url|--clear>` from the terminal. Removing the account removes it.
+- **Trying a key.** Saving a key makes one call that costs nothing: the balance where there is
+  one, else `GET {base}/models`. Only 401/403 mean a bad key; anything else (a 404 from an
+  endpoint without `/models`, no network) is "not checked", never a failure. Key pages, from
+  each quick start: `platform.deepseek.com/api_keys`, `z.ai/manage-apikey/apikey-list`,
+  `platform.kimi.ai/console/api-keys`, `aistudio.google.com/apikey`; Z.ai's billing,
+  `z.ai/manage-apikey/billing`.
+- **Text-only models.** `deepseek-v4-pro` and `glm-5.3` read no images; the composer says so
+  and offers `deepseek-flash` / `glm-5.3-flash` for a new task.
 - **Not wired:** both also offer an Anthropic-compatible endpoint
   (`api.deepseek.com/anthropic`, `api.z.ai/api/anthropic`) that Claude Code could use through
   `ANTHROPIC_BASE_URL` and a key. Hedy strips those variables on purpose (billing rule), and

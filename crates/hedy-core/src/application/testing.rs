@@ -510,7 +510,7 @@ impl Clock for FakeClock {
 pub struct FakeUsageProbe {
     reply: Mutex<Option<PortResult<String>>>,
     calls: Mutex<Vec<LaunchSpec>>,
-    balance: Mutex<Option<PortResult<String>>>,
+    balance: Mutex<Option<PortResult<(u16, String)>>>,
     balance_calls: Mutex<Vec<(String, String)>>,
 }
 
@@ -521,8 +521,13 @@ impl FakeUsageProbe {
     pub fn calls(&self) -> Vec<LaunchSpec> {
         self.calls.lock().unwrap().clone()
     }
+    /// A `200` with `result`'s body, or a request that got no answer.
     pub fn reply_balance(&self, result: PortResult<String>) {
-        *self.balance.lock().unwrap() = Some(result);
+        *self.balance.lock().unwrap() = Some(result.map(|body| (200, body)));
+    }
+
+    pub fn reply_api(&self, status: u16, body: &str) {
+        *self.balance.lock().unwrap() = Some(Ok((status, body.to_owned())));
     }
     /// (base URL, key) of each balance request.
     pub fn balance_calls(&self) -> Vec<(String, String)> {
@@ -543,12 +548,12 @@ impl UsageProbe for FakeUsageProbe {
             .clone()
             .unwrap_or_else(|| Err(PortError::new("no reply configured")))
     }
-    fn api_balance(
+    fn api_get(
         &self,
         url: &str,
         api_key: &super::ports::Secret,
         _timeout: std::time::Duration,
-    ) -> PortResult<String> {
+    ) -> PortResult<(u16, String)> {
         self.balance_calls
             .lock()
             .unwrap()

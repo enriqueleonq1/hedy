@@ -5,7 +5,6 @@
 
 use std::time::Duration;
 
-use super::Setting;
 use super::ports::Secret;
 use super::ports::{PlanUsageRecord, RateLimit};
 use super::{AppResult, Hedy};
@@ -24,7 +23,7 @@ pub const PLAN_USAGE_MIN_INTERVAL_SECS: i64 = 180;
 /// `/usage` took about 6–8 s in real runs: it starts Claude Code.
 const CLAUDE_USAGE_TIMEOUT: Duration = Duration::from_secs(30);
 const CODEX_USAGE_TIMEOUT: Duration = Duration::from_secs(20);
-const BALANCE_TIMEOUT: Duration = Duration::from_secs(15);
+pub(super) const BALANCE_TIMEOUT: Duration = Duration::from_secs(15);
 const VERSION_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Internal state, not a user setting: the CLI version whose usage command
@@ -66,16 +65,9 @@ impl Hedy {
     pub fn plan_usage_supported(&self, account: &Account) -> AppResult<bool> {
         Ok(match (account.provider, account.is_subscription()) {
             (Provider::Claude | Provider::Codex, true) => true,
-            (provider, false) => BalanceApi::of(provider, &self.api_base_url(account)?).is_some(),
+            (provider, false) => BalanceApi::of(provider, &self.api_url_of(account)?).is_some(),
             _ => false,
         })
-    }
-
-    fn api_base_url(&self, account: &Account) -> AppResult<String> {
-        Ok(self
-            .setting(Setting::ApiUrl(account.provider))?
-            .or_else(|| account.provider.api_base_url().map(str::to_owned))
-            .unwrap_or_default())
     }
 
     /// The cached reading, without starting anything.
@@ -207,7 +199,7 @@ impl Hedy {
     /// The provider's balance endpoint, with the key from the keyring.
     fn read_api_balance(&self, account: &Account, now: i64) -> Result<PlanUsage, UsageProblem> {
         let base_url = self
-            .api_base_url(account)
+            .api_url_of(account)
             .map_err(|_| UsageProblem::Unavailable)?;
         let api = BalanceApi::of(account.provider, &base_url).ok_or(UsageProblem::Unsupported)?;
         let key = self
@@ -216,10 +208,13 @@ impl Hedy {
             .ok()
             .flatten()
             .ok_or(UsageProblem::Unavailable)?;
-        let body = self
+        let (status, body) = self
             .usage
-            .api_balance(&api.url(&base_url), &Secret::new(key), BALANCE_TIMEOUT)
+            .api_get(&api.url(&base_url), &Secret::new(key), BALANCE_TIMEOUT)
             .map_err(|_| UsageProblem::Unavailable)?;
+        if !(200..300).contains(&status) {
+            return Err(UsageProblem::Unavailable);
+        }
         api.parse(&body, now).ok_or(UsageProblem::Unavailable)
     }
 

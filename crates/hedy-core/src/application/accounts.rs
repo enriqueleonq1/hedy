@@ -1,9 +1,17 @@
-use super::ports::CapturedOutput;
+use super::plan_usage::BALANCE_TIMEOUT;
+use super::ports::{CapturedOutput, PlanUsageRecord, Secret};
 use super::{AppError, AppResult, Hedy, Setting};
+use crate::domain::plan_usage::{BalanceApi, KeyCheck};
 use crate::domain::{
     Account, AccountId, Color, ConfigFolder, Credentials, DomainError, LaunchPurpose, LaunchSpec,
     LoginState, Provider,
 };
+
+/// Internal state, not a user setting: the address one API-key account calls
+/// (the GLM Coding Plan, Kimi Code), over its provider's `api_url.*`.
+fn api_url_key(id: &AccountId) -> String {
+    format!("account.{id}.api_url")
+}
 
 /// Request to register an account.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -161,6 +169,85 @@ impl Hedy {
         Ok(self.secrets.set_api_key(&account.id, key)?)
     }
 
+    /// The address an API-key account calls: its own, else its provider's
+    /// setting, else the official one.
+    pub fn api_url_of(&self, account: &Account) -> AppResult<String> {
+        if let Some(url) = self.own_api_url(account)? {
+            return Ok(url);
+        }
+        match self.setting(Setting::ApiUrl(account.provider))? {
+            Some(url) => Ok(url),
+            None => Ok(account
+                .provider
+                .api_base_url()
+                .ok_or(AppError::ProviderNotYetSupported(account.provider))?
+                .to_owned()),
+        }
+    }
+
+    /// The address set on this account alone, if any.
+    pub fn own_api_url(&self, account: &Account) -> AppResult<Option<String>> {
+        Ok(self.store.get_setting(&api_url_key(&account.id))?)
+    }
+
+    /// Sets (or with `None`, clears) the address of one API-key account.
+    pub fn set_account_api_url(&self, id: &str, url: Option<&str>) -> AppResult<Account> {
+        let account = self.account(id)?;
+        if account.is_subscription() {
+            return Err(AppError::NotAnApiAccount(account.id));
+        }
+        let url = url.map(str::trim).filter(|u| !u.is_empty());
+        if let Some(url) = url
+            && !(url.starts_with("https://") || url.starts_with("http://"))
+        {
+            return Err(AppError::InvalidApiUrl(url.to_owned()));
+        }
+        let url = url.map(|u| u.trim_end_matches('/'));
+        self.store.set_setting(&api_url_key(&account.id), url)?;
+        Ok(account)
+    }
+
+    /// Tries the saved key with a call that costs nothing: the balance where
+    /// the provider has one, else the model list. Only 401/403 mean a bad key.
+    pub fn check_api_key(&self, id: &str) -> AppResult<KeyCheck> {
+        let account = self.account(id)?;
+        if account.is_subscription() {
+            return Err(AppError::NotAnApiAccount(account.id));
+        }
+        let key = self
+            .secrets
+            .api_key(&account.id)?
+            .ok_or_else(|| AppError::MissingApiKey(account.id.clone()))?;
+        let base_url = self.api_url_of(&account)?;
+        let balance = BalanceApi::of(account.provider, &base_url);
+        let url = KeyCheck::url(balance, &base_url);
+        let (status, body) = match self.usage.api_get(&url, &Secret::new(key), BALANCE_TIMEOUT) {
+            Ok(reply) => reply,
+            Err(e) => {
+                return Ok(KeyCheck::Unknown {
+                    detail: e.to_string(),
+                });
+            }
+        };
+        let now = self.now_secs();
+        // The balance it read is the account's reading too: the card shows it
+        // now, not after the next refresh (at most every few minutes).
+        if let Some(usage) = balance
+            .filter(|_| (200..300).contains(&status))
+            .and_then(|api| api.parse(&body, now))
+        {
+            self.store.set_plan_usage(
+                &account.id,
+                &PlanUsageRecord {
+                    usage: Some(usage),
+                    attempted_at: now,
+                    problem: None,
+                },
+            )?;
+        }
+        Ok(KeyCheck::from_reply(balance, status, &body, now))
+    }
+
     /// Unregisters the account. Its folder (and the login inside) is left untouched.
     pub fn remove_account(&self, id: &str) -> AppResult<Account> {
         let account = self.account(id)?;
@@ -181,6 +268,7 @@ impl Hedy {
         }
         if !account.is_subscription() {
             self.secrets.delete_api_key(&account.id)?;
+            self.store.set_setting(&api_url_key(&account.id), None)?;
         }
         if self.default_account_id()?.as_ref() == Some(&account.id) {
             self.store
@@ -368,5 +456,104 @@ mod tests {
         assert_eq!(f.hedy.remove_account("kimi").unwrap(), kimi);
         assert_eq!(f.secrets.get("kimi"), None);
         assert_eq!(f.hedy.setting(Setting::DefaultAccount).unwrap(), None);
+    }
+
+    #[test]
+    fn each_api_account_can_call_its_own_address() {
+        let f = Fixture::new();
+        let paygo = f.add("GLM trabajo", Provider::Glm, true);
+        let plan = f.add("GLM plan", Provider::Glm, true);
+        let url = |a: &Account| f.hedy.api_url_of(a).unwrap();
+        assert_eq!(url(&paygo), "https://api.z.ai/api/paas/v4");
+
+        f.hedy
+            .set_account_api_url("glm-plan", Some(" https://api.z.ai/api/coding/paas/v4/ "))
+            .unwrap();
+        assert_eq!(url(&plan), "https://api.z.ai/api/coding/paas/v4");
+        assert_eq!(
+            url(&paygo),
+            "https://api.z.ai/api/paas/v4",
+            "only that account"
+        );
+
+        // The provider's setting is the default of the others.
+        f.hedy
+            .set_setting(
+                Setting::ApiUrl(Provider::Glm),
+                Some("https://open.bigmodel.cn/api/paas/v4"),
+            )
+            .unwrap();
+        assert_eq!(url(&paygo), "https://open.bigmodel.cn/api/paas/v4");
+        assert_eq!(url(&plan), "https://api.z.ai/api/coding/paas/v4");
+
+        assert!(matches!(
+            f.hedy.set_account_api_url("glm-plan", Some("api.z.ai")),
+            Err(AppError::InvalidApiUrl(_))
+        ));
+        f.add_claude("Claude");
+        assert!(matches!(
+            f.hedy.set_account_api_url("claude", Some("https://x")),
+            Err(AppError::NotAnApiAccount(_))
+        ));
+        f.hedy.set_account_api_url("glm-plan", Some("")).unwrap();
+        assert_eq!(url(&plan), "https://open.bigmodel.cn/api/paas/v4");
+
+        f.hedy
+            .set_account_api_url("glm-plan", Some("https://api.z.ai/api/coding/paas/v4"))
+            .unwrap();
+        f.hedy.remove_account("glm-plan").unwrap();
+        assert_eq!(f.hedy.own_api_url(&plan).unwrap(), None, "removed with it");
+    }
+
+    #[test]
+    fn a_key_is_tried_with_a_call_that_costs_nothing() {
+        let f = Fixture::new();
+        f.add("GLM", Provider::Glm, true);
+        assert!(matches!(
+            f.hedy.check_api_key("glm"),
+            Err(AppError::MissingApiKey(_))
+        ));
+        f.hedy.set_api_key("glm", "sk-g").unwrap();
+        f.probe.reply_api(401, r#"{"error":"bad key"}"#);
+        assert_eq!(
+            f.hedy.check_api_key("glm").unwrap(),
+            KeyCheck::Rejected { status: 401 }
+        );
+        f.probe.reply_api(200, r#"{"data":[]}"#);
+        assert_eq!(
+            f.hedy.check_api_key("glm").unwrap(),
+            KeyCheck::Works { balance: None }
+        );
+
+        f.add("DeepSeek", Provider::DeepSeek, true);
+        f.hedy.set_api_key("deepseek", "sk-d").unwrap();
+        f.probe.reply_api(
+            200,
+            r#"{"is_available":true,"balance_infos":[{"currency":"USD","total_balance":"2.00"}]}"#,
+        );
+        let KeyCheck::Works { balance: Some(b) } = f.hedy.check_api_key("deepseek").unwrap() else {
+            panic!("expected a balance");
+        };
+        assert_eq!(b.available, 2.0);
+        // It is the account's reading at once.
+        let shown = f.hedy.plan_usage("deepseek").unwrap();
+        assert_eq!(shown.usage.unwrap().balance.unwrap().available, 2.0);
+        assert_eq!(
+            f.probe.balance_calls(),
+            [
+                (
+                    "https://api.z.ai/api/paas/v4/models".to_owned(),
+                    "sk-g".to_owned()
+                ),
+                (
+                    "https://api.z.ai/api/paas/v4/models".to_owned(),
+                    "sk-g".to_owned()
+                ),
+                (
+                    "https://api.deepseek.com/user/balance".to_owned(),
+                    "sk-d".to_owned()
+                ),
+            ]
+        );
     }
 }

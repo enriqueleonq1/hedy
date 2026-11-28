@@ -32,6 +32,8 @@ pub enum AppError {
     #[error("{}", self.message())]
     EmptyApiKey,
     #[error("{}", self.message())]
+    InvalidApiUrl(String),
+    #[error("{}", self.message())]
     DefaultCannotBeProtected(AccountId),
     #[error("{}", self.message())]
     InvalidSettingValue { key: String, value: String },
@@ -390,6 +392,10 @@ impl AppError {
                 "account «{id}» is a subscription: it uses no API key"
             ),
             Self::EmptyApiKey => tr!("la API key está vacía", "the API key is empty"),
+            Self::InvalidApiUrl(url) => tr!(
+                "«{url}» no es una dirección: empieza por https://",
+                "«{url}» is not an address: start it with https://"
+            ),
             Self::DefaultCannotBeProtected(id) => tr!(
                 "«{id}» es la cuenta por defecto y no se puede reservar para un proyecto protegido; elige otra cuenta por defecto (`hedy account default <cuenta>`) o quita la protección (`--unprotect`)",
                 "«{id}» is the default account and cannot be reserved for a protected project; pick another default (`hedy account default <account>`) or remove the protection (`--unprotect`)"

@@ -574,14 +574,15 @@ pub trait UsageProbe: Send + Sync {
         spec: &LaunchSpec,
         timeout: std::time::Duration,
     ) -> PortResult<String>;
-    /// `GET {url}` with the API key: a provider's balance endpoint
-    /// ([`crate::domain::plan_usage::BalanceApi`]). Returns the body. The key is only sent in the header, never logged.
-    fn api_balance(
+    /// `GET {url}` with the API key (a balance endpoint, `/models`). Returns
+    /// the status and body; only a request that got no answer is an error.
+    /// The key is only sent in the header, never logged.
+    fn api_get(
         &self,
         url: &str,
         api_key: &Secret,
         timeout: std::time::Duration,
-    ) -> PortResult<String>;
+    ) -> PortResult<(u16, String)>;
 }
 
 /// Result of merging a task branch into its base branch.
