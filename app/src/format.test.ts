@@ -1,4 +1,4 @@
-import { formatDuration, formatElapsed, formatTokens, formatUsd, timeAgo } from "./format";
+import { formatDuration, formatElapsed, formatPercent, formatTokens, formatUsd, timeAgo } from "./format";
 import { translator } from "./i18n";
 
 it("formats token counts", () => {
@@ -34,4 +34,11 @@ it("formats how long a task has been running", () => {
   expect(formatElapsed(7500)).toBe("2 h 5 min");
   expect(formatElapsed(200_000)).toBe("2 d");
   expect(formatElapsed(-5)).toBe("0 s");
+});
+
+it("formats percents the same way in both languages", () => {
+  expect(formatPercent(83.4, "es")).toBe("83%");
+  expect(formatPercent(83.6, "en")).toBe("84%");
+  expect(formatPercent(0, "es")).toBe("0%");
+  expect(formatPercent(100, "en")).toBe("100%");
 });
