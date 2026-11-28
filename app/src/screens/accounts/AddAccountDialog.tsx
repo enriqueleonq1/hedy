@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useAction, useApi } from "../../api/context";
-import type { Account, DetectedCli, NewAccountInput, Overview, ProviderId } from "../../api/types";
+import type { Account, CliProviderId, DetectedCli, NewAccountInput, Overview, ProviderId } from "../../api/types";
 import { useTerminals } from "../../components/Terminal/TerminalProvider";
 import { Button } from "../../components/ui/Button";
 import { Dialog } from "../../components/ui/Dialog";
@@ -13,7 +13,7 @@ import "../../styles/accounts.css";
 
 interface Kind {
   id: string;
-  /** Who makes it, to group the choices: Claude, ChatGPT, Google, Kimi. */
+  /** Who makes it, to group the choices: Claude, ChatGPT, Google, Kimi… */
   group: Group;
   provider: ProviderId;
   apiKey: boolean;
@@ -25,8 +25,8 @@ interface Kind {
   warning?: MessageKey;
 }
 
-type Group = "Claude" | "ChatGPT" | "Google" | "Kimi";
-const GROUPS: Group[] = ["Claude", "ChatGPT", "Google", "Kimi"];
+type Group = "Claude" | "ChatGPT" | "Google" | "Kimi" | "DeepSeek" | "GLM";
+const GROUPS: Group[] = ["Claude", "ChatGPT", "Google", "Kimi", "DeepSeek", "GLM"];
 
 const CLAUDE: Kind = {
   id: "claude",
@@ -80,10 +80,12 @@ const KINDS: Kind[] = [
     defaultFolder: "~/.gemini",
     warning: "accounts.kind.geminiCliWarning",
   },
+  { id: "deepseek", group: "DeepSeek", provider: "deepseek", apiKey: true, title: "DeepSeek", detail: "accounts.kind.deepseekApi" },
+  { id: "glm", group: "GLM", provider: "glm", apiKey: true, title: "GLM", detail: "accounts.kind.glmApi" },
 ];
 
 /** The subscription kind whose default folder a detected CLI signs in to. */
-const DETECTED_KIND: Record<ProviderId, string> = {
+const DETECTED_KIND: Record<CliProviderId, string> = {
   claude: "claude",
   codex: "codex",
   gemini: "gemini-cli",

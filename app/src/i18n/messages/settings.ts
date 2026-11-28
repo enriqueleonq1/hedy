@@ -48,7 +48,7 @@ const es = {
   "settings.doctor.level.info": "Información",
   "settings.doctor.level.warning": "Aviso",
   "settings.doctor.level.error": "Problema",
-  "settings.apiUrlHint": "Déjalo vacío para usar la dirección oficial. Kimi Code o la región de China tienen las suyas.",
+  "settings.apiUrlHint": "Déjalo vacío para usar la dirección oficial. Kimi Code, el GLM Coding Plan (https://api.z.ai/api/coding/paas/v4) o la región de China tienen las suyas.",
   "settings.apiUrl": "{name}: dirección",
   "settings.priceHint":
     "Precio para estimar el costo de las tareas por API: entrada/salida en USD por millón de tokens, como lo publica el proveedor (por ejemplo, 0.60/2.50). Sin precio, Hedy solo cuenta tokens.",
@@ -137,7 +137,7 @@ const en: Record<keyof typeof es, string> = {
   "settings.doctor.level.info": "Info",
   "settings.doctor.level.warning": "Warning",
   "settings.doctor.level.error": "Problem",
-  "settings.apiUrlHint": "Leave empty to use the official URL. Kimi Code and the China region have their own.",
+  "settings.apiUrlHint": "Leave empty to use the official URL. Kimi Code, the GLM Coding Plan (https://api.z.ai/api/coding/paas/v4) and the China region have their own.",
   "settings.apiUrl": "{name}: URL",
   "settings.priceHint":
     "Price used to estimate the cost of API tasks: input/output in USD per million tokens, as the provider publishes it (for example, 0.60/2.50). Without a price, Hedy only counts tokens.",

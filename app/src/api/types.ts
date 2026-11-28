@@ -2,9 +2,12 @@ import type { LanguageSetting } from "../i18n";
 
 // Mirrors the DTOs in `src-tauri/src/dto.rs`.
 
-export type ProviderId = "claude" | "codex" | "gemini" | "kimi" | "antigravity";
-/** Every provider has an official CLI (Kimi: Kimi Code). */
-export type CliProviderId = ProviderId;
+/** Providers with an official CLI (Kimi: Kimi Code). */
+export type CliProviderId = "claude" | "codex" | "gemini" | "kimi" | "antigravity";
+/** DeepSeek and GLM have no CLI: API keys only. */
+export type ProviderId = CliProviderId | "deepseek" | "glm";
+/** Providers usable with an API key; their address and price can be set. */
+export type ApiProviderId = "kimi" | "gemini" | "deepseek" | "glm";
 
 export interface Login {
   state: "loggedIn" | "loggedOut" | "unknown";
@@ -144,9 +147,9 @@ export interface Overview {
   dataDir: string;
   defaultAccount: string | null;
   binaries: Record<CliProviderId, string | null>;
-  apiUrls: Record<"kimi" | "gemini", string | null>;
+  apiUrls: Record<ApiProviderId, string | null>;
   /** `input/output` USD per million tokens. */
-  apiPrices: Record<"kimi" | "gemini", string | null>;
+  apiPrices: Record<ApiProviderId, string | null>;
   accounts: Account[];
   projects: Project[];
   codeMap: CodeMap;
@@ -406,10 +409,8 @@ export type SettingKey =
   | "binary.gemini"
   | "binary.kimi"
   | "binary.antigravity"
-  | "api_url.kimi"
-  | "api_url.gemini"
-  | "api_price.kimi"
-  | "api_price.gemini"
+  | `api_url.${ApiProviderId}`
+  | `api_price.${ApiProviderId}`
   | "code_map.binary";
 
 export type TerminalRequest =
@@ -450,7 +451,7 @@ export interface UsageWindow {
   resetsAt: number | null;
 }
 
-export type UsageSource = "claudeUsage" | "codexRateLimits" | "taskReport" | "moonshotBalance";
+export type UsageSource = "claudeUsage" | "codexRateLimits" | "taskReport" | "moonshotBalance" | "deepSeekBalance";
 
 export interface PlanUsage {
   windows: UsageWindow[];
@@ -1150,7 +1151,7 @@ export interface DoctorReport {
 
 /** An official CLI on this computer, for the onboarding. */
 export interface DetectedCli {
-  provider: ProviderId;
+  provider: CliProviderId;
   installed: boolean;
   /** The login of its default folder (`unknown` when the CLI cannot tell). */
   login: Login;

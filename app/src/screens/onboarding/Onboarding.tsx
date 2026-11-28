@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useAction, useApi } from "../../api/context";
-import type { DetectedCli, Overview, ProviderId } from "../../api/types";
+import type { CliProviderId, DetectedCli, Overview } from "../../api/types";
 import { Mascot } from "../../components/Mascot/Mascot";
 import { TerminalPanel } from "../../components/Terminal/TerminalPanel";
 import { useTerminals } from "../../components/Terminal/TerminalProvider";
@@ -17,7 +17,7 @@ const READY = STEPS - 1;
 const VERSION = "0.1";
 
 /** How each CLI is shown, its dot color and where to get it. */
-const CLIS: Record<ProviderId, { name: string; color: string; install: string }> = {
+const CLIS: Record<CliProviderId, { name: string; color: string; install: string }> = {
   claude: {
     name: "Claude Code",
     color: accountPalette[1]?.hex ?? DEFAULT_ACCOUNT_COLOR,
@@ -46,7 +46,7 @@ const CLIS: Record<ProviderId, { name: string; color: string; install: string }>
 };
 
 /** The order of the list; Gemini CLI (business accounts only) shows when installed. */
-const ORDER: ProviderId[] = ["claude", "codex", "kimi", "antigravity", "gemini"];
+const ORDER: CliProviderId[] = ["claude", "codex", "kimi", "antigravity", "gemini"];
 
 /**
  * The first-run guide: what Hedy is, the accounts it found, how it keeps the
@@ -235,7 +235,7 @@ function ConceptIllustration() {
       <div className="onboarding__card">
         <span className="onboarding__label">{t("onboarding.concept.accounts")}</span>
         <div className="pills">
-          {(["claude", "codex", "antigravity", "kimi"] as ProviderId[]).map((p) => (
+          {(["claude", "codex", "antigravity", "kimi"] as CliProviderId[]).map((p) => (
             <span key={p} className="chip">
               <span className="dot" style={{ background: CLIS[p].color }} aria-hidden />
               {p === "codex" ? "ChatGPT" : CLIS[p].name.replace(" Code", "")}
@@ -514,7 +514,7 @@ function MemoryIllustration() {
       </div>
       <div className="onboarding__readers small">
         <span className="muted">{t("onboarding.memory.readBy")}</span>
-        {(["claude", "codex", "kimi"] as ProviderId[]).map((p) => (
+        {(["claude", "codex", "kimi"] as CliProviderId[]).map((p) => (
           <span key={p} className="onboarding__reader">
             <span className="dot" style={{ background: CLIS[p].color }} aria-hidden />
             {p === "claude" ? "Claude" : p === "codex" ? "Codex" : "Kimi"}

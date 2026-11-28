@@ -3,7 +3,7 @@ import { useT, type Translate } from "../i18n";
 import { PROVIDER_NAMES } from "./providers";
 import { ColorDot, type SelectOption } from "./ui/Select";
 
-const BRANDS = ["claude", "chatgpt", "codex", "gemini", "kimi", "antigravity"];
+const BRANDS = ["claude", "chatgpt", "codex", "gemini", "kimi", "antigravity", "deepseek", "glm"];
 
 /** "Claude personal" → "personal"; names without a brand prefix stay as they are. */
 export function shortAccountLabel(account: Pick<Account, "name">): string {

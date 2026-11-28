@@ -289,6 +289,17 @@ describe("Accounts", () => {
     await waitFor(() => expect(within(card).getByText(/Key guardada/)).toBeInTheDocument());
   });
 
+  it("adds a GLM account, which takes only an API key", async () => {
+    const { user } = await openAccounts();
+    await user.click(screen.getByRole("button", { name: "+ Agregar cuenta" }));
+    const dialog = screen.getByRole("dialog", { name: "Agregar cuenta" });
+    await user.click(within(dialog).getByRole("button", { name: /^Con una API key/ }));
+    await user.click(within(dialog).getByRole("radio", { name: /GLM Coding Plan/ }));
+    await user.type(within(dialog).getByLabelText("Nombre"), "GLM");
+    await user.click(within(dialog).getByRole("button", { name: "Crear y guardar key" }));
+    expect(await screen.findByRole("dialog", { name: "API key de GLM" })).toBeInTheDocument();
+  });
+
   it("warns that Gemini CLI does not accept personal accounts", async () => {
     const { user } = await openAccounts();
     await user.click(screen.getByRole("button", { name: "+ Agregar cuenta" }));

@@ -153,6 +153,7 @@ const SOURCE_LABEL: Record<PlanUsage["source"], MessageKey> = {
   codexRateLimits: "accounts.plan.source.codex",
   taskReport: "accounts.plan.source.task",
   moonshotBalance: "accounts.plan.source.moonshot",
+  deepSeekBalance: "accounts.plan.source.deepseek",
 };
 
 /** "según /usage de Claude Code · hace 2 min". */

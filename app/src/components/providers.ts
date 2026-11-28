@@ -11,6 +11,8 @@ export const PROVIDER_NAMES: Record<ProviderId, { plan: string; agent: string; v
   gemini: { plan: "Gemini", agent: "Gemini", vendor: "Google" },
   kimi: { plan: "Kimi", agent: "Kimi", vendor: "Moonshot" },
   antigravity: { plan: "Antigravity", agent: "Antigravity", vendor: "Google" },
+  deepseek: { plan: "DeepSeek", agent: "DeepSeek", vendor: "DeepSeek" },
+  glm: { plan: "GLM", agent: "GLM", vendor: "Z.ai" },
 };
 
 /**

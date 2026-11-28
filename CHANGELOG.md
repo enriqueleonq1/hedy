@@ -6,6 +6,16 @@ All notable changes to Hedy are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- DeepSeek and GLM (Z.ai) by API key, on the same agent as Kimi and Gemini: `hedy account add
+  <name> --api deepseek|glm`, or Cuentas → Agregar cuenta → Con una API key. DeepSeek's balance
+  shows on its card. The GLM Coding Plan works by setting its address in the account's Avanzado.
+
+### Fixed
+
+- Every dropdown uses Hedy's own list, styled like the rest of the app, instead of the system's.
+
 ## [1.9.1] - 2026-11-25
 
 ### Fixed

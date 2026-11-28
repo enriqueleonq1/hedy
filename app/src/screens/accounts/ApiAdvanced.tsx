@@ -9,6 +9,8 @@ import { useT } from "../../i18n";
 const APIS = {
   kimi: { name: "Kimi", placeholder: "https://api.moonshot.ai/v1" },
   gemini: { name: "Gemini", placeholder: "https://generativelanguage.googleapis.com/v1beta/openai" },
+  deepseek: { name: "DeepSeek", placeholder: "https://api.deepseek.com" },
+  glm: { name: "GLM", placeholder: "https://api.z.ai/api/paas/v4" },
 } as const;
 
 type ApiProvider = keyof typeof APIS;

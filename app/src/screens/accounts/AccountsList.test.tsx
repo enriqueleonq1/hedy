@@ -165,7 +165,8 @@ describe("Adding an account", () => {
     await user.click(within(dialog).getByRole("button", { name: "Atrás" }));
     expect(dialog.querySelector(".add-account__step button")).toHaveFocus();
     await user.click(within(dialog).getByRole("button", { name: /^Con una API key/ }));
-    expect(groups()).toEqual(["Google", "Kimi"]);
+    // DeepSeek and GLM have no CLI: only here.
+    expect(groups()).toEqual(["Google", "Kimi", "DeepSeek", "GLM"]);
     expect(within(dialog).getByRole("radio", { name: /^Gemini/ })).toBeChecked();
     expect(within(dialog).getByRole("radio", { name: /^Gemini/ })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Crear y guardar key" })).toBeDisabled();

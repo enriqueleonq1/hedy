@@ -12,6 +12,9 @@ export const MODEL_SUGGESTIONS: Record<ProviderId, string[]> = {
   gemini: ["gemini-4-hydrogen", "gemini-4-carbon", "gemini-3.8-flash"],
   // The ACP CLIs pick their own model.
   antigravity: [],
+  // deepseek-flash also reads images; deepseek-v4-pro does not.
+  deepseek: ["deepseek-v4-pro", "deepseek-flash"],
+  glm: ["glm-5.3", "glm-5.3-flash"],
 };
 
 /** How a model name reads in menus: Claude's aliases capitalized ("Opus"); other ids as the CLI takes them. */
@@ -27,6 +30,8 @@ export const MODEL_HINTS: Record<string, MessageKey> = {
   haiku: "workspace.model.fastest",
   "kimi-k3.1-pro-highspeed": "workspace.model.faster",
   "gemini-3.8-flash": "workspace.model.fastest",
+  "deepseek-flash": "workspace.model.fastest",
+  "glm-5.3-flash": "workspace.model.fastest",
 };
 
 /** Who works on `phase` in `project` (plan and implement default to its account). */

@@ -34,8 +34,8 @@ what they changed and ship it.
 ## What it does
 
 - **Several providers, several accounts.** Claude Code, Codex, Gemini CLI, Kimi Code, Antigravity,
-  plus Kimi and Gemini by API key. Each project knows which account it uses. Work stuff stays on
-  the work account.
+  plus Kimi, Gemini, DeepSeek and GLM by API key. Each project knows which account it uses. Work
+  stuff stays on the work account.
 - **Plan usage at a glance.** The same numbers `/usage` gives you, for every account, refreshed
   every few minutes. When you hit a limit, Hedy tells you and lets you wait, switch provider or use
   an API key. It never moves you to another subscription on its own.

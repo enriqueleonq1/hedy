@@ -76,6 +76,7 @@ const es = {
   "accounts.plan.source.codex": "según Codex",
   "accounts.plan.source.task": "según una tarea de Hedy",
   "accounts.plan.source.moonshot": "según Moonshot",
+  "accounts.plan.source.deepseek": "según DeepSeek",
   "accounts.plan.unavailable": "no se pudo actualizar",
   "accounts.plan.spendsTokens": "esta versión gastaría tokens para leerlo; Hedy no lo pregunta",
   "accounts.plan.checking": "consultando…",
@@ -109,6 +110,8 @@ const es = {
   "accounts.kind.antigravityWarning":
     "Antigravity guarda la sesión en el llavero del sistema y no deja elegir carpeta: solo admite una cuenta por equipo.",
   "accounts.kind.geminiApi": "API key de Google AI Studio",
+  "accounts.kind.deepseekApi": "API key de pago por uso de DeepSeek",
+  "accounts.kind.glmApi": "API key de Z.ai, de pago por uso o del GLM Coding Plan",
   "accounts.kind.geminiCli": "Code Assist Standard o Enterprise",
   "accounts.kind.geminiCliWarning":
     "Gemini CLI ya no acepta cuentas personales de Google. Para una cuenta personal usa Antigravity o Gemini con API key.",
@@ -221,6 +224,7 @@ const en: Record<keyof typeof es, string> = {
   "accounts.plan.source.codex": "from Codex",
   "accounts.plan.source.task": "from a Hedy task",
   "accounts.plan.source.moonshot": "from Moonshot",
+  "accounts.plan.source.deepseek": "from DeepSeek",
   "accounts.plan.unavailable": "could not refresh",
   "accounts.plan.spendsTokens": "this version would spend tokens to read it; Hedy does not ask",
   "accounts.plan.checking": "checking…",
@@ -254,6 +258,8 @@ const en: Record<keyof typeof es, string> = {
   "accounts.kind.antigravityWarning":
     "Antigravity keeps its session in the system keychain and can't use a separate folder: it supports one account per computer.",
   "accounts.kind.geminiApi": "Google AI Studio API key",
+  "accounts.kind.deepseekApi": "DeepSeek pay-as-you-go API key",
+  "accounts.kind.glmApi": "Z.ai API key, pay-as-you-go or GLM Coding Plan",
   "accounts.kind.geminiCli": "Code Assist Standard or Enterprise",
   "accounts.kind.geminiCliWarning":
     "Gemini CLI no longer accepts personal Google accounts. For a personal account, use Antigravity or Gemini with an API key.",

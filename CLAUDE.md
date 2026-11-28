@@ -1,8 +1,8 @@
 # Hedy
 
 Desktop app (Tauri v2 + React 19) and `hedy` command to work with several coding AIs
-(Claude Code, Codex, Gemini CLI, Kimi Code, Antigravity, and Kimi/Gemini by API key) and
-several accounts per provider. Gemini CLI, Kimi Code and Antigravity are driven over ACP.
+(Claude Code, Codex, Gemini CLI, Kimi Code, Antigravity, and Kimi/Gemini/DeepSeek/GLM by
+API key) and several accounts per provider. Gemini CLI, Kimi Code and Antigravity are driven over ACP.
 Verified facts live in `docs/decisions.md`; read it before touching adapters.
 
 ## Commands
