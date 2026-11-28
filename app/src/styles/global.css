@@ -1442,17 +1442,21 @@ button .task-option__key { align-self: start; color: var(--muted); }
   .task-switcher__chevron { transition: none; }
 }
 
+/* It shrinks and scrolls (centered while it fits), so the composer below
+   always shows in full, even in a short window. */
 .chat__empty {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: grid;
-  place-content: center;
+  place-content: safe center;
   justify-items: center;
   gap: 14px;
   text-align: center;
   color: var(--muted);
-  max-width: 460px;
-  margin: 0 auto;
 }
+.chat__empty > * { max-width: min(560px, 100%); }
+.chat__empty > p { max-width: 460px; }
 
 .timeline {
   flex: 1;
@@ -1800,11 +1804,9 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
 /* While the agent runs and nothing is written: stop it. */
 .composer__send--stop { background: var(--ink); color: var(--panel); }
 
-@media (max-width: 1080px) {
-  .workspace:not(.workspace--no-panel) .composer__hint { display: none; }
-}
-
-@media (max-width: 760px) {
+/* A narrow chat (the side panel open, a small window) keeps the row for the
+   chips: the key hint goes first (the keys are in the shortcuts sheet). */
+@container chat (max-width: 860px) {
   .composer__hint { display: none; }
 }
 
