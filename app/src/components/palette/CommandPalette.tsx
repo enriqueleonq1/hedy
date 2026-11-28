@@ -24,6 +24,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
+  type ReactNode,
 } from "react";
 import { skipToken, useQuery } from "@tanstack/react-query";
 
@@ -37,8 +38,8 @@ import type { View } from "../Layout";
 import { useCodeCommands, useOpenFile } from "./codeCommands";
 import { GROUP_ORDER, usePaletteCommands, type Command, type GroupKey, type Page } from "./commands";
 import { useActiveCopy, type ActiveCopy } from "./copy";
-import { fuzzyMatch, fuzzyScore } from "./fuzzy";
-import { CommandIcon, FileIcon } from "./icons";
+import { fuzzyMatch, fuzzyScore, readableHits } from "./fuzzy";
+import { ChatIcon, CommandIcon, FileIcon, GoIcon, PendingIcon } from "./icons";
 import { modKey } from "./keys";
 import {
   CHIPS,
@@ -342,8 +343,10 @@ function PalettePanel({
   const commandItem = (c: Command, sectionKey: string, q: string): Item => ({
     key: `${sectionKey}-${c.id}`,
     commandId: page ? undefined : c.id,
+    kind: c.group === "pending" ? "pending" : c.group === "nav" ? "nav" : c.group === "tasks" ? "chat" : "command",
     label: c.label,
-    labelHits: q ? fuzzyMatch(q, c.label)?.positions : undefined,
+    // Marked only when the label itself matched (not its detail), and only the readable hits.
+    labelHits: q && fuzzyScore(q, c.label) !== null ? readableHits(c.label, fuzzyMatch(q, c.label)?.positions) : undefined,
     detail: c.detail,
     color: c.color,
     keys: c.keys,
@@ -385,6 +388,7 @@ function PalettePanel({
           items: [
             {
               key: ASK_ID,
+              kind: "chat",
               label: t("palette.ask", { query: trimmed }),
               detail: t("create.quickQuestion"),
               primary: "palette.action.ask",
@@ -639,27 +643,9 @@ function PalettePanel({
           {(item) => <Row item={item} t={t} />}
         </VirtualList>
         <div className="palette__foot">
+          {/* The modes and their prefixes are the chips at the top: here, only what the list holds. */}
           <div className="palette__foot-left">
-            {text === "" && !page ? (
-              <span className="palette__legend">
-                {(["commands", "line", "symbols", "text", "help"] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    tabIndex={-1}
-                    className="palette__legend-item"
-                    aria-label={`${PREFIX[m]} ${t(`palette.legend.${m}`)}`}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => switchTo(m, false)}
-                  >
-                    <kbd>{PREFIX[m]}</kbd>
-                    {t(`palette.legend.${m}`)}
-                  </button>
-                ))}
-              </span>
-            ) : (
-              <span className="palette__note">{source.note ?? ""}</span>
-            )}
+            <span className="palette__note">{source.note ?? ""}</span>
           </div>
           {activeItem && (
             <div className="palette__actions" aria-hidden>
@@ -720,6 +706,14 @@ function Context({ mode, active, overview }: { mode: Mode; active: ActiveCopy | 
   );
 }
 
+/** One icon per kind of row, so a glance tells a pending item from a place, a conversation or an action. */
+const KIND_ICON: Record<NonNullable<Item["kind"]>, ReactNode> = {
+  pending: <PendingIcon />,
+  nav: <GoIcon />,
+  chat: <ChatIcon />,
+  command: <CommandIcon />,
+};
+
 function Row({ item, t }: { item: Item; t: Translate }) {
   return (
     <>
@@ -727,7 +721,7 @@ function Row({ item, t }: { item: Item; t: Translate }) {
         <span className="dot" style={{ background: item.color }} aria-hidden />
       ) : (
         <span className="palette__icon" aria-hidden>
-          {item.icon ?? (item.commandId || item.key === ASK_ID ? <CommandIcon /> : null)}
+          {item.icon ?? (item.kind ? KIND_ICON[item.kind] : null)}
         </span>
       )}
       <span className={item.mono ? "palette__label palette__label--mono" : "palette__label"}>

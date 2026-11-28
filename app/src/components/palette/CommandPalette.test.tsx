@@ -82,6 +82,21 @@ describe("Command palette", () => {
     expect(await screen.findByRole("heading", { name: "Migra el reporte de comisiones a la API nueva" })).toBeInTheDocument();
   });
 
+  it("offers a waiting task once, and leaves out letters scattered over a label", async () => {
+    const { user } = setup();
+    await screen.findByRole("heading", { name: /¡Hola, Alex!/ });
+    await user.keyboard("{Control>}k{/Control}");
+    await user.type(field(), "reporte de comisiones");
+    await waitFor(() => expect(options()[0]).toBe("Responder: Migra el reporte de comisiones a la API nueva"));
+    // Not again among the tasks, with another word for its state.
+    expect(options().filter((o) => o.includes("Migra el reporte de comisiones"))).toHaveLength(1);
+    // Each kind of row has its own icon: a pending one is not drawn as a command.
+    expect(optionRows()[0]!.querySelector(".palette__icon svg path")).not.toBeNull();
+    await user.clear(field());
+    await user.type(field(), "zxq");
+    expect(options().filter((o) => o !== "Preguntar «zxq»")).toEqual([]);
+  });
+
   it("lists sync conflicts and team suggestions with what waits, and goes to them", async () => {
     const api = MockApi.withSampleData().withSampleActivity();
     const conflict = api.syncConflictList[0]!;

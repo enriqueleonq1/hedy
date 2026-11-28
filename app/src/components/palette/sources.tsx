@@ -36,6 +36,8 @@ export interface Item {
   more?: boolean;
   /** Commands: remembered among the recent ones. */
   commandId?: string;
+  /** What kind of row it is, for its icon when it has none of its own (a pending item, a place, a conversation…). */
+  kind?: "pending" | "nav" | "chat" | "command";
   /** What Enter does, for the footer… */
   primary: MessageKey;
   /** …and Ctrl/⌘ Enter (or Ctrl/⌘ click), when it does something else. */

@@ -1,4 +1,4 @@
-import { fold, foldEach, fuzzyMatch, fuzzyPath, fuzzyScore } from "./fuzzy";
+import { fold, foldEach, fuzzyMatch, fuzzyPath, fuzzyScore, readableHits } from "./fuzzy";
 
 describe("fuzzy matching", () => {
   it("ignores accents and case", () => {
@@ -22,6 +22,20 @@ describe("fuzzy matching", () => {
 
   it("matches everything with an empty query", () => {
     expect(fuzzyScore("  ", "lo que sea")).toBe(0);
+  });
+
+  it("takes initials and close letters, never letters scattered over the label", () => {
+    expect(fuzzyScore("nt", "Nueva tarea en hedy")).not.toBeNull();
+    // A letter left out or doubled: still the word.
+    expect(fuzzyScore("carito", "Revisa los tests del carrito")).not.toBeNull();
+    // c…u…e…n…t…a picked across the whole label is not "cuenta".
+    expect(fuzzyScore("cuenta", "Agrega recordatorios por WhatsApp antes de cada cita")).toBeNull();
+  });
+
+  it("marks only readable hits in a label: runs and starts of words", () => {
+    expect(readableHits("Abrir una terminal", [10, 11, 12, 13])).toEqual([10, 11, 12, 13]);
+    expect(readableHits("Abrir una terminal", [10, 14])).toEqual([10]);
+    expect(readableHits("Abrir una terminal", [14])).toBeUndefined();
   });
 });
 

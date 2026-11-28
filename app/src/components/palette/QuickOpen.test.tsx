@@ -276,8 +276,8 @@ describe("Palette modes", () => {
     const { user } = setup();
     await workspace();
     await quickOpen(user);
-    // The hint row says how to reach each mode.
-    expect(screen.getByRole("button", { name: "> comandos" })).toBeInTheDocument();
+    // The chips say how to reach each mode, with its prefix.
+    expect(screen.getByRole("button", { name: "Comandos" })).toBeInTheDocument();
     await user.type(field(), "?");
     expect(options()).toEqual(["Abrir un archivo", "Ejecutar un comando", "Ir a una línea", "Ir a un símbolo", "Buscar texto"]);
     await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{Tab}");
@@ -346,7 +346,7 @@ describe("Palette modes", () => {
     expect(opened.at(-1)).toEqual({ copy: { kind: "task", task: "s5" }, path: "facturas/impuestos.py", line: 21, view: "file" });
   });
 
-  it("switches modes with the chips and the hint row, and highlights the row under the mouse", async () => {
+  it("switches modes with the chips, and highlights the row under the mouse", async () => {
     const { user } = setup();
     await workspace();
     await quickOpen(user);
@@ -359,7 +359,7 @@ describe("Palette modes", () => {
     await user.click(screen.getByRole("button", { name: "Archivos" }));
     expect(field()).toHaveValue("total");
     await user.clear(field());
-    await user.click(screen.getByRole("button", { name: "? ayuda" }));
+    await user.click(screen.getByRole("button", { name: "Ayuda" }));
     expect(field()).toHaveValue("?");
     const rows = optionRows();
     await user.hover(rows[2]!);

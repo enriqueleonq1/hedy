@@ -343,7 +343,11 @@ export function usePaletteCommands({
     });
   }
 
+  // A task that waits for the user is already offered once, under "Te necesitan".
+  const waiting = new Set(inbox.items.flatMap((entry) => (entry.kind === "task" ? [entry.item.task.id] : [])));
+
   for (const task of (conversations?.data ?? []).slice(0, TASKS_PER_PROJECT)) {
+    if (waiting.has(task.id)) continue;
     commands.push({
       id: `task:${task.id}`,
       group: "tasks",
@@ -355,6 +359,7 @@ export function usePaletteCommands({
 
   overview.projects.forEach((project, i) => {
     for (const task of (taskLists[i]?.data ?? []).slice(0, TASKS_PER_PROJECT)) {
+      if (waiting.has(task.id)) continue;
       commands.push({
         id: `task:${task.id}`,
         group: "tasks",
