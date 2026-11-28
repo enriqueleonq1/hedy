@@ -191,6 +191,10 @@ const es = {
     "Arranca el servidor de desarrollo en la pestaña Terminal (por ejemplo, npm run dev) y ábrelo aquí.",
 
   "workspace.changes.noTask": "Cuando pidas algo en modo «Cambiar código», aquí verás los cambios.",
+  "workspace.changes.folder": "Tu carpeta tiene {n} cambios sin commit.",
+  "workspace.changes.folderOne": "Tu carpeta tiene 1 cambio sin commit.",
+  "workspace.changes.folderHint": "Son tuyos, no de una tarea: cada tarea trabaja en su propia copia y aquí verás lo que cambie.",
+  "workspace.changes.seeFiles": "Verlos en Archivos",
   "workspace.changes.noWorkspace": "Las preguntas y la investigación no cambian archivos.",
   "workspace.changes.notYet": "Aún no hay cambios: se crearán cuando la IA empiece a trabajar.",
   "workspace.changes.afterPlan": "Aún no hay cambios: se crearán al aprobar el plan.",
@@ -403,6 +407,10 @@ const en: Record<keyof typeof es, string> = {
   "workspace.preview.empty": "Start the dev server in the Terminal tab (for example, npm run dev) and open it here.",
 
   "workspace.changes.noTask": "When you ask for something in “Change code” mode, you'll see the changes here.",
+  "workspace.changes.folder": "Your folder has {n} uncommitted changes.",
+  "workspace.changes.folderOne": "Your folder has 1 uncommitted change.",
+  "workspace.changes.folderHint": "They are yours, not a task's: each task works in its own copy, and what it changes shows here.",
+  "workspace.changes.seeFiles": "See them in Files",
   "workspace.changes.noWorkspace": "Questions and research don't change files.",
   "workspace.changes.notYet": "No changes yet: they'll appear once the AI starts working.",
   "workspace.changes.afterPlan": "No changes yet: they'll appear once you approve the plan.",

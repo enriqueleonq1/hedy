@@ -71,7 +71,7 @@ import "../../styles/composer.css";
 import { ChangesPanel } from "./ChangesPanel";
 import { useReviewTask } from "../../review/comments";
 import { AttachButton, draggingFiles, ImageTray, transferFiles, useComposerImages } from "./ComposerImages";
-import { insertAt, useComposerInsert } from "./composerBridge";
+import { insertAt, useComposerFill, useComposerInsert } from "./composerBridge";
 import { FilePicker } from "./FilePicker";
 import { insertMention, mentionAt, rankFiles } from "./mentions";
 import { Suggestions, useSuggestions, type Suggestion } from "./Suggestions";
@@ -239,6 +239,8 @@ export function Workspace({
   const suggestions = useSuggestions(project, account?.provider);
   // A suggestion fills the composer of a new task; `n` tells the same one apart.
   const [fill, setFill] = useState<(Suggestion & { n: number; scope: string | null }) | null>(null);
+  // Another view (Cambios, with the folder's own changes) fills the new task's composer too.
+  useComposerFill(!task && !solo, (request) => setFill({ label: "", ...request, n: (fill?.n ?? 0) + 1, scope: project }));
   // "Pasar a cambiar código" under a question's answer: the composer takes it.
   const [codeRequest, setCodeRequest] = useState<{ task: string; n: number } | null>(null);
   const panel = useSidePanel(solo ? null : task);

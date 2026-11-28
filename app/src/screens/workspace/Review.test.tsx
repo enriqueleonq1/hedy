@@ -216,6 +216,20 @@ describe("Review before accepting", () => {
     expect(api.commitMessages.has("s5")).toBe(false);
   });
 
+  it("shows the folder's own uncommitted changes when no task is open, and offers a review as a new task", async () => {
+    const { user } = setup();
+    await user.click(await screen.findByRole("button", { name: /^hedy/ }, SLOW));
+    await user.click(await screen.findByRole("button", { name: /^Panel lateral/ }, SLOW));
+    const panel = await screen.findByRole("complementary", { name: "Cambios, archivos, terminal y vista previa" }, SLOW);
+    await user.click(within(panel).getByRole("tab", { name: /^Cambios/ }));
+    expect(await within(panel).findByText("Tu carpeta tiene 3 cambios sin commit.", undefined, SLOW)).toBeInTheDocument();
+    expect(within(panel).queryByText(/Cuando pidas algo en modo/)).toBeNull();
+    await user.click(await within(panel).findByRole("button", { name: "Revisa mis cambios sin commit" }, SLOW));
+    // It fills the new task's composer (it never sends), in the mode that reads the folder.
+    expect(screen.getByLabelText("Pídele algo a hedy")).toHaveValue("Revisa mis cambios sin commit y propón un mensaje de commit.");
+    expect(screen.getByRole("combobox", { name: "Modo" })).toHaveTextContent("Solo preguntar");
+  });
+
   it("works in English", async () => {
     const { user } = setup("en");
     await openReviewTask(user, /^Home/);

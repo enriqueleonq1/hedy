@@ -1992,6 +1992,10 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
 .side-terminal { height: 100%; min-height: 300px; }
 /* A column whose last item, the footer, sits at the bottom of the panel. */
 .changes { display: flex; flex-direction: column; gap: 12px; min-height: 100%; }
+/* Cambios with no task: the folder's own uncommitted changes and what to do with them. */
+.changes-folder { display: grid; gap: var(--space-2); padding: var(--space-3) 0; }
+.changes-folder > p:first-child { font-weight: 600; color: var(--ink); }
+.changes-folder .actions { margin-top: var(--space-2); }
 
 /* The decision on the changes stays at the bottom of the panel however long
    the diff; it covers the body's bottom padding as it sticks. */
