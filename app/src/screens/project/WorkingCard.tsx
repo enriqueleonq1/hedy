@@ -83,7 +83,9 @@ export function WorkingCard({ project, more }: { project: Project; more: ReactNo
             label={t("projectSettings.working.e2eCommand")}
             value={style.e2eCommand ?? ""}
             placeholder={t("projectSettings.working.e2ePlaceholder")}
-            hint={t("projectSettings.working.e2eHint")}
+            // On without a command does nothing: said, not left silent.
+            hint={t(style.e2eCommand?.trim() ? "projectSettings.working.e2eHint" : "projectSettings.working.e2eMissing")}
+            warn={!style.e2eCommand?.trim()}
             onSave={(e2eCommand) => change({ e2eCommand: e2eCommand || null })}
           />
         </Stop>
@@ -146,12 +148,15 @@ function CommandField({
   value,
   placeholder,
   hint,
+  warn = false,
   onSave,
 }: {
   label: string;
   value: string;
   placeholder: string;
   hint?: string;
+  /** The hint says something is missing. */
+  warn?: boolean;
   onSave: (command: string) => void;
 }) {
   const id = useId();
@@ -182,7 +187,7 @@ function CommandField({
         }}
       />
       {hint && (
-        <p id={hintId} className="small muted">
+        <p id={hintId} className={warn ? "small working__warn" : "small muted"}>
           {hint}
         </p>
       )}

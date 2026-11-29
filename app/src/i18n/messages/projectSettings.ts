@@ -2,6 +2,8 @@
 // its client, color and folder, where its memory lives, and removing it.
 
 const es = {
+  "projectSettings.working.e2eMissing": "Sin un comando no corre nada: escribe el de tu prueba e2e.",
+  "projectSettings.steps.extra": "Pasos extra con otra IA (aparte de las comprobaciones de Hedy y la revisión de arriba)",
   "projectSettings.title": "Ajustes de {name}",
   "projectSettings.missing": "Este proyecto ya no está en Hedy.",
   "projectSettings.goHome": "Ir a Inicio",
@@ -81,6 +83,8 @@ const es = {
 };
 
 const en: Record<keyof typeof es, string> = {
+  "projectSettings.working.e2eMissing": "Without a command nothing runs: write your e2e check's command.",
+  "projectSettings.steps.extra": "Extra steps with another AI (apart from Hedy's checks and the review above)",
   "projectSettings.title": "{name} settings",
   "projectSettings.missing": "This project is no longer in Hedy.",
   "projectSettings.goHome": "Go to Home",

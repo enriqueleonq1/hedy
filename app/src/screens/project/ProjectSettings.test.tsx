@@ -67,8 +67,11 @@ describe("A project's settings", () => {
     expect(within(presets).getAllByRole("radio").filter((r) => r.getAttribute("aria-checked") === "true")).toEqual([]);
 
     const e2e = within(working).getByRole("textbox", { name: "Comando de la prueba e2e" });
+    // On without a command, it says nothing would run.
+    expect(e2e).toHaveAccessibleDescription("Sin un comando no corre nada: escribe el de tu prueba e2e.");
     await user.type(e2e, "  npm run e2e {Enter}");
     await waitFor(async () => expect((await projectOf(api, HEDY)).working.e2eCommand).toBe("npm run e2e"));
+    await waitFor(() => expect(e2e).toHaveAccessibleDescription(/Solo corre el comando que escribas aquí/));
 
     await user.click(within(presets).getByRole("radio", { name: /^Enseguida/ }));
     await waitFor(async () => expect((await projectOf(api, HEDY)).working).toMatchObject({ plan: false, tests: false, e2e: false }));

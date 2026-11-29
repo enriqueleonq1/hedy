@@ -2895,6 +2895,10 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
 .working__stops { list-style: none; margin: 0; padding: 0; display: grid; }
 .working__stop { display: grid; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
 .working__command input { width: 100%; }
+/* A stop on that cannot run as set (e2e without a command): said in the warning color. */
+.working__warn { color: var(--warn-ink); }
+/* "Más opciones": the extra AI steps, set apart from planning and implementing. */
+.phases__group { grid-column: 1 / -1; margin: var(--space-2) 0 0; color: var(--muted); font-size: var(--text-caption); }
 .working__more { display: grid; gap: 10px; }
 
 /* The stops of a task with one AI, over its conversation (3A, docs/decisions.md §60). */

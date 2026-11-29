@@ -162,7 +162,9 @@ function StepsFields({ project, overview }: { project: Project; overview: Overvi
         {project.protected ? t("projectSettings.steps.protected") : t("projectSettings.steps.text")}
       </p>
       <div className="phases">
-        {STEPS.map(({ phase, label: labelKey, optional }) => {
+        {/* Planning is a step only with «Propone un plan» on; the optional ones are
+            extra AI steps, apart from Hedy's checks and the clean-context review above. */}
+        {STEPS.filter(({ phase }) => phase !== "plan" || project.working.plan).map(({ phase, label: labelKey, optional }) => {
           const step = t(labelKey);
           const assigned = project.phases[phase];
           // A required step on the project's own account reads as "Cuenta del proyecto".
@@ -193,6 +195,7 @@ function StepsFields({ project, overview }: { project: Project; overview: Overvi
           ];
           return (
             <div key={phase} className="phase-row">
+              {phase === "tests" && <p className="phases__group">{t("projectSettings.steps.extra")}</p>}
               <span className="phase-row__label">{step}</span>
               <Select
                 label={t("projectSettings.step.accountFor", { step })}
