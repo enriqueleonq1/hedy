@@ -248,7 +248,8 @@ describe("A project's flows", () => {
   it("an admin shares a flow of theirs with the project's team", async () => {
     const { api, user } = await setup();
     await step("Arquitecto");
-    await user.click(screen.getByRole("button", { name: "Compartir con Café Aurora" }));
+    await user.click(screen.getByRole("button", { name: "Más acciones del flujo" }));
+    await user.click(screen.getByRole("menuitem", { name: "Compartir con Café Aurora" }));
     await waitFor(async () => expect((await api.flows(TIENDA)).some((f) => f.scope === "team" && f.flow.name === "Pago con revisión")).toBe(true));
     // Shared without anyone's account on its steps.
     const shared = (await api.flows(TIENDA)).find((f) => f.scope === "team" && f.flow.name === "Pago con revisión");

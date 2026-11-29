@@ -460,10 +460,15 @@ export function FlowsScreen({
               </ConfirmButton>
             )}
             {/* An admin shares a saved flow of theirs with the project's team. */}
+            {/* Rarely used: behind "⋯", so the bar stays one row. */}
             {share?.admin && !readOnly && draft?.key && !dirty && issues.length === 0 && (
-              <Button small variant="ghost" onClick={() => void shareIt(draft.key ?? "")}>
-                {t("flows.team.share", { team: share.name })}
-              </Button>
+              <MenuButton
+                label={t("flows.more")}
+                className="btn btn--ghost btn--small"
+                items={[{ label: t("flows.team.share", { team: share.name }), onSelect: () => void shareIt(draft.key ?? "") }]}
+              >
+                <span aria-hidden="true">⋯</span>
+              </MenuButton>
             )}
             {share?.admin && entry?.scope === "team" && (
               <ConfirmButton small variant="ghost" confirmLabel={t("flows.team.unshareConfirm")} onConfirm={() => void unshareIt(flow.name)}>
