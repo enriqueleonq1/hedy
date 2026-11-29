@@ -47,7 +47,7 @@ pub mod version;
 pub mod working;
 
 pub use account::{Account, AccountId, ConfigFolder, Credentials};
-pub use activity::{Notice, NoticeKind, TaskState, task_state};
+pub use activity::{Ending, Notice, NoticeKind, TaskState, task_state};
 pub use agent::{
     AgentEvent, Decision, LimitLevel, PlanStep, ReviewWarning, StepStatus, UsageSample,
 };

@@ -148,6 +148,59 @@ fn limit_reached(events: &[AgentEvent]) -> bool {
     reached
 }
 
+/// How a project task that waits for review got there, so a list never calls
+/// a stopped task, or one that changed nothing, "changes to review".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ending {
+    /// The agent finished and left changes to review.
+    Changes,
+    /// The agent finished without changing anything.
+    Unchanged,
+    /// Stopped before the agent finished: by the user (Ctrl+C, a closed
+    /// terminal, "Detener") or because the account's VPN went away.
+    Stopped { changes: bool },
+}
+
+impl Ending {
+    /// From the task's history (oldest event first) and how many files its
+    /// copy changed. Only the agent's last turn counts (since the last message
+    /// or phase): it ended on its own when it reported its end.
+    pub fn of(events: &[AgentEvent], changed_files: usize) -> Self {
+        let start = events
+            .iter()
+            .rposition(|e| {
+                matches!(
+                    e,
+                    AgentEvent::UserMessage { .. } | AgentEvent::PhaseStarted { .. }
+                )
+            })
+            .map_or(0, |i| i + 1);
+        let turn = &events[start..];
+        let finished = turn
+            .iter()
+            .any(|e| matches!(e, AgentEvent::Finished { .. }));
+        let vpn_lost = turn.iter().any(|e| matches!(e, AgentEvent::VpnLost { .. }));
+        let changes = changed_files > 0;
+        match (finished && !vpn_lost, changes) {
+            (false, _) => Self::Stopped { changes },
+            (true, true) => Self::Changes,
+            (true, false) => Self::Unchanged,
+        }
+    }
+
+    /// Short label for the CLI.
+    pub fn label(self) -> String {
+        match self {
+            Self::Changes => tr!("lista para revisar", "ready for review"),
+            Self::Unchanged => tr!("sin cambios", "no changes"),
+            Self::Stopped { changes: true } => {
+                tr!("detenida · con cambios", "stopped · with changes")
+            }
+            Self::Stopped { changes: false } => tr!("detenida", "stopped"),
+        }
+    }
+}
+
 /// Why Hedy shows a desktop notification about a task.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -440,5 +493,43 @@ mod tests {
             )
         });
         assert_eq!(resumed.title, "Claude is back on the task · agenda");
+    }
+
+    #[test]
+    fn a_task_in_review_says_how_it_ended() {
+        let phase = AgentEvent::PhaseStarted {
+            phase: Phase::Implement,
+            agent: "GLM".into(),
+            account: "Fake".into(),
+        };
+        let finished = AgentEvent::Finished {
+            ok: true,
+            summary: "Listo".into(),
+            duration_ms: None,
+        };
+        let done = [AgentEvent::user("Hola"), phase.clone(), finished.clone()];
+        assert_eq!(Ending::of(&done, 2), Ending::Changes);
+        // Every permission denied: it finished, but changed nothing.
+        assert_eq!(Ending::of(&done, 0), Ending::Unchanged);
+        // Stopped at its plan, or mid-work: no end reported in its last turn.
+        let at_plan = [AgentEvent::user("Hola"), phase.clone(), plan("p1")];
+        assert_eq!(Ending::of(&at_plan, 0), Ending::Stopped { changes: false });
+        let earlier_turn = [phase.clone(), finished.clone(), AgentEvent::user("Sigue")];
+        assert_eq!(
+            Ending::of(&earlier_turn, 1),
+            Ending::Stopped { changes: true }
+        );
+        let vpn = [
+            phase,
+            AgentEvent::VpnLost {
+                account: "Fake".into(),
+            },
+            finished,
+        ];
+        assert_eq!(Ending::of(&vpn, 0), Ending::Stopped { changes: false });
+        assert_eq!(
+            with_language(Language::Spanish, || Ending::Changes.label()),
+            "lista para revisar"
+        );
     }
 }

@@ -44,6 +44,7 @@ mod skill_trial;
 mod skills;
 mod status;
 mod sync;
+mod task_report;
 mod tasks;
 mod templates;
 #[cfg(test)]
@@ -106,6 +107,7 @@ pub use sync::{
     SyncDevice, SyncReport, SyncStatus, TeamInvite, TeamJoin, TeamNote, TeamPerson, TeamShare,
     TeamStatus, TeamSuggestion, TeamSummary, TeamWriteOutcome,
 };
+pub use task_report::TaskReport;
 pub use tasks::NewTask;
 pub use templates::{NewTemplate, TemplateScope};
 pub use themes::NewTheme;
