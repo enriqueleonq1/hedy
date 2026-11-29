@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 
 import { errorMessage, useAction, useApi } from "../../api/context";
 import type { AcceptMode, AcceptPreview, CheckResult, ReviewWarning, Task } from "../../api/types";
-import { modKey } from "../../components/palette/keys";
 import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Switch } from "../../components/ui/controls";
@@ -14,6 +13,7 @@ import { ACTIVITY_KEY, tasksKey, useSetQueue } from "../../tasks/hooks";
 import { AcceptModeChoice, CommitMessage } from "./ship/CommitMessage";
 import { folderKey, markJustAccepted, shipKey, useFolderStatus } from "./ship/useShip";
 import "../../styles/review.css";
+import { useKeys } from "./keys";
 
 /** How long the "Deshacer" toast stays after accepting. */
 export const UNDO_TOAST_MS = 12_000;
@@ -47,6 +47,7 @@ export function AcceptSheet({
 }) {
   const api = useApi();
   const t = useT();
+  const keys = useKeys();
   const toast = useToast();
   const preview = useQuery({ queryKey: ["acceptPreview", task.id], queryFn: () => api.acceptPreview(task.id), gcTime: 0 });
   const folder = useFolderStatus(task.project);
@@ -153,7 +154,7 @@ export function AcceptSheet({
             form="accept-sheet"
             type="submit"
             disabled={!preview.data || !!preview.data.branchOff || accept.isPending}
-            title={t("ship.confirmHint", { keys: `${modKey()}+Enter` })}
+            title={t("ship.confirmHint", { keys: keys.submit })}
           >
             {accept.isPending && withPr ? t("ship.prOpening") : withPr ? t("ship.confirmPr") : branchMode ? t("ship.confirmBranch") : t("review.confirm")}
           </Button>

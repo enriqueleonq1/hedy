@@ -9,7 +9,7 @@ import { useActivity } from "../../tasks/hooks";
 import { DEFAULT_ACCOUNT_COLOR } from "../../theme/tokens";
 import { StatusPill } from "../../components/ui/StatusPill";
 import { taskState } from "../../tasks/state";
-import { PlusIcon } from "./icons";
+import { ListIcon, PlusIcon } from "./icons";
 
 /** How many tasks have a Ctrl/⌘ + digit shortcut. */
 export const JUMP_KEYS = 9;
@@ -165,6 +165,7 @@ export function TaskSwitcher({
         ref={toggle}
         type="button"
         className="tool-btn task-switcher__toggle"
+        title={conversations ? t("conversation.count", { n: tasks.length }) : t("workspace.tasks", { n: tasks.length })}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpen((o) => !o)}
@@ -173,6 +174,7 @@ export function TaskSwitcher({
           {conversations ? t("conversation.count", { n: tasks.length }) : t("workspace.tasks", { n: tasks.length })}
         </span>
         <span className="tool-btn__short" aria-hidden>
+          <ListIcon />
           {tasks.length}
         </span>
         <span className={`task-switcher__chevron${open ? " task-switcher__chevron--open" : ""}`} aria-hidden>

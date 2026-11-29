@@ -44,7 +44,7 @@ const es = {
   "conversation.fewer": "Ver menos",
   "conversation.account": "Cuenta de la pregunta",
   "conversation.defaultModel": "Modelo de la cuenta",
-  "conversation.enterHint": "Enter para enviar · Mayús + Enter para otra línea",
+  "conversation.enterHint": "{enter} para enviar · {newline} para otra línea",
 };
 
 const en: Record<keyof typeof es, string> = {
@@ -90,7 +90,7 @@ const en: Record<keyof typeof es, string> = {
   "conversation.fewer": "See fewer",
   "conversation.account": "Account for the question",
   "conversation.defaultModel": "Account's model",
-  "conversation.enterHint": "Enter to send · Shift + Enter for a new line",
+  "conversation.enterHint": "{enter} to send · {newline} for a new line",
 };
 
 export default { es, en };

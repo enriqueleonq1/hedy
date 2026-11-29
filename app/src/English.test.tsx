@@ -123,7 +123,7 @@ describe("English", () => {
     expect(screen.getByRole("option", { name: "Research", description: "Searches the web before answering" })).toBeInTheDocument();
     expect(spanishLeftovers()).toEqual([]);
     await user.click(screen.getByRole("combobox", { name: "Model" }));
-    expect(screen.getByRole("option", { name: "Automatic", description: "Each phase uses the model you assigned it" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "By phase", description: "Each phase uses the model you assigned it" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Opus", description: "The most capable · $$$" })).toBeInTheDocument();
     expect(spanishLeftovers()).toEqual([]);
     await user.keyboard("{Escape}");

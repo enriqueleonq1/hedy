@@ -10,7 +10,7 @@ import { relativeToCopy, taskHasCopy } from "../../code/copies";
 import { useFileNavigator } from "../../files/navigator";
 import { formatDuration } from "../../format";
 import { Markdown } from "../../components/Markdown";
-import { keyLabels } from "../../platform";
+import { useKeys } from "./keys";
 import { PHASE_VERB, type Resolution, type TimelineItem } from "../../tasks/timeline";
 import type { TaskMascot } from "../../tasks/useMascot";
 import { useT, type MessageKey, type Translate } from "../../i18n";
@@ -419,7 +419,7 @@ function PendingPermission({
   const card = useRef<HTMLElement>(null);
   const answer = useAction((api, decision: Decision) => api.answerPermission(task.id, item.requestId, decision));
   const waiting = task.live;
-  const keys = keyLabels();
+  const keys = useKeys();
   useClaimFocus(card, waiting);
 
   return (
@@ -468,7 +468,7 @@ function PlanCard({ task, item, agent }: { task: Task; item: Extract<TimelineIte
   );
   const pending = item.requestId !== null && item.resolution === null;
   const card = useRef<HTMLElement>(null);
-  const keys = keyLabels();
+  const keys = useKeys();
   const { assumptions, rest } = splitAssumptions(item.text);
   const approve = () => {
     if (task.live && !answer.isPending) answer.mutate({ approve: true, feedback: null });
@@ -478,11 +478,12 @@ function PlanCard({ task, item, agent }: { task: Task; item: Extract<TimelineIte
   useClaimFocus(card, pending && task.live);
 
   function shortcut(e: KeyboardEvent<HTMLElement>) {
-    if (!pending || e.ctrlKey || e.metaKey || e.altKey || isTextField(e.target)) return;
-    if (e.key === "Enter" && e.target === e.currentTarget) {
+    if (!pending || e.altKey || isTextField(e.target)) return;
+    // Ctrl/⌘ + Enter approves, as in the composer; Enter too while the card has the focus.
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey || e.target === e.currentTarget)) {
       e.preventDefault();
       approve();
-    } else if ((e.key === "e" || e.key === "E") && task.live) {
+    } else if ((e.key === "e" || e.key === "E") && !e.ctrlKey && !e.metaKey && task.live) {
       e.preventDefault();
       correct();
     }
@@ -513,10 +514,15 @@ function PlanCard({ task, item, agent }: { task: Task; item: Extract<TimelineIte
       <Markdown className="plan-card__text" text={rest} />
       {pending && (
         <div className="actions">
-          <Button variant="primary" aria-keyshortcuts="Enter" disabled={!task.live || answer.isPending} onClick={approve}>
+          <Button
+            variant="primary"
+            aria-keyshortcuts="Control+Enter Meta+Enter Enter"
+            disabled={!task.live || answer.isPending}
+            onClick={approve}
+          >
             {t("workspace.plan.approve")}
             <kbd className="kbd" aria-hidden>
-              {keys.enter}
+              {keys.submit}
             </kbd>
           </Button>
           <Button variant="ghost" aria-keyshortcuts="E" disabled={!task.live} onClick={correct}>

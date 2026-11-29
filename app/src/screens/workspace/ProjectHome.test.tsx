@@ -158,7 +158,7 @@ describe("A task's header", () => {
     await user.click(within(head).getByRole("button", { name: "Detalles" }));
     const details = screen.getByRole("dialog", { name: "Detalles de la tarea" });
     expect(within(details).getByText("Cambiar código")).toBeInTheDocument();
-    expect(within(details).getByText(`${BRANCH}, desde main`)).toBeInTheDocument();
+    expect(within(details).getByText(BRANCH).closest("dd")).toHaveTextContent(`${BRANCH} desde main`);
     expect(within(details).getByText("/code/hedy/.hedy/worktrees/s5")).toBeInTheDocument();
     expect(within(details).getByText("Quién hace cada paso")).toBeInTheDocument();
     expect(within(details).getByText(/^Implementación: Claude personal/)).toHaveAttribute("aria-current", "step");
@@ -235,7 +235,7 @@ describe("The end of a turn", () => {
     const { api, user } = await setup(taskHash("s5"));
     const queue = vi.spyOn(api, "queueMessage");
     const card = await screen.findByRole("region", { name: "Terminó. Te toca revisar" }, { timeout: 5000 });
-    expect(await within(card).findByText("3 archivos")).toHaveClass("turn-chip");
+    expect(await within(card).findByText("3 archivos cambiados")).toHaveClass("turn-chip");
     expect(within(card).getByText("Tests fallan").closest(".turn-chip")).toHaveClass("turn-chip--failed");
     // Failing tests come first: no next steps until they pass.
     expect(within(card).queryByRole("button", { name: "Explícame el cambio" })).toBeNull();

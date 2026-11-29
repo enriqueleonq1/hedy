@@ -395,9 +395,11 @@ export function RulesBar({
   if (!check && !rules.running && rules.error === null) {
     return (
       <section ref={bar} tabIndex={-1} className="rl-bar rl-bar--compact" aria-label={t("rules.check")}>
+        {/* What it costs, on the button: the row stays one quiet button. */}
         <Button
           small
           disabled={agentRunning}
+          title={t("rules.checkCost")}
           onClick={() => {
             rules.start();
             // The row becomes the card: the focus goes with it, not to the page.
@@ -406,7 +408,7 @@ export function RulesBar({
         >
           {t("rules.check")}
         </Button>
-        <span className="muted small">{agentRunning ? t("rules.waitAgent") : t("rules.checkCost")}</span>
+        {agentRunning && <span className="muted small">{t("rules.waitAgent")}</span>}
       </section>
     );
   }

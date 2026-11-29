@@ -325,7 +325,7 @@ export function SidePanel({ project, task, hidden = false, onRequestOpen, review
       id: "review",
       label: hasChanges ? t("code.tab.changesN", { n: diff.data?.length ?? 0 }) : t("code.tab.review"),
       icon: <ReviewIcon />,
-      shortcut: shortcutLabel("review"),
+      shortcut: shortcutLabel("review", t("workspace.keys.shift")),
       keyshortcuts: shortcutAria("review"),
     },
     // The files and their search share a tab: the search is a view of the files.
@@ -333,7 +333,7 @@ export function SidePanel({ project, task, hidden = false, onRequestOpen, review
       id: "explorer",
       label: t("code.tab.explorer"),
       icon: <FilesIcon />,
-      shortcut: shortcutLabel("explorer"),
+      shortcut: shortcutLabel("explorer", t("workspace.keys.shift")),
       keyshortcuts: shortcutAria("explorer"),
       controls: tab === "search" ? `${idPrefix}-panel-search` : undefined,
     },
@@ -396,7 +396,7 @@ export function SidePanel({ project, task, hidden = false, onRequestOpen, review
                 onChange={(view) => show(view, { focus: view === "search" })}
                 options={[
                   { value: "explorer", label: t("code.files.tree") },
-                  { value: "search", label: `${t("code.tab.search")} · ${shortcutLabel("search")}` },
+                  { value: "search", label: `${t("code.tab.search")} · ${shortcutLabel("search", t("workspace.keys.shift"))}` },
                 ]}
               />
             </div>

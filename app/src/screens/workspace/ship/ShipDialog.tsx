@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { errorMessage, useApi } from "../../../api/context";
 import type { PullRequest, PullRequestDraft, ShipFailure, ShipState, Task } from "../../../api/types";
 import { useProjectActions } from "../../../components/projects";
-import { modKey } from "../../../components/palette/keys";
 import { Button } from "../../../components/ui/Button";
 import { EmptyState } from "../../../components/ui/EmptyState";
 import { Switch } from "../../../components/ui/controls";
@@ -12,6 +11,7 @@ import { Dialog } from "../../../components/ui/Dialog";
 import { useT } from "../../../i18n";
 import { tasksKey } from "../../../tasks/hooks";
 import { useFolderGit } from "./FolderStatus";
+import { useKeys } from "../keys";
 import { ExternalIcon } from "./icons";
 import { gitKeys, nextStep, shipKey } from "./useShip";
 import "../../../styles/ship.css";
@@ -60,6 +60,7 @@ export function StateLine({ state }: { state: ShipState }) {
 export function ShipDialog({ task, initial, onClose }: { task: Task; initial?: ShipStep; onClose: () => void }) {
   const api = useApi();
   const t = useT();
+  const keys = useKeys();
   const client = useQueryClient();
   const state = useQuery({ queryKey: shipKey(task.id), queryFn: () => api.shipState(task.id) });
   const [chosen, setChosen] = useState<ShipStep | null>(initial ?? null);
@@ -103,7 +104,7 @@ export function ShipDialog({ task, initial, onClose }: { task: Task; initial?: S
             type="submit"
             form={formId}
             disabled={busy || (!state.data && step !== "done")}
-            title={t("ship.confirmHint", { keys: `${modKey()}+Enter` })}
+            title={t("ship.confirmHint", { keys: keys.submit })}
           >
             {busy ? t(busyLabel[step]) : t(goLabel[step])}
           </Button>

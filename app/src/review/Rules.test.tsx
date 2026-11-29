@@ -38,7 +38,9 @@ describe("Checking the changes against the rules", () => {
     const bar = screen.getByRole("region", { name: "Comprobar con tus reglas" });
     // Before any check: one quiet row, no card and no status line.
     expect(bar).toHaveClass("rl-bar--compact");
-    expect(within(bar).getByText("Unos pocos tokens de la cuenta del proyecto")).toBeInTheDocument();
+    // What it costs is on the button, not a line of its own.
+    expect(within(bar).getByRole("button", { name: "Comprobar con tus reglas" })).toHaveAttribute("title", "Unos pocos tokens de la cuenta del proyecto");
+    expect(within(bar).queryByText("Unos pocos tokens de la cuenta del proyecto")).toBeNull();
     expect(within(bar).queryByRole("status")).toBeNull();
     expect(within(bar).getAllByRole("button").map((b) => b.textContent)).toEqual(["Comprobar con tus reglas"]);
     expect(check).not.toHaveBeenCalled();
@@ -231,7 +233,7 @@ describe("Checking the changes against the rules", () => {
     const { user } = setup("en");
     await openTask(user);
     const bar = screen.getByRole("region", { name: "Check against your rules" });
-    expect(within(bar).getByText("A few tokens of the project's account")).toBeInTheDocument();
+    expect(within(bar).getByRole("button", { name: "Check against your rules" })).toHaveAttribute("title", "A few tokens of the project's account");
     await user.click(within(bar).getByRole("button", { name: "Check against your rules" }));
     expect(await within(bar).findByText("2 lines do not follow your rules")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Ask to fix it" }).length).toBeGreaterThan(0);

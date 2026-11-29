@@ -25,4 +25,5 @@
 .accept-pr { display: grid; gap: var(--space-3); margin: 0; padding: var(--space-3) 0 0; border: 0; border-top: 1px solid var(--line); }
 .accept-pr__switch { display: inline-flex; align-items: center; gap: var(--space-2); font: 500 var(--text-callout) var(--font-ui); color: var(--ink); cursor: pointer; }
 .accept-pr textarea { resize: vertical; }
-.accept-sheet__fix { margin-left: var(--space-2); }
+/* Its own line under the warning, its text lined up with the warning's. */
+.accept-sheet__tests .accept-sheet__fix { display: flex; width: fit-content; margin: var(--space-1) 0 -4px -10px; color: var(--warn-ink); font-weight: 600; }

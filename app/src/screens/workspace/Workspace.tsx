@@ -19,7 +19,7 @@ import { Mascot } from "../../components/Mascot/Mascot";
 import { accountOption } from "../../components/accounts";
 import { useFocusMode } from "../../components/focusMode";
 import type { View } from "../../components/Layout";
-import { shortPath } from "../../components/projects";
+import { shortPath, useProjectActions } from "../../components/projects";
 import { headlineText } from "../../components/planUsage";
 import { Button } from "../../components/ui/Button";
 import { StatusPill } from "../../components/ui/StatusPill";
@@ -27,7 +27,7 @@ import { pressPanelShortcut } from "../../components/palette/codeCommands";
 import { taskState } from "../../tasks/state";
 import { Dialog } from "../../components/ui/Dialog";
 import { EmptyState } from "../../components/ui/EmptyState";
-import { AskIcon, CodeIcon, InfoIcon, ResearchIcon, SendIcon, TemplateIcon } from "../../components/ui/icons";
+import { AskIcon, CheckIcon, CodeIcon, InfoIcon, ResearchIcon, SendIcon, TemplateIcon } from "../../components/ui/icons";
 import { MenuButton, type MenuItem } from "../../components/ui/Menu";
 import { Select } from "../../components/ui/Select";
 import { useToast } from "../../components/ui/Toast";
@@ -62,7 +62,6 @@ import {
 import { useMascot } from "../../tasks/useMascot";
 import { MODEL_HINTS, MODEL_SUGGESTIONS, modelLabel, VISION_ALTERNATIVE } from "../../components/models";
 import { useT, type MessageKey } from "../../i18n";
-import { keyLabels } from "../../platform";
 import { stopsOf } from "../../tasks/stops";
 import { DEFAULT_ACCOUNT_COLOR } from "../../theme/tokens";
 import { fillTemplate, filterTemplates, slashQuery } from "../../templates/placeholders";
@@ -72,12 +71,12 @@ import "../../styles/composer.css";
 import { ChangesPanel } from "./ChangesPanel";
 import { useReviewTask } from "../../review/comments";
 import { AttachButton, draggingFiles, ImageTray, transferFiles, useComposerImages } from "./ComposerImages";
-import { insertAt, useComposerInsert } from "./composerBridge";
+import { insertAt, useComposerFill, useComposerInsert } from "./composerBridge";
 import { FilePicker } from "./FilePicker";
 import { insertMention, mentionAt, rankFiles } from "./mentions";
 import { Suggestions, useSuggestions, type Suggestion } from "./Suggestions";
 import { QueuedMessages } from "./QueuedMessages";
-import { CarryIcon, PanelIcon, PlusIcon, StopIcon } from "./icons";
+import { CarryIcon, ModelIcon, PanelIcon, PlusIcon, ShieldIcon, StopIcon } from "./icons";
 import { CarryDialog } from "./carry/CarryDialog";
 import { ContextCard, useCarryDraft } from "./carry/ContextCard";
 import { CarrySuggestion, ContinuedIn } from "./carry/links";
@@ -85,6 +84,7 @@ import { ChangeCodeSuggestion } from "./ChangeCode";
 import { NoteDialog } from "./carry/NoteDialog";
 import { continuationsKey, contextKey, useContinuations } from "./carry/queries";
 import { jumpDigit, TaskSwitcher } from "./TaskSwitcher";
+import { useKeys } from "./keys";
 import { Timeline } from "./Timeline";
 import { ClosingBar } from "./ClosingBar";
 import { EndCard } from "./EndCard";
@@ -239,6 +239,8 @@ export function Workspace({
   const suggestions = useSuggestions(project, account?.provider);
   // A suggestion fills the composer of a new task; `n` tells the same one apart.
   const [fill, setFill] = useState<(Suggestion & { n: number; scope: string | null }) | null>(null);
+  // Another view (Cambios, with the folder's own changes) fills the new task's composer too.
+  useComposerFill(!task && !solo, (request) => setFill({ label: "", ...request, n: (fill?.n ?? 0) + 1, scope: project }));
   // "Pasar a cambiar código" under a question's answer: the composer takes it.
   const [codeRequest, setCodeRequest] = useState<{ task: string; n: number } | null>(null);
   const panel = useSidePanel(solo ? null : task);
@@ -275,6 +277,8 @@ export function Workspace({
         {panel.waiting && <span className="tool-btn__dot" aria-hidden />}
       </button>
   );
+  const keys = useKeys();
+  const projectActions = useProjectActions();
   /** A new task in this project, its composer started with `prompt` when given. */
   const newTask = (prompt?: string) => {
     if (prompt && task) {
@@ -288,7 +292,14 @@ export function Workspace({
   const startCarry = () => (answering ? toast.info(t("carry.busy")) : setCarrying(true));
   const startNote = () => (answering ? toast.info(t("carry.busy")) : setNoting(true));
   const more: MenuItem[] = [
-    ...(onOpenStatus ? [{ label: t("workspace.status"), onSelect: onOpenStatus }] : []),
+    // A task's: a new one beside it and the project in the editor, then the project's views.
+    ...(task && !solo
+      ? [
+          { label: t("workspace.newTask"), shortcut: keys.combo("Mod", "N"), onSelect: () => onSelectTask(null) },
+          { label: t("common.openInVsCode"), onSelect: () => projectActions.openEditor({ path: project }) },
+        ]
+      : []),
+    ...(onOpenStatus ? [{ label: t("workspace.status"), onSelect: onOpenStatus, separatorBefore: !!task && !solo }] : []),
     ...(onOpenMemory ? [{ label: t("common.memory"), onSelect: onOpenMemory }] : []),
     ...(carryable
       ? [
@@ -355,7 +366,7 @@ export function Workspace({
           </div>
           <div className="chat__tools">
             {task && !solo && (
-              <button type="button" className="tool-btn" onClick={() => setDetails(true)}>
+              <button type="button" className="tool-btn" title={t("details.open")} onClick={() => setDetails(true)}>
                 <InfoIcon />
                 <span className="tool-btn__label">{t("details.open")}</span>
               </button>
@@ -855,7 +866,7 @@ function Composer({
   const setTaskPermissions = useAction((api, value: PermissionMode) => api.setTaskPermissions(task?.id ?? "", value), {
     invalidate: [listKey],
   });
-  const keys = keyLabels();
+  const keys = useKeys();
   const templates = useTemplates(scope);
   const images = useComposerImages({ account: disabled ? null : imageAccount, queueing });
   // An image for a model that reads only text: said before sending, with the
@@ -1103,6 +1114,8 @@ function Composer({
       },
     },
   );
+  // With nothing written, the plan's OK is the composer's main action.
+  const approvable = correcting && !text.trim();
   const sendLabel = correcting
     ? t("workspace.composer.correctPlan")
     : followUp && card
@@ -1257,7 +1270,7 @@ function Composer({
           !followUp && placeholderOverride
             ? placeholderOverride
             : correcting
-            ? t("workspace.composer.placeholderPlan", { approve: keyLabels().submit })
+            ? t("workspace.composer.placeholderPlan", { approve: keys.submit })
             : followUp && card
             ? t("workspace.composer.placeholderCard")
             : queueing
@@ -1342,7 +1355,9 @@ function Composer({
         }}
       />
       <p id={`${listId}-enter`} className="sr-only">
-        {task?.live ? `${t("conversation.enterHint")} · ${t("workspace.composer.escStops")}` : t("conversation.enterHint")}
+        {task?.live
+          ? `${t("conversation.enterHint", { enter: keys.enter, newline: keys.newline })} · ${t("workspace.composer.escStops")}`
+          : t("conversation.enterHint", { enter: keys.enter, newline: keys.newline })}
       </p>
       <div className="composer__bar">
         <div className="composer__chips">
@@ -1357,6 +1372,7 @@ function Composer({
                 label: t(PERMISSION_LABEL[value]),
                 detail: t(PERMISSION_DETAIL[value]),
               }))}
+              renderValue={(option) => <ChipValue icon={<ShieldIcon />} text={option?.label ?? ""} />}
               onChange={(value) => (followUp && task ? setTaskPermissions.mutate(value) : setPickedPermissions(value))}
             />
           )}
@@ -1366,7 +1382,7 @@ function Composer({
                 variant="chip"
                 label={t("workspace.composer.mode")}
                 title={t("workspace.composer.mode")}
-                tooltip={`${t("workspace.composer.mode")} · ${t("workspace.composer.modeKeys")}`}
+                tooltip={`${t("workspace.composer.mode")} · ${t("workspace.composer.modeKeys", { keys: keys.shiftTab })}`}
                 value={mode}
                 sections={[
                   {
@@ -1468,6 +1484,7 @@ function Composer({
                       return { value: m, label: modelLabel(m), detail: hint ? t(hint) : undefined };
                     }),
                   ]}
+                  renderValue={(option) => <ChipValue icon={<ModelIcon />} text={option?.label ?? ""} />}
                   onChange={setModel}
                 />
               )}
@@ -1506,11 +1523,26 @@ function Composer({
           />
         </div>
         <span className="composer__hint" aria-hidden>
-          {stoppable
-            ? t("workspace.composer.hintStop")
-            : t("workspace.composer.hintEnter", { enter: keys.enter, newline: keys.newline })}
+          {approvable
+            ? t("workspace.composer.hintApprove", { submit: keys.submit })
+            : stoppable
+              ? t("workspace.composer.hintStop")
+              : t("workspace.composer.hintEnter", { enter: keys.enter, newline: keys.newline })}
         </span>
-        {stoppable ? (
+        {approvable ? (
+          // A plan waits for the OK: the round button gives it (Esc still stops).
+          <button
+            type="button"
+            className="composer__send"
+            aria-label={t("workspace.plan.approve")}
+            title={`${t("workspace.plan.approve")} (${keys.submit})`}
+            aria-keyshortcuts="Control+Enter Meta+Enter"
+            disabled={answerPlan.isPending}
+            onClick={() => answerPlan.mutate({ approve: true, feedback: null })}
+          >
+            <CheckIcon />
+          </button>
+        ) : stoppable ? (
           <button
             type="button"
             className="composer__send composer__send--stop"
@@ -1570,6 +1602,18 @@ const SOURCE_LABEL: Partial<Record<CommandSource, MessageKey>> = {
   custom: "commands.source.custom",
   builtin: "commands.source.builtin",
 };
+
+/** A composer chip's value with the icon of what it sets (permissions, model). */
+function ChipValue({ icon, text }: { icon: ReactNode; text: string }) {
+  return (
+    <>
+      <span className="chip__mark" aria-hidden>
+        {icon}
+      </span>
+      <span className="select__text">{text}</span>
+    </>
+  );
+}
 
 /**
  * The "/" picker: the templates, then (when the account tells Hedy its

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { errorMessage, useAction, useApi } from "../api/context";
+import { errorMessage, useAction, useApi, useOverview } from "../api/context";
 import type { CodeCopy } from "../api/codeTypes";
 import type { FileDiff, Task } from "../api/types";
 import { ContextMenu, pointFor, type MenuPoint } from "../components/ui/ContextMenu";
@@ -18,6 +18,10 @@ import { AcceptSheet, useAcceptedToast } from "../screens/workspace/AcceptSheet"
 import { DiffView, type DiffLayout } from "../screens/workspace/DiffView";
 import { useReviewed } from "../screens/workspace/reviewed";
 import { ShipPanel } from "../screens/workspace/ship/ShipPanel";
+import { useFolderStatus } from "../screens/workspace/ship/useShip";
+import { useSuggestions } from "../screens/workspace/Suggestions";
+import { fillComposer } from "../screens/workspace/composerBridge";
+import { pressPanelShortcut } from "../components/palette/codeCommands";
 import { useReviewComments } from "./comments";
 import { forgetDismissed, LineWarnings, RulesBar, useRuleCheck } from "./rules";
 import { HistoryDialog } from "./HistoryDialog";
@@ -82,6 +86,37 @@ function NoWorktree({ task }: { task: Task }) {
   }
   const planWaits = pendingCard(events.data ?? []) === "plan";
   return <p className="empty">{planWaits ? t("workspace.changes.afterPlan") : t("workspace.changes.notYet")}</p>;
+}
+
+/**
+ * Cambios with no task open: the folder's own uncommitted changes, when it
+ * has some (the status bar's count leads here), with where to see them and
+ * a review as a new task (only where the agent reads the folder itself).
+ */
+function FolderChanges({ project }: { project: string }) {
+  const t = useT();
+  const overview = useOverview();
+  const folder = useFolderStatus(project);
+  const info = overview.data?.projects.find((p) => p.path === project);
+  const provider = overview.data?.accounts.find((a) => a.id === info?.account)?.provider;
+  const reviewLabel = t("composer.suggest.review");
+  const review = useSuggestions(project, provider).find((s) => s.label === reviewLabel);
+  const n = folder.data?.changes ?? 0;
+  if (n === 0) return <p className="empty">{t("workspace.changes.noTask")}</p>;
+  return (
+    <div className="changes-folder">
+      <p>{t(n === 1 ? "workspace.changes.folderOne" : "workspace.changes.folder", { n })}</p>
+      <p className="muted small">{t("workspace.changes.folderHint")}</p>
+      <div className="actions">
+        {review && (
+          <Button variant="primary" onClick={() => fillComposer(review)}>
+            {review.label}
+          </Button>
+        )}
+        <Button onClick={() => pressPanelShortcut("E")}>{t("workspace.changes.seeFiles")}</Button>
+      </div>
+    </div>
+  );
 }
 
 /** `facturas/` muted, `impuestos.py` in full: the name is what you scan for. */
@@ -172,7 +207,7 @@ export function Changes({ project, task }: { project: string; task: Task | null 
   ];
   const discard = useAction((a, id: string) => a.discardTask(id), { invalidate: changed });
 
-  if (!task) return <p className="empty">{t("workspace.changes.noTask")}</p>;
+  if (!task) return <FolderChanges project={project} />;
   if (!task.workspace) return <NoWorktree task={task} />;
   if (!isOpen(task)) {
     const branch = task.workspace.baseBranch;

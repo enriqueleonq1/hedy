@@ -244,7 +244,7 @@ describe("Workspace", () => {
     const { user } = setup();
     await openProject(user, /^hedy/);
     await user.type(await screen.findByLabelText("Pídele algo a hedy"), "Recordatorios");
-    expect(screen.getByText("Enter enviar · Shift+Enter salto")).toHaveClass("composer__hint");
+    expect(screen.getByText("Enter enviar · Mayús+Enter salto")).toHaveClass("composer__hint");
     // Ctrl+Enter still sends, as an alias of Enter.
     await user.keyboard("{Control>}{Enter}{/Control}");
 
@@ -252,14 +252,18 @@ describe("Workspace", () => {
     const plan = await screen.findByRole("region", { name: "Plan de Claude Opus" });
     await waitFor(() => expect(plan).toHaveFocus());
     const approve = within(plan).getByRole("button", { name: "Aprobar plan" });
-    expect(approve).toHaveAttribute("aria-keyshortcuts", "Enter");
-    expect(within(approve).getByText("Enter")).toHaveClass("kbd");
+    // Ctrl+Enter, as in the composer (Enter too, while the card has the focus).
+    expect(approve).toHaveAttribute("aria-keyshortcuts", "Control+Enter Meta+Enter Enter");
+    expect(within(approve).getByText("Ctrl+Enter")).toHaveClass("kbd");
     expect(within(within(plan).getByRole("button", { name: "Corregir abajo" })).getByText("E")).toHaveClass("kbd");
     // Meanwhile the composer says what a message does now: it corrects the plan.
     const composer = screen.getByLabelText("Corrige el plan de arriba");
     expect(composer).toHaveAttribute("placeholder", "Escribe qué corregir del plan, o Ctrl+Enter para aprobarlo");
-    // Empty while the agent runs: the round button stops it instead.
-    expect(screen.getByRole("button", { name: "Detener" })).toBeEnabled();
+    // Empty, its round button approves the plan (Esc still stops the agent).
+    const composerBar = document.querySelector(".composer__bar") as HTMLElement;
+    expect(within(composerBar).getByRole("button", { name: "Aprobar plan" })).toBeEnabled();
+    expect(within(composerBar).getByText("Ctrl+Enter aprobar · Esc detener")).toHaveClass("composer__hint");
+    expect(within(composerBar).queryByRole("button", { name: "Detener" })).toBeNull();
 
     await user.keyboard("e");
     expect(composer).toHaveFocus();
@@ -658,12 +662,12 @@ describe("Composer", () => {
     expect(send.parentElement).toBe(bar);
     expect(bar?.querySelector(".composer__chips")).toContainElement(screen.getByRole("combobox", { name: "Modo" }));
     expect(send).toBeDisabled();
-    expect(screen.getByText("Enter enviar · Shift+Enter salto")).toBeInTheDocument();
+    expect(screen.getByText("Enter enviar · Mayús+Enter salto")).toBeInTheDocument();
 
     const model = screen.getByRole("combobox", { name: "Modelo" });
-    expect(model).toHaveTextContent("Automático");
+    expect(model).toHaveTextContent("Según la fase");
     await user.click(model);
-    expect(optionLabels()).toEqual(["Automático", "Fable", "Opus", "Sonnet", "Haiku"]);
+    expect(optionLabels()).toEqual(["Según la fase", "Fable", "Opus", "Sonnet", "Haiku"]);
     expect(screen.getByRole("option", { name: "Haiku" })).toHaveAccessibleDescription("El más rápido · $");
     await user.click(screen.getByRole("option", { name: "Sonnet" }));
     expect(model).toHaveTextContent("Sonnet");
@@ -727,7 +731,7 @@ describe("Composer", () => {
     const { api, user } = setup();
     const start = vi.spyOn(api, "startConversation");
     const composer = await screen.findByRole("textbox", { name: "¿Qué quieres saber?" });
-    expect(screen.getByText("Enter enviar · Shift+Enter salto")).toBeInTheDocument();
+    expect(screen.getByText("Enter enviar · Mayús+Enter salto")).toBeInTheDocument();
 
     const account = await screen.findByRole("combobox", { name: "Cuenta de la pregunta" });
     expect(account).toHaveTextContent("Claude personal");
@@ -782,7 +786,7 @@ describe("Composer", () => {
     expect(stop).toHaveBeenCalledWith("s4");
   });
 
-  it("keeps the task's header to one quiet row: Status and Memory in the ⋯ menu", async () => {
+  it("keeps the task's header to one quiet row: a new task, VS Code, Status and Memory in the ⋯ menu", async () => {
     const api = MockApi.withSampleData().withSampleActivity();
     api.delayMs = 0;
     render(<App api={api} queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />);
@@ -798,7 +802,7 @@ describe("Composer", () => {
     ]);
     await user.click(within(head).getByRole("button", { name: "Más acciones" }));
     const menu = screen.getByRole("menu", { name: "Más acciones" });
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Estado", "Memoria"]);
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Nueva tareaCtrl+N", "Abrir en VS Code", "Estado", "Memoria"]);
     await user.click(within(menu).getByRole("menuitem", { name: "Memoria" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Memoria de hedy" })).toBeInTheDocument();
     expect(window.location.hash).toBe(`#m=${encodeURIComponent("/code/hedy")}`);

@@ -1343,7 +1343,7 @@ input[type="radio"]:disabled { opacity: 0.5; cursor: not-allowed; }
    header's buttons fold to their icon or count; the label stays for screen readers. */
 @container chat (max-width: 640px) {
   .chat__tools .tool-btn__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .chat__tools .tool-btn__short { display: inline; }
+  .chat__tools .tool-btn__short { display: inline-flex; align-items: center; gap: 5px; }
 }
 
 /* The header's quiet buttons: no edge until hovered, like the ⋯ menu beside them. */
@@ -1442,17 +1442,21 @@ button .task-option__key { align-self: start; color: var(--muted); }
   .task-switcher__chevron { transition: none; }
 }
 
+/* It shrinks and scrolls (centered while it fits), so the composer below
+   always shows in full, even in a short window. */
 .chat__empty {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: grid;
-  place-content: center;
+  place-content: safe center;
   justify-items: center;
   gap: 14px;
   text-align: center;
   color: var(--muted);
-  max-width: 460px;
-  margin: 0 auto;
 }
+.chat__empty > * { max-width: min(560px, 100%); }
+.chat__empty > p { max-width: 460px; }
 
 .timeline {
   flex: 1;
@@ -1504,6 +1508,8 @@ button .task-option__key { align-self: start; color: var(--muted); }
 .md h3 { font-size: var(--text-headline); }
 .md h4 { font-size: var(--text-body); color: var(--muted); }
 .md ul, .md ol { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
+/* The page's reset takes bullets off every list: a written list keeps them. */
+.md ul { list-style: disc; }
 .md li > ul, .md li > ol { margin-top: 4px; }
 .md li::marker { color: var(--muted); }
 .md strong { font-weight: 600; color: var(--ink); }
@@ -1729,7 +1735,7 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
 .permission-card h3 { font: 600 var(--text-headline) var(--font-ui); }
 /* A card that needs an answer takes the focus when it appears: show it. */
 .plan-card:focus,
-.permission-card:focus { outline: 2px solid var(--focus); outline-offset: 0; }
+.permission-card:focus { outline: none; border-color: var(--action); box-shadow: 0 0 0 3px var(--selection); }
 .permission-card__what { font-family: var(--font-mono); font-size: var(--text-callout); overflow-wrap: anywhere; }
 
 /* The composer ("Spotlight"): one large rounded field, the text on top and one
@@ -1761,25 +1767,22 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
 .composer__input:focus-visible { outline: none; }
 .composer__input:hover:not(:disabled, :focus) { border-color: transparent; }
 
-.composer__bar { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.composer__bar { display: flex; align-items: flex-end; gap: var(--space-2); min-width: 0; }
 
-/* The chips shrink and then scroll sideways; the hint and Send stay put. The
-   padding keeps room for the focus ring that the scrolling box would clip. */
+/* The chips take the row and wrap onto a second line when the composer is
+   narrow (side panel open), so none is cut; the hint and Send stay at the end. */
 .composer__chips {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding: var(--space-1);
-  margin: calc(-1 * var(--space-1));
+  min-height: 36px;
 }
 
-.composer__chips::-webkit-scrollbar { display: none; }
-.composer__chips > * { flex: none; }
-.composer__hint { flex: none; margin-left: auto; padding-left: var(--space-2); font-size: var(--text-caption); color: var(--muted); white-space: nowrap; }
+.composer__chips > * { flex: none; max-width: 100%; }
+.composer__hint { flex: none; padding-left: var(--space-2); font-size: var(--text-caption); line-height: 36px; color: var(--muted); white-space: nowrap; }
 
 .composer__send {
   flex: none;
@@ -1787,7 +1790,6 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
   place-items: center;
   width: 36px;
   height: 36px;
-  margin-left: auto;
   border: 0;
   border-radius: 50%;
   background: var(--action);
@@ -1796,18 +1798,15 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
   transition: transform 0.1s ease;
 }
 
-.composer__hint + .composer__send { margin-left: 0; }
 .composer__send:hover:not(:disabled) { filter: brightness(1.08); }
 .composer__send:active:not(:disabled) { transform: scale(0.94); }
 .composer__send:disabled { opacity: 0.4; cursor: not-allowed; }
 /* While the agent runs and nothing is written: stop it. */
 .composer__send--stop { background: var(--ink); color: var(--panel); }
 
-@media (max-width: 1080px) {
-  .workspace:not(.workspace--no-panel) .composer__hint { display: none; }
-}
-
-@media (max-width: 760px) {
+/* A narrow chat (the side panel open, a small window) keeps the row for the
+   chips: the key hint goes first (the keys are in the shortcuts sheet). */
+@container chat (max-width: 860px) {
   .composer__hint { display: none; }
 }
 
@@ -1993,6 +1992,10 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
 .side-terminal { height: 100%; min-height: 300px; }
 /* A column whose last item, the footer, sits at the bottom of the panel. */
 .changes { display: flex; flex-direction: column; gap: 12px; min-height: 100%; }
+/* Cambios with no task: the folder's own uncommitted changes and what to do with them. */
+.changes-folder { display: grid; gap: var(--space-2); padding: var(--space-3) 0; }
+.changes-folder > p:first-child { font-weight: 600; color: var(--ink); }
+.changes-folder .actions { margin-top: var(--space-2); }
 
 /* The decision on the changes stays at the bottom of the panel however long
    the diff; it covers the body's bottom padding as it sticks. */
@@ -2679,7 +2682,9 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
 .suggestion:hover:not(:disabled) { border-color: var(--action); background: var(--accent-soft); }
 .suggestion:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .suggestion:disabled { opacity: 0.5; cursor: not-allowed; }
-.outputs { display: grid; gap: 2px; margin-top: 4px; }
+/* One grid for every row: the names, sizes and buttons line up even where a
+   file has no «Abrir». */
+.outputs { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: var(--space-2); row-gap: 2px; margin-top: 4px; }
 .blocked-files { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* The task's permission mode when it is not manual, next to its status. */
 .mode-tag {
@@ -2699,14 +2704,15 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
   border-radius: var(--radius-sm);
 }
 .outputs__row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--space-2);
   min-width: 0;
 }
-.outputs__name { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
-.outputs__size { color: var(--muted); font-size: var(--text-caption); }
+.outputs__name { min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
+.outputs__size { justify-self: end; color: var(--muted); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.outputs__save { grid-column: 4; }
 
 /* A closed task keeps no composer: what became of it, and what follows. */
 .closing-bar {
@@ -2728,8 +2734,15 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
 .details-list dt { color: var(--muted); }
 .details-list dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
 .details-list .mono { font: var(--text-mono) / 1.5 var(--font-mono); }
-.details-list__steps { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
-.details-list__steps [aria-current="step"] { font-weight: 600; }
+/* The branch in mono, the base it starts from under it in words. */
+.details-list__branch { display: grid; gap: 2px; }
+.details-list__sub { color: var(--muted); }
+/* One step reads as a line; several are numbered, the current one in ink and the rest muted. */
+.details-list__steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.details-list__steps--several { padding-left: 1.4em; list-style: decimal; }
+.details-list__steps--several li { color: var(--muted); }
+.details-list__steps--several li::marker { font-variant-numeric: tabular-nums; }
+.details-list__steps--several [aria-current="step"] { color: var(--ink); font-weight: 500; }
 
 /* ---------------------------------------------------------------- a project's settings */
 
@@ -2863,6 +2876,8 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
 /* What the AI assumes, first in its plan: what the user corrects (docs/decisions.md §60). */
 .plan-card__assumptions { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--warn-line); border-radius: var(--radius-md); background: var(--warn-bg); color: var(--ink); font-size: var(--text-body); }
 .plan-card__assumptions h4 { margin: 0; font: 600 var(--text-caption) var(--font-ui); color: var(--warn-ink); }
+.plan-card__assumptions ul { padding-left: 18px; }
+.plan-card__assumptions li::marker { color: var(--warn-ink); }
 
 /* «Cómo trabaja en este proyecto» (docs/decisions.md §60): presets, then their stops. */
 .working__custom { font-size: var(--text-caption); font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: var(--radius-pill); padding: 2px 10px; }
@@ -2879,7 +2894,9 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
 .working__more { display: grid; gap: 10px; }
 
 /* The stops of a task with one AI, over its conversation (3A, docs/decisions.md §60). */
-.stops { position: sticky; top: 0; z-index: 2; margin-bottom: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); }
+/* Stuck at the top, a band of the page's own background around it hides what
+   scrolls by at its sides and rounded corners (a card's focus ring, its border). */
+.stops { position: sticky; top: 0; z-index: 2; margin-bottom: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); box-shadow: 0 0 0 8px var(--bg); }
 .stops__list { display: flex; align-items: center; gap: 0; margin: 0; padding: 0; list-style: none; overflow-x: auto; }
 .stops__stop { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; font-size: var(--text-callout); color: var(--muted); }
 .stops__stop:first-child { flex: none; }

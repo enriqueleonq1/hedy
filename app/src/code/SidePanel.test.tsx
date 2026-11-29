@@ -70,7 +70,7 @@ describe("SidePanel", () => {
     await setup(null);
     const tab = screen.getByRole("tab", { name: "Archivos" });
     expect(tab).toHaveAttribute("aria-selected", "true");
-    expect(tab).toHaveAttribute("title", "Archivos (Ctrl+Shift+E)");
+    expect(tab).toHaveAttribute("title", "Archivos (Ctrl+Mayús+E)");
     expect(await screen.findByText("Tu carpeta")).toBeInTheDocument();
   });
 
@@ -98,7 +98,7 @@ describe("SidePanel", () => {
     expect(screen.queryByRole("tab", { name: "Buscar" })).not.toBeInTheDocument();
     const mode = await screen.findByRole("radiogroup", { name: "Archivos" });
     const tree = within(mode).getByRole("radio", { name: "Árbol" });
-    const search = within(mode).getByRole("radio", { name: "Buscar · Ctrl+Shift+F" });
+    const search = within(mode).getByRole("radio", { name: "Buscar · Ctrl+Mayús+F" });
     expect(tree).toHaveAttribute("aria-checked", "true");
     expect(await screen.findByRole("tree", { name: "Archivos" })).toBeVisible();
 
@@ -123,7 +123,7 @@ describe("SidePanel", () => {
     fireEvent.keyDown(document.body, { key: "F", code: "KeyF", ctrlKey: true, shiftKey: true });
     await waitFor(() => expect(screen.getByRole("searchbox", { name: "Buscar en los archivos" })).toHaveFocus());
     expect(screen.getByRole("tab", { name: "Archivos" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("radio", { name: "Buscar · Ctrl+Shift+F" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: "Buscar · Ctrl+Mayús+F" })).toHaveAttribute("aria-checked", "true");
     fireEvent.keyDown(document.body, { key: "G", code: "KeyG", ctrlKey: true, shiftKey: true });
     await waitFor(() => expect(screen.getByRole("tab", { name: /^Cambios/ })).toHaveAttribute("aria-selected", "true"));
     expect(onRequestOpen).toHaveBeenCalledTimes(3);
@@ -132,14 +132,14 @@ describe("SidePanel", () => {
   it("keeps the search query when switching tabs", async () => {
     const { user } = await setup("s5");
     await user.click(screen.getByRole("tab", { name: "Archivos" }));
-    await user.click(await screen.findByRole("radio", { name: "Buscar · Ctrl+Shift+F" }));
+    await user.click(await screen.findByRole("radio", { name: "Buscar · Ctrl+Mayús+F" }));
     await user.type(screen.getByRole("searchbox", { name: "Buscar en los archivos" }), "IVA");
     // Clicking Archivos again while searching stays on the search.
     await user.click(screen.getByRole("tab", { name: "Archivos" }));
-    expect(screen.getByRole("radio", { name: "Buscar · Ctrl+Shift+F" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: "Buscar · Ctrl+Mayús+F" })).toHaveAttribute("aria-checked", "true");
     await user.click(screen.getByRole("tab", { name: /^Cambios/ }));
     await user.click(screen.getByRole("tab", { name: "Archivos" }));
-    await user.click(screen.getByRole("radio", { name: "Buscar · Ctrl+Shift+F" }));
+    await user.click(screen.getByRole("radio", { name: "Buscar · Ctrl+Mayús+F" }));
     expect(screen.getByRole("searchbox", { name: "Buscar en los archivos" })).toHaveValue("IVA");
   });
 

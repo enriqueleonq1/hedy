@@ -2,6 +2,7 @@
 // explorer, the search and the review. By physical key, so layouts agree.
 
 import { modKey } from "../components/palette/keys";
+import { combo } from "../screens/workspace/keys";
 
 export type PanelShortcut = "explorer" | "search" | "review";
 
@@ -14,10 +15,9 @@ export function panelShortcut(e: KeyboardEvent): PanelShortcut | null {
   return CODES[e.code] ?? CODES[`Key${e.key.toUpperCase()}`] ?? null;
 }
 
-/** As shown in tooltips: "Ctrl+Shift+E" / "⌘⇧E". */
-export function shortcutLabel(view: PanelShortcut): string {
-  const mod = modKey();
-  return mod === "⌘" ? `⌘⇧${LETTERS[view]}` : `${mod}+Shift+${LETTERS[view]}`;
+/** As shown in tooltips: "Ctrl+Mayús+E" (Shift in the user's language) / "⌘⇧E". */
+export function shortcutLabel(view: PanelShortcut, shift = "Shift"): string {
+  return combo(["Mod", "Shift", LETTERS[view]], shift, modKey() === "⌘");
 }
 
 /** For `aria-keyshortcuts`. */

@@ -80,7 +80,12 @@ export function TaskDetails({
         {branch && task.workspace && (
           <>
             <dt>{t("details.branch")}</dt>
-            <dd className="mono">{t("details.branchFrom", { branch, base: task.workspace.baseBranch })}</dd>
+            <dd className="details-list__branch">
+              <span className="mono">{branch}</span>{" "}
+              <span className="details-list__sub">
+                {t("details.branchBase")} <span className="mono">{task.workspace.baseBranch}</span>
+              </span>
+            </dd>
           </>
         )}
         {copy ? (
@@ -109,7 +114,7 @@ export function TaskDetails({
           <>
             <dt>{t("details.steps")}</dt>
             <dd>
-              <ol className="details-list__steps">
+              <ol className={`details-list__steps${task.stages.length > 1 ? " details-list__steps--several" : ""}`}>
                 {task.stages.map((stage, i) => (
                   <li key={`${stage.phase}-${i}`} aria-current={i === task.stage ? "step" : undefined}>
                     {t(PHASE[stage.phase])}: {accountName(stage.account)}
