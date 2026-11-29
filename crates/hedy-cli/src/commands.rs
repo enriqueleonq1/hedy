@@ -335,6 +335,24 @@ pub(crate) fn permission_mode(word: &str) -> PermissionMode {
     }
 }
 
+/// What a permission mode lets through, for people.
+pub(crate) fn permission_mode_text(mode: PermissionMode) -> String {
+    match mode {
+        PermissionMode::Manual => tr!(
+            "manual: cada edición y cada comando piden permiso",
+            "manual: every edit and command asks"
+        ),
+        PermissionMode::AcceptEdits => tr!(
+            "aceptar ediciones: las ediciones van solas, los comandos preguntan",
+            "accept edits: edits go through, commands ask"
+        ),
+        PermissionMode::Auto => tr!(
+            "automático: ediciones y comandos van solos, salvo los arriesgados o los de fuera de la copia",
+            "automatic: edits and commands go through, except risky ones or ones outside the copy"
+        ),
+    }
+}
+
 /// `hedy permissions`: what the current project's new tasks do without asking.
 pub fn permissions(hedy: &Hedy, dir: &Path, mode: Option<&str>) -> Result<()> {
     let s = Style::for_stdout();
@@ -352,20 +370,7 @@ pub fn permissions(hedy: &Hedy, dir: &Path, mode: Option<&str>) -> Result<()> {
         project = hedy.set_project_permission_mode(&project.path, mode)?;
     }
     let name = s.bold(&project.name);
-    let what = match project.permission_mode {
-        PermissionMode::Manual => tr!(
-            "manual: cada edición y cada comando piden permiso",
-            "manual: every edit and command asks"
-        ),
-        PermissionMode::AcceptEdits => tr!(
-            "aceptar ediciones: las ediciones van solas, los comandos preguntan",
-            "accept edits: edits go through, commands ask"
-        ),
-        PermissionMode::Auto => tr!(
-            "automático: ediciones y comandos van solos, salvo los arriesgados o los de fuera de la copia",
-            "automatic: edits and commands go through, except risky ones or ones outside the copy"
-        ),
-    };
+    let what = permission_mode_text(project.permission_mode);
     println!(
         "{}",
         tr!(
