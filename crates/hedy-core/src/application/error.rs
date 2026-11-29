@@ -182,6 +182,12 @@ pub enum AppError {
     /// The task's agent is working on that copy: editing waits for it.
     #[error("{}", self.message())]
     CopyBusy(TaskId),
+    /// The change to take back is no longer in the task's diff.
+    #[error("{}", self.message())]
+    ChangeGone(String),
+    /// A renamed file's hunk: only the whole file can be taken back.
+    #[error("{}", self.message())]
+    HunkInRename(String),
     /// A new file or folder, or a rename, would replace something.
     #[error("{}", self.message())]
     PathExists(String),
@@ -836,6 +842,14 @@ impl AppError {
             Self::CopyBusy(id) => tr!(
                 "la IA está trabajando en la copia de la tarea {id}; podrás editar cuando termine",
                 "the AI is working on task {id}'s copy; you can edit when it finishes"
+            ),
+            Self::ChangeGone(path) => tr!(
+                "ese cambio de «{path}» ya no está: la tarea cambió, vuelve a mirar sus cambios",
+                "that change to «{path}» is no longer there: the task changed, look at its changes again"
+            ),
+            Self::HunkInRename(path) => tr!(
+                "«{path}» cambió de nombre: solo se puede revertir el archivo entero",
+                "«{path}» was renamed: only the whole file can be reverted"
             ),
             Self::PathExists(path) => tr!("«{path}» ya existe", "«{path}» already exists"),
             Self::PathMissing(path) => tr!("«{path}» no existe", "«{path}» does not exist"),

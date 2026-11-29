@@ -788,6 +788,26 @@ impl Git for FakeGit {
     fn diff(&self, _: &Path, _: &str) -> PortResult<Vec<FileDiff>> {
         Ok(self.diff.lock().unwrap().clone())
     }
+    fn revert_file(&self, _: &Path, base: &str, path: &str, _: Option<&str>) -> PortResult<()> {
+        self.diff.lock().unwrap().retain(|f| f.path != path);
+        self.log
+            .lock()
+            .unwrap()
+            .push(format!("revert {path} to {base}"));
+        Ok(())
+    }
+    fn revert_hunk(&self, _: &Path, base: &str, path: &str, header: &str) -> PortResult<()> {
+        let mut diff = self.diff.lock().unwrap();
+        if let Some(file) = diff.iter_mut().find(|f| f.path == path) {
+            file.hunks.retain(|h| h.header != header);
+        }
+        diff.retain(|f| !f.hunks.is_empty());
+        self.log
+            .lock()
+            .unwrap()
+            .push(format!("revert {path} {header} to {base}"));
+        Ok(())
+    }
     fn diff_base(&self, _: &Path, base_commit: &str, _: &str) -> PortResult<String> {
         Ok(self
             .brought_in

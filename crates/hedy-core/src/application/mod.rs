@@ -33,6 +33,7 @@ mod plan_usage;
 pub mod ports;
 mod projects;
 mod queue;
+mod revert;
 mod review;
 mod rule_check;
 mod settings;

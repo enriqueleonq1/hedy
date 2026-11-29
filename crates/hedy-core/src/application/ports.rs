@@ -633,6 +633,18 @@ pub trait Git: Send + Sync {
     fn ignored_env_files(&self, repo: &Path) -> PortResult<Vec<String>>;
     /// Every change in the worktree (committed or not) since `base`.
     fn diff(&self, worktree: &Path, base: &str) -> PortResult<Vec<FileDiff>>;
+    /// Puts `path` back as it is at `base` in a task's worktree (and
+    /// `old_path`, for a rename): a new file goes, a deleted one comes back.
+    fn revert_file(
+        &self,
+        worktree: &Path,
+        base: &str,
+        path: &str,
+        old_path: Option<&str>,
+    ) -> PortResult<()>;
+    /// Takes back one hunk of `path`'s change since `base` in a task's
+    /// worktree: the one whose header is `header`.
+    fn revert_hunk(&self, worktree: &Path, base: &str, path: &str, header: &str) -> PortResult<()>;
     /// What a task's copy is measured against: `base_commit`, or the tip of
     /// `base_branch` it brought in since (a merge or a rebase of it), so the
     /// others' work it brought never shows as the task's.

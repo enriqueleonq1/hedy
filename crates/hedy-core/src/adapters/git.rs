@@ -307,6 +307,78 @@ fn stage_all(worktree: &Path) -> PortResult<()> {
     }
 }
 
+/// The patch of one hunk of `path` in `patch` (a whole `git diff`): the
+/// file's header and the hunk whose `@@` line is `header`. `None` when the
+/// file or the hunk is not there, or the file is renamed (taking back its
+/// hunk would rename it back too).
+fn one_hunk(patch: &str, path: &str, header: &str) -> Option<String> {
+    let new_side = format!("+++ b/{path}");
+    let old_side = format!("--- a/{path}");
+    let mut files = patch
+        .split_inclusive('\n')
+        .fold(Vec::<String>::new(), |mut files, line| {
+            if line.starts_with("diff --git ") || files.is_empty() {
+                files.push(String::new());
+            }
+            if let Some(last) = files.last_mut() {
+                last.push_str(line);
+            }
+            files
+        });
+    let file = files.iter_mut().find(|file| {
+        file.lines()
+            .take_while(|l| !l.starts_with("@@"))
+            .any(|l| l == new_side || (l == old_side && file.contains("\n+++ /dev/null")))
+    })?;
+    let head: String = file
+        .split_inclusive('\n')
+        .take_while(|l| !l.starts_with("@@"))
+        .collect();
+    if head.lines().any(|l| l.starts_with("rename from ")) {
+        return None;
+    }
+    let mut hunk = String::new();
+    let mut inside = false;
+    for line in file.split_inclusive('\n') {
+        if line.starts_with("@@") {
+            inside = line.trim_end_matches('\n') == header;
+        }
+        if inside {
+            hunk.push_str(line);
+        }
+    }
+    (!hunk.is_empty()).then(|| head + &hunk)
+}
+
+/// Runs git with `input` on its stdin; an error with git's own message.
+fn git_input(dir: &Path, args: &[&str], input: &str) -> PortResult<()> {
+    use std::process::Stdio;
+    let mut child = git_in(dir)
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| PortError::new(format!("no se pudo ejecutar git: {e}")))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin
+            .write_all(input.as_bytes())
+            .map_err(|e| PortError::new(format!("git {}: {e}", args[0])))?;
+    }
+    let out = child
+        .wait_with_output()
+        .map_err(|e| PortError::new(format!("git {}: {e}", args[0])))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(PortError::new(format!(
+            "git {}: {}",
+            args[0],
+            String::from_utf8_lossy(&out.stderr).trim()
+        )))
+    }
+}
+
 /// Runs git and returns stdout, or an error with git's own message.
 pub(super) fn git(dir: &Path, args: &[&str]) -> PortResult<String> {
     let out = run(dir, args)?;
@@ -434,6 +506,29 @@ impl Git for GitCli {
         stage_all(worktree)?;
         let patch = git(worktree, &diff_args(&["--cached"], &[base]))?;
         Ok(parse_unified(&patch))
+    }
+
+    fn revert_file(
+        &self,
+        worktree: &Path,
+        base: &str,
+        path: &str,
+        old_path: Option<&str>,
+    ) -> PortResult<()> {
+        // Staged first: `restore` removes a file `base` lacks only when tracked.
+        stage_all(worktree)?;
+        let mut args = vec!["restore", "--source", base, "--staged", "--worktree", "--"];
+        args.push(path);
+        args.extend(old_path);
+        git(worktree, &args).map(drop)
+    }
+
+    fn revert_hunk(&self, worktree: &Path, base: &str, path: &str, header: &str) -> PortResult<()> {
+        stage_all(worktree)?;
+        let patch = git(worktree, &diff_args(&["--cached"], &[base]))?;
+        let hunk = one_hunk(&patch, path, header)
+            .ok_or_else(|| PortError::new(format!("{path}: {header}")))?;
+        git_input(worktree, &["apply", "--reverse", "--index", "-"], &hunk)
     }
 
     fn diff_base(
@@ -932,6 +1027,50 @@ mod tests {
             ran.display()
         );
         fs::write(dir.join("config"), config).unwrap();
+    }
+
+    #[test]
+    fn a_task_copy_takes_back_one_hunk_or_a_whole_file() {
+        let (_tmp, repo) = repo();
+        let lines: String = (1..=30).map(|n| format!("line {n}\n")).collect();
+        fs::write(repo.join("long.txt"), &lines).unwrap();
+        fs::write(repo.join("gone.txt"), "keep me\n").unwrap();
+        git(&repo, &["add", "."]).unwrap();
+        git(&repo, &["commit", "-qm", "More"]).unwrap();
+        let g = GitCli;
+        let base = g.head_commit(&repo).unwrap();
+        let copy = repo.join(".hedy/worktrees/t1");
+        g.add_worktree(&repo, &copy, "hedy/t1", &base).unwrap();
+        // Two hunks far apart, a new file and a deleted one; one change committed.
+        let changed = lines
+            .replace("line 2\n", "line two\n")
+            .replace("line 28\n", "line twenty-eight\n");
+        fs::write(copy.join("long.txt"), changed).unwrap();
+        git(&copy, &["commit", "-qam", "Agent"]).unwrap();
+        fs::write(copy.join("new.txt"), "fresh\n").unwrap();
+        fs::remove_file(copy.join("gone.txt")).unwrap();
+
+        let diff = g.diff(&copy, &base).unwrap();
+        let long = diff.iter().find(|f| f.path == "long.txt").unwrap();
+        assert_eq!(long.hunks.len(), 2);
+        let first = long.hunks[0].header.clone();
+        g.revert_hunk(&copy, &base, "long.txt", &first).unwrap();
+        let now = fs::read_to_string(copy.join("long.txt")).unwrap();
+        assert!(now.contains("line 2\n") && now.contains("line twenty-eight\n"));
+
+        g.revert_file(&copy, &base, "new.txt", None).unwrap();
+        g.revert_file(&copy, &base, "gone.txt", None).unwrap();
+        assert!(!copy.join("new.txt").exists());
+        assert_eq!(
+            fs::read_to_string(copy.join("gone.txt")).unwrap(),
+            "keep me\n"
+        );
+        let left = g.diff(&copy, &base).unwrap();
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].hunks.len(), 1);
+        // A hunk that is no longer there is an error, and nothing changes.
+        assert!(g.revert_hunk(&copy, &base, "long.txt", &first).is_err());
+        assert_eq!(g.diff(&copy, &base).unwrap(), left);
     }
 
     #[test]
