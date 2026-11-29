@@ -202,6 +202,9 @@ fn run(cli: Cli) -> Result<ExitCode> {
             AccountCommand::Default { account, clear } => {
                 commands::set_default(&hedy, if clear { None } else { account.as_deref() })
             }
+            AccountCommand::Vpn { account, state } => {
+                commands::account_vpn(&hedy, &account, state.as_deref())
+            }
             AccountCommand::Url {
                 account,
                 url,

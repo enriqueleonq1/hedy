@@ -249,6 +249,8 @@ fn follow(
                 }
             }
         }
+        // A task that needs a VPN stops when it goes (docs/decisions.md §63).
+        let _ = hedy.enforce_vpn();
         match rx.recv_timeout(POLL) {
             Ok(Signal::Interrupt) => {
                 let _ = hedy.stop_task(&id);
@@ -437,6 +439,17 @@ fn follow(
                 AgentEvent::Error { message } => {
                     trouble = true;
                     println!("{} {}", s.warn("!"), clean(&message));
+                }
+                AgentEvent::VpnLost { account } => {
+                    trouble = true;
+                    println!(
+                        "{} {}",
+                        s.warn("!"),
+                        tr!(
+                            "La VPN se cayó: me detuve sin llamar a {account}. Actívala y sigue con `hedy do`.",
+                            "The VPN went down: stopped without calling {account}. Turn it on and go on with `hedy do`."
+                        )
+                    );
                 }
                 _ => {}
             },

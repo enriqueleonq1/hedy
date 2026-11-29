@@ -1057,6 +1057,9 @@ pub fn list_accounts(hedy: &Hedy) -> Result<()> {
             if default.as_deref() == Some(a.id.as_str()) {
                 details.push(tr!("cuenta por defecto", "default account"));
             }
+            if hedy.account_needs_vpn(&a).unwrap_or(false) {
+                details.push(tr!("solo con VPN", "VPN only"));
+            }
             Card {
                 account: a,
                 dimmed: false,
@@ -1222,6 +1225,52 @@ fn print_key_check(s: &Style, account: &Account, check: &KeyCheck) {
         )),
     };
     println!("{line}");
+}
+
+/// `hedy account vpn <id> [on|off]`: sets it, then says how things stand.
+pub fn account_vpn(hedy: &Hedy, id: &str, state: Option<&str>) -> Result<()> {
+    let s = Style::for_stdout();
+    let account = match state {
+        Some(state) => hedy.set_account_vpn(id, state == "on")?,
+        None => hedy.account(id)?,
+    };
+    let label = account_label(&s, &account);
+    let vpn = hedy.vpn_state();
+    let interface = vpn.interface.clone().unwrap_or_default();
+    if hedy.account_needs_vpn(&account)? {
+        println!(
+            "{} {}",
+            s.ok("✔"),
+            tr!(
+                "{label} trabaja solo con VPN.",
+                "{label} only works with a VPN."
+            )
+        );
+        let now = if vpn.active {
+            s.ok(tr!("VPN activa · {interface}", "VPN on · {interface}"))
+        } else if vpn.interface.is_some() {
+            s.warn(tr!(
+                "Sin VPN ahora (sale por {interface}): esta cuenta no trabajará hasta que la actives.",
+                "No VPN now (traffic leaves by {interface}): this account will not work until you turn it on."
+            ))
+        } else {
+            s.warn(tr!(
+                "Sin VPN ni conexión ahora: esta cuenta no trabajará hasta que actives la VPN.",
+                "No VPN or connection now: this account will not work until you turn the VPN on."
+            ))
+        };
+        println!("  {now}");
+    } else {
+        println!(
+            "{} {}",
+            s.ok("✔"),
+            tr!(
+                "{label} trabaja con o sin VPN.",
+                "{label} works with or without a VPN."
+            )
+        );
+    }
+    Ok(())
 }
 
 pub fn set_account_url(hedy: &Hedy, id: &str, url: Option<&str>) -> Result<()> {

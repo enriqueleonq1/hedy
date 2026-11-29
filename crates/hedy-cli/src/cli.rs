@@ -710,6 +710,15 @@ fn help_texts() -> Vec<(&'static str, &'static str, String)> {
             tr!("Quita la cuenta por defecto", "Remove the default account"),
         ),
         (
+            "account vpn",
+            "",
+            tr!(
+                "Que una cuenta trabaje solo con una VPN activa (on/off); sin estado, dice cómo está",
+                "Make an account work only with an active VPN (on/off); without a state, shows it"
+            ),
+        ),
+        ("account vpn", "state", tr!("on u off", "on or off")),
+        (
             "account url",
             "",
             tr!(
@@ -2269,6 +2278,12 @@ pub enum AccountCommand {
         url: Option<String>,
         #[arg(long)]
         clear: bool,
+    },
+
+    Vpn {
+        account: String,
+        #[arg(value_parser = ["on", "off"])]
+        state: Option<String>,
     },
 }
 
