@@ -217,7 +217,7 @@ describe("Status", () => {
     expect(within(spend).queryByText(/\$/)).not.toBeInTheDocument();
 
     // The client is edited in the project's own settings, a click away from the table.
-    await user.click(screen.getByRole("link", { name: "hedy" }));
+    await user.click(within(screen.getByRole("table", { name: "Proyectos y cuentas" })).getByRole("link", { name: "hedy" }));
     const input = await screen.findByLabelText("Cliente");
     expect(input).toHaveAccessibleDescription(/Agrupa los proyectos de un mismo cliente/);
     await user.clear(input);
@@ -234,10 +234,10 @@ describe("Status", () => {
     render(<App api={api} queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: /Abrir la cuenta$/ }));
-    await screen.findByRole("link", { name: "hedy" });
+    await screen.findByRole("table", { name: "Proyectos y cuentas" });
     expect(screen.queryByRole("region", { name: "Uso de la semana por cliente" })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("link", { name: "hedy" }));
+    await user.click(within(screen.getByRole("table", { name: "Proyectos y cuentas" })).getByRole("link", { name: "hedy" }));
     const input = await screen.findByLabelText("Cliente");
     await user.type(input, "Estudio Norte");
     await user.tab();
