@@ -422,11 +422,20 @@ function Leave() {
     },
   });
   return (
+    // As in Equipos: what it does and its consequence on the left, the action on the right.
     <div className="sync-leave">
-      <ConfirmButton small confirmLabel={t("sync.leaveConfirm")} disabled={leave.isPending} onConfirm={() => leave.mutate(undefined)}>
-        {t("sync.leave")}
+      <div className="sync-leave__text">
+        <strong>{t("sync.leave")}</strong>
+        <span className="small muted">{t("sync.leaveHint")}</span>
+      </div>
+      <ConfirmButton
+        small
+        confirmLabel={t("sync.leaveConfirm")}
+        disabled={leave.isPending}
+        onConfirm={() => leave.mutate(undefined)}
+      >
+        {t("sync.leaveButton")}
       </ConfirmButton>
-      <span className="small muted">{t("sync.leaveHint")}</span>
     </div>
   );
 }

@@ -309,7 +309,7 @@ describe("Sync", () => {
   it("stops syncing on this computadora after a second click", async () => {
     const { api, user } = renderAt("#sync", MockApi.withSampleData());
     const card = await waitFor(section);
-    await user.click(await within(card).findByRole("button", { name: "Dejar de sincronizar en esta computadora" }));
+    await user.click(await within(card).findByRole("button", { name: "Dejar de sincronizar" }));
     await user.click(within(card).getByRole("button", { name: "Sí, dejar de sincronizar" }));
     expect(await within(section()).findByText("Desactivada")).toBeInTheDocument();
     expect(api.sync).toBeNull();
