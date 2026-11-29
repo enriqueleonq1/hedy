@@ -22,6 +22,7 @@ use crate::application::ports::{
     PortError, PortResult, Secret, SkillTools,
 };
 use crate::domain::agent::looks_like_tests;
+use crate::domain::history::PastTurn;
 use crate::domain::permissions::{BlockedFiles, normalize, protected_file_reason};
 use crate::domain::recall::PageRequest;
 use crate::domain::task::SHARED_DEPENDENCY_DIRS;
@@ -147,7 +148,8 @@ impl AgentLauncher for ApiAgentLauncher {
         let prompt = request.prompt.clone();
         let images = request.images.clone();
         let mode = request.mode;
-        std::thread::spawn(move || agent.run(rx, mode, prompt, images));
+        let history = request.history.clone();
+        std::thread::spawn(move || agent.run(rx, mode, history, prompt, images));
         Ok(Box::new(ApiSession {
             commands: tx,
             stopped,
@@ -508,6 +510,7 @@ impl Agent {
         &mut self,
         rx: mpsc::Receiver<Command>,
         mode: TaskMode,
+        history: Vec<PastTurn>,
         prompt: String,
         images: Vec<PromptImage>,
     ) {
@@ -522,6 +525,13 @@ impl Agent {
         });
         self.messages
             .push(json!({"role": "system", "content": self.system_prompt(mode)}));
+        // Going on from a stored task: the earlier turns, as plain messages.
+        for turn in history {
+            self.messages
+                .push(json!({"role": "user", "content": turn.user}));
+            self.messages
+                .push(json!({"role": "assistant", "content": turn.assistant}));
+        }
         let mut pushed = self.push_user(&prompt, &images);
         loop {
             if let Err(message) = pushed {
@@ -1200,9 +1210,17 @@ mod tests {
         phase: Phase,
         output: Option<PathBuf>,
     ) -> (Box<dyn AgentSession>, mpsc::Receiver<AgentEvent>) {
-        let (tx, rx) = mpsc::channel();
-        let tx = Mutex::new(tx);
-        let request = AgentRequest {
+        launch(request(url, dir, mode, phase, output))
+    }
+
+    fn request(
+        url: String,
+        dir: &Path,
+        mode: TaskMode,
+        phase: Phase,
+        output: Option<PathBuf>,
+    ) -> AgentRequest {
+        AgentRequest {
             images: Vec::new(),
             backend: AgentBackend::OpenAiCompatible {
                 base_url: url,
@@ -1216,6 +1234,7 @@ mod tests {
             model: Some("kimi-k3".into()),
             prompt: "Crea hola.txt".into(),
             resume: None,
+            history: Vec::new(),
             memory: None,
             mcp: vec![],
             conversation: false,
@@ -1225,7 +1244,12 @@ mod tests {
             output,
             blocked: BlockedFiles::suggested(),
             board: None,
-        };
+        }
+    }
+
+    fn launch(request: AgentRequest) -> (Box<dyn AgentSession>, mpsc::Receiver<AgentEvent>) {
+        let (tx, rx) = mpsc::channel();
+        let tx = Mutex::new(tx);
         let session = ApiAgentLauncher::default()
             .start(request, Arc::new(move |e| drop(tx.lock().unwrap().send(e))))
             .unwrap();
@@ -1247,6 +1271,48 @@ mod tests {
                 return seen;
             }
         }
+    }
+
+    #[test]
+    fn going_on_sends_the_earlier_turns_before_the_new_message() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().canonicalize().unwrap();
+        let (url, seen) = serve(vec![reply("Hecho.", json!(null))]);
+        let mut request = request(url, &dir, TaskMode::Project, Phase::Implement, None);
+        request.history = vec![
+            PastTurn {
+                user: "crea hello.py".into(),
+                assistant: "Creé hello.py.\n\n[archivos que cambió: hello.py]".into(),
+            },
+            PastTurn {
+                user: "y un test".into(),
+                assistant: "Agregué test_hello.py.".into(),
+            },
+        ];
+        let (_session, rx) = launch(request);
+        until(&rx, |e| matches!(e, AgentEvent::Finished { .. }));
+
+        let requests = seen.lock().unwrap();
+        let messages = requests[0].1["messages"].as_array().unwrap();
+        let shape: Vec<(&str, &str)> = messages
+            .iter()
+            .skip(1)
+            .map(|m| (m["role"].as_str().unwrap(), m["content"].as_str().unwrap()))
+            .collect();
+        assert_eq!(messages[0]["role"], "system");
+        assert_eq!(
+            shape,
+            vec![
+                ("user", "crea hello.py"),
+                (
+                    "assistant",
+                    "Creé hello.py.\n\n[archivos que cambió: hello.py]"
+                ),
+                ("user", "y un test"),
+                ("assistant", "Agregué test_hello.py."),
+                ("user", "Crea hola.txt"),
+            ]
+        );
     }
 
     #[test]
@@ -1357,6 +1423,7 @@ mod tests {
             model: Some("deepseek-v4-pro".into()),
             prompt: "Lee a.txt".into(),
             resume: None,
+            history: Vec::new(),
             memory: None,
             mcp: vec![],
             conversation: false,
@@ -1724,6 +1791,7 @@ mod tests {
             prompt: "¿Qué ves?".into(),
             images: vec![image],
             resume: None,
+            history: Vec::new(),
             memory: None,
             mcp: vec![],
             conversation: false,

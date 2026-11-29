@@ -901,6 +901,13 @@ impl Hedy {
                 env: Vec::new(),
             });
         }
+        // An API agent keeps no session: going on, it gets the earlier turns.
+        let history = match (&backend, &resume) {
+            (AgentBackend::OpenAiCompatible { .. }, Some(_)) => {
+                crate::domain::history::past_turns(&self.store.events(&task.id)?, &prompt)
+            }
+            _ => Vec::new(),
+        };
         let number = self.sessions.fetch_add(1, Ordering::Relaxed) + 1;
         let hedy = self.clone();
         let id = task.id.clone();
@@ -937,6 +944,7 @@ impl Hedy {
                 prompt,
                 images,
                 resume,
+                history,
                 memory,
                 mcp,
                 conversation: task.conversation,
@@ -2130,6 +2138,69 @@ mod tests {
         let request = f.agents.last_request();
         assert_eq!(request.resume.as_deref(), Some("s-1"));
         assert_eq!(request.prompt, "sigue");
+    }
+
+    #[test]
+    fn an_api_agent_going_on_gets_the_earlier_turns() {
+        let f = Fixture::new();
+        f.add_kimi("Kimi");
+        f.hedy.set_api_key("kimi", "sk").unwrap();
+        f.fs.add_git_root("/code/agenda");
+        f.hedy
+            .use_account(&f.dir("/code/agenda"), "kimi", None)
+            .unwrap();
+        let task = f
+            .hedy
+            .start_task(NewTask {
+                images: Vec::new(),
+                project: f.dir("/code/agenda"),
+                prompt: "crea hello.py".into(),
+                mode: TaskMode::Project,
+                model: None,
+                plan_first: false,
+                permissions: None,
+            })
+            .unwrap();
+        assert!(f.agents.last_request().history.is_empty());
+        f.agents.emit(AgentEvent::SessionStarted {
+            session_id: "api-1".into(),
+            model: "kimi".into(),
+        });
+        f.agents.emit(AgentEvent::FileEdited {
+            path: "hello.py".into(),
+        });
+        f.agents.emit(AgentEvent::Finished {
+            ok: true,
+            summary: "Creé hello.py.".into(),
+            duration_ms: None,
+        });
+        // A new process: no session alive, so the agent starts again.
+        f.hedy.stop_task(&task.id).unwrap();
+        f.hedy.send_message(&task.id, "ahora adios.py").unwrap();
+        let request = f.agents.last_request();
+        assert_eq!(request.prompt, "ahora adios.py");
+        assert_eq!(request.history.len(), 1);
+        assert_eq!(request.history[0].user, "crea hello.py");
+        assert!(request.history[0].assistant.starts_with("Creé hello.py."));
+        assert!(request.history[0].assistant.contains("hello.py]"));
+    }
+
+    #[test]
+    fn a_cli_agent_going_on_resumes_its_session_without_history() {
+        let f = Fixture::new();
+        let task = new_task(&f, "Hola", false);
+        f.agents.emit(AgentEvent::SessionStarted {
+            session_id: "s-1".into(),
+            model: "m".into(),
+        });
+        f.agents.emit(AgentEvent::Finished {
+            ok: true,
+            summary: "Listo".into(),
+            duration_ms: None,
+        });
+        f.hedy.stop_task(&task.id).unwrap();
+        f.hedy.send_message(&task.id, "sigue").unwrap();
+        assert!(f.agents.last_request().history.is_empty());
     }
 
     #[test]

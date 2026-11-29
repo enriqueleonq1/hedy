@@ -79,6 +79,7 @@ impl Hedy {
                 prompt: shot.prompt,
                 images: Vec::new(),
                 resume: None,
+                history: Vec::new(),
                 memory: None,
                 mcp: Vec::new(),
                 conversation: false,

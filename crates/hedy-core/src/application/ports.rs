@@ -840,6 +840,9 @@ pub struct AgentRequest {
     pub images: Vec<PromptImage>,
     /// CLI session to continue.
     pub resume: Option<String>,
+    /// The task's earlier turns, for an agent that keeps no session of its
+    /// own (the API agent): empty unless it goes on from a stored task.
+    pub history: Vec<crate::domain::history::PastTurn>,
     /// The project's shared memory, unless turned off for this account.
     pub memory: Option<MemoryLink>,
     /// Other MCP servers to register (the code map).

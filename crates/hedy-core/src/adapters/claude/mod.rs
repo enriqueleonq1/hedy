@@ -556,6 +556,7 @@ pub(crate) mod tests {
             model: Some("opus".into()),
             prompt: "hola".into(),
             resume: Some("s-1".into()),
+            history: Vec::new(),
             memory: None,
             mcp: vec![],
             conversation: false,

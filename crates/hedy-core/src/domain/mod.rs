@@ -16,6 +16,7 @@ pub mod env;
 pub mod error;
 pub mod flow;
 pub mod flow_text;
+pub mod history;
 pub mod launch;
 pub mod login;
 pub mod memory;
