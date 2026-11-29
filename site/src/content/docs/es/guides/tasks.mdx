@@ -147,8 +147,9 @@ cambio desde su siguiente turno.
 
 ## Revisar los cambios
 
-Cuando una tarea está lista, abre **Cambios**. Muestra el diff archivo por archivo, como un
-pull request.
+Cuando una tarea está lista, abre **Cambios**. Están todos los archivos cambiados, uno tras
+otro, con la lista al lado para saltar a uno. Los archivos grandes o generados (lockfiles,
+snapshots) empiezan plegados.
 
 ![Los cambios de una tarea, comprobados con las reglas escritas del proyecto](../../../../assets/review.png)
 
@@ -157,9 +158,15 @@ pull request.
 - **Envía** tus comentarios y la IA los recibe todos en un solo mensaje, en la misma tarea.
 - **Guardar como regla del proyecto** convierte un comentario en una nota que las IAs siguen en
   las próximas tareas.
-- Marca cada archivo como visto para no perderte; `j` y `k` pasan de un archivo a otro.
+- **Deshacer**, encima de un cambio, quita solo ese cambio de la copia de la tarea, y **Revertir
+  archivo** deja un archivo entero como está en tu rama. Ambos preguntan una vez. Lo que queda es
+  lo que se integra al aceptar.
+- Después de enviar comentarios, la siguiente ronda abre en **Solo lo nuevo**: los archivos que
+  la IA cambió desde entonces. **Todo** muestra el resto, plegado.
+- `j` y `k` pasan de un archivo a otro.
 
-Desde la terminal, `hedy task diff` muestra los mismos cambios, paginados como git.
+Desde la terminal, `hedy task diff` muestra los mismos cambios, paginados como git, y
+`hedy task revert <archivos>` deja archivos como están en la rama base.
 
 ### Comprobar con tus reglas
 
@@ -208,6 +215,7 @@ borran su copia y su rama.
 ```sh
 hedy task accept                     # commit, merge y borra su copia y su rama
 hedy task accept -m "feat: códigos de descuento"
+hedy task revert cart.py             # deja un archivo como estaba; el resto sigue
 hedy task discard                    # borra su copia y su rama
 ```
 

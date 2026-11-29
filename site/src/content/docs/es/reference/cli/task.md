@@ -19,6 +19,7 @@ hedy task [OPCIONES] <COMANDO>
 - [`diff`](#hedy-task-diff): Los cambios de una tarea, con colores y paginados como git
 - [`accept`](#hedy-task-accept): Acepta los cambios de una tarea: commit, merge en su rama base y borra su copia y su rama
 - [`discard`](#hedy-task-discard): Descarta una tarea: borra su copia y su rama
+- [`revert`](#hedy-task-revert): Deja archivos de una tarea como están en su rama base; el resto de sus cambios sigue
 - [`stop`](#hedy-task-stop): Detiene una tarea en marcha; queda para revisar
 - [`prune`](#hedy-task-prune): Borra copias y ramas que dejaron tareas cerradas o que ya no existen; nunca trabajo sin integrar
 - [`say`](#hedy-task-say): Le pide algo más a una tarea y la sigue aquí, como hedy do
@@ -90,6 +91,23 @@ hedy task discard [OPCIONES] [TAREA]
 
 **Opciones**
 
+- `-y, --yes`: Sin preguntar.
+
+## hedy task revert
+
+Deja archivos de una tarea como están en su rama base; el resto de sus cambios sigue
+
+```sh
+hedy task revert [OPCIONES] <ARCHIVOS>...
+```
+
+**Argumentos**
+
+- `<ARCHIVOS>...`: Los archivos, con su ruta en el proyecto (como en hedy task diff --stat).
+
+**Opciones**
+
+- `-t, --task <TAREA>`: La tarea: su id corto (de hedy tasks), su id o last (por defecto: la última del proyecto).
 - `-y, --yes`: Sin preguntar.
 
 ## hedy task stop

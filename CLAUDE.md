@@ -49,6 +49,8 @@ Verified facts live in `docs/decisions.md`; read it before touching adapters.
 - Running and recent tasks with short ids (inside a project, only its own): `hedy tasks`
   (`--all`, `--project <name>`, `--json`); one task by short id, full id or `last` (default):
   `hedy task show|diff [--stat] [--no-pager]|accept [-m …] [--yes]|discard [--yes]|stop [t]`,
+  `hedy task revert <files> [-t t] [--yes]` (files back as on the base branch; in the app, «Deshacer»
+  on a hunk and «Revertir archivo»),
   `hedy task say [t] "<text>"` (= `hedy do -c [t] "<text>"`), `hedy task prune [--yes]`
   (copies and branches closed or gone tasks left); `hedy do` in a terminal ends with
   single keys `[d] diff · [a] aceptar · [c] seguir · [Q] salir` (Enter: the capital one)

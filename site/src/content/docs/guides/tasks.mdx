@@ -147,7 +147,8 @@ from its next turn.
 
 ## Review the changes
 
-When a task is ready, open **Changes**. It shows the diff file by file, like a pull request.
+When a task is ready, open **Changes**. Every changed file is there, one after another, with the
+list beside them to jump to one. Big or generated files (lockfiles, snapshots) start folded.
 
 ![A task's changes, checked against the project's written rules](../../../assets/review.png)
 
@@ -155,9 +156,15 @@ When a task is ready, open **Changes**. It shows the diff file by file, like a p
   stay pending until you send them.
 - **Send** your comments and the AI gets them all in one message, in the same task.
 - **Save as a project rule** turns a comment into a note the AIs follow in the next tasks.
-- Mark each file as viewed to keep track; `j` and `k` move between files.
+- **Undo** above a change takes just that change out of the task's copy, and **Revert file**
+  puts a whole file back as it is on your branch. Both ask once. Whatever is left is what
+  accepting merges.
+- After you send comments, the next round opens on **Only what's new**: the files the AI changed
+  since. **All** shows the rest, folded.
+- `j` and `k` move between files.
 
-From the terminal, `hedy task diff` shows the same changes, paged as git does.
+From the terminal, `hedy task diff` shows the same changes, paged as git does, and
+`hedy task revert <files>` puts files back as they are on the base branch.
 
 ### Check against your rules
 
@@ -205,6 +212,7 @@ branch are removed.
 ```sh
 hedy task accept                     # commit, merge and remove its copy and branch
 hedy task accept -m "feat: discount codes"
+hedy task revert cart.py             # put one file back; the rest stays
 hedy task discard                    # remove its copy and branch
 ```
 

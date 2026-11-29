@@ -19,6 +19,7 @@ hedy task [OPTIONS] <COMMAND>
 - [`diff`](#hedy-task-diff): A task's changes, colored and paged as git does
 - [`accept`](#hedy-task-accept): Accept a task's changes: commit, merge into its base branch and remove its copy and branch
 - [`discard`](#hedy-task-discard): Discard a task: remove its copy and branch
+- [`revert`](#hedy-task-revert): Put files of a task back as they are on its base branch; the rest of its changes stay
 - [`stop`](#hedy-task-stop): Stop a running task; it stays for review
 - [`prune`](#hedy-task-prune): Remove copies and branches left by closed or gone tasks; never unmerged work
 - [`say`](#hedy-task-say): Ask a task for something else and follow it here, like hedy do
@@ -90,6 +91,23 @@ hedy task discard [OPTIONS] [TASK]
 
 **Options**
 
+- `-y, --yes`: Without asking.
+
+## hedy task revert
+
+Put files of a task back as they are on its base branch; the rest of its changes stay
+
+```sh
+hedy task revert [OPTIONS] <FILES>...
+```
+
+**Arguments**
+
+- `<FILES>...`: The files, by their path in the project (as in hedy task diff --stat).
+
+**Options**
+
+- `-t, --task <TASK>`: The task: its short id (from hedy tasks), its id or last (by default: the project's latest).
 - `-y, --yes`: Without asking.
 
 ## hedy task stop
