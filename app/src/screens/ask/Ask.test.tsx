@@ -219,6 +219,18 @@ describe("Asking the memory", () => {
     expect(screen.getByRole("tab", { name: /^Mapa/ })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("draws a project's map with only what its tasks read, never the protected project", async () => {
+    const api = MockApi.withSampleData();
+    const graph = vi.spyOn(api, "memoryGraph");
+    renderAt(`#m=${encodeURIComponent("/code/hedy")}&map`, api);
+    const legend = await screen.findByRole("list", { name: "Grupos del grafo" }, { timeout: 5000 });
+    expect(graph).toHaveBeenCalledWith("/code/hedy");
+    expect(within(legend).queryByText("tienda")).toBeNull();
+    expect(within(legend).getByText("hedy")).toBeInTheDocument();
+    const nodes = (await graph.mock.results[0]!.value).nodes;
+    expect(nodes.some((n: { id: string }) => n.id === "p:/code/tienda")).toBe(false);
+  });
+
   it("does not offer a global note when writing down a protected project's answer", async () => {
     const { user } = renderAt(`#m=${encodeURIComponent("/code/tienda")}`);
     const panel = await ask(user, "¿Qué tipografía usan los boletines?");

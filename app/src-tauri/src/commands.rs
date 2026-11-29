@@ -913,6 +913,12 @@ pub async fn forget_note(state: State<'_, AppState>, id: i64) -> CommandResult<(
     blocking(&state, move |h| h.forget_note(id)).await
 }
 
+/// "Sigue vigente": a note to review that still holds.
+#[tauri::command]
+pub async fn confirm_note(state: State<'_, AppState>, id: i64) -> CommandResult<()> {
+    blocking(&state, move |h| h.confirm_note(id).map(drop)).await
+}
+
 #[tauri::command]
 pub async fn keep_note(state: State<'_, AppState>, keep: i64, forget: i64) -> CommandResult<()> {
     blocking(&state, move |h| h.keep_note(keep, forget)).await

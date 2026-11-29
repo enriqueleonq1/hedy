@@ -1069,6 +1069,16 @@ impl MemoryRepository for SqliteStore {
         self.with(|c| c.execute("DELETE FROM notes WHERE id = ?1", [id]).map(drop))
     }
 
+    fn confirm_note(&self, id: i64, at: i64) -> PortResult<()> {
+        self.with(|c| {
+            c.execute(
+                "UPDATE notes SET last_used = MAX(COALESCE(last_used, 0), ?2) WHERE id = ?1",
+                params![id, at],
+            )
+            .map(drop)
+        })
+    }
+
     fn notes(&self, project: Option<&Path>, with_global: bool) -> PortResult<Vec<Note>> {
         let (clause, path) = scope(project, with_global);
         self.with(|c| {
@@ -1887,6 +1897,14 @@ mod tests {
         let used = store.notes_used_by(&task).unwrap();
         assert_eq!(ids(used.clone()), vec![price.id, global.id]);
         assert_eq!((used[0].uses, used[0].last_used), (2, Some(100)));
+
+        // Confirming moves the last sighting forward, never back, and records no use.
+        store.confirm_note(price.id, 150).unwrap();
+        store.confirm_note(price.id, 120).unwrap();
+        let confirmed = store.note(price.id).unwrap().unwrap();
+        assert_eq!((confirmed.uses, confirmed.last_used), (2, Some(150)));
+        store.confirm_note(remind.id, 7).unwrap();
+        assert_eq!(store.note(remind.id).unwrap().unwrap().last_used, Some(7));
 
         store.dismiss_pair(5, 2).unwrap();
         store.dismiss_pair(2, 5).unwrap();

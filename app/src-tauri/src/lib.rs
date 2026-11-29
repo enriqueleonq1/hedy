@@ -153,6 +153,7 @@ pub fn run() {
             commands::approve_note,
             commands::replace_note,
             commands::forget_note,
+            commands::confirm_note,
             commands::keep_note,
             commands::dismiss_contradiction,
             commands::set_memory_reader,

@@ -2191,7 +2191,7 @@ fn a_teams_notes_hang_from_the_team_or_its_project_and_their_author() {
     luis.sync();
     ana.sync();
 
-    let g = ana.f.hedy.memory_graph().unwrap();
+    let g = ana.f.hedy.memory_graph(None).unwrap();
     let id_of = |label: &str| {
         g.nodes
             .iter()
@@ -2230,6 +2230,19 @@ fn a_teams_notes_hang_from_the_team_or_its_project_and_their_author() {
         .find(|n| n.label == "Modales sobre el panel")
         .unwrap();
     assert_eq!(note.group, format!("team:{}", ana.team));
+
+    // The linked project's own map: the team's notes and the project's, under the same nodes.
+    let mine = ana.f.hedy.memory_graph(Some(&ana.project)).unwrap();
+    let labels: Vec<&str> = mine
+        .nodes
+        .iter()
+        .filter(|n| n.kind == GraphKind::Note)
+        .map(|n| n.label.as_str())
+        .collect();
+    assert!(labels.contains(&"Fondo oscuro #0F1117"));
+    assert!(labels.contains(&"Modales sobre el panel"));
+    assert!(mine.nodes.iter().any(|n| n.id == team));
+    assert!(mine.nodes.iter().any(|n| n.id == project));
 }
 
 #[test]
@@ -2511,7 +2524,7 @@ fn a_team_member_cannot_push_your_notes_out_of_the_graph() {
     }
     ana.sync();
     luis.sync();
-    let g = luis.f.hedy.memory_graph_within(MAX).unwrap();
+    let g = luis.f.hedy.memory_graph_within(None, MAX).unwrap();
     let notes: Vec<&str> = g
         .nodes
         .iter()

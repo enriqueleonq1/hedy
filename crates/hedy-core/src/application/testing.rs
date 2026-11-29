@@ -143,6 +143,12 @@ impl MemoryRepository for MemoryStore {
         self.notes.lock().unwrap().retain(|n| n.id != id);
         Ok(())
     }
+    fn confirm_note(&self, id: i64, at: i64) -> PortResult<()> {
+        if let Some(n) = self.notes.lock().unwrap().iter_mut().find(|n| n.id == id) {
+            n.last_used = Some(n.last_used.map_or(at, |was| was.max(at)));
+        }
+        Ok(())
+    }
     fn notes(&self, project: Option<&Path>, with_global: bool) -> PortResult<Vec<Note>> {
         Ok(self
             .notes
