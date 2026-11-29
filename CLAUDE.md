@@ -12,7 +12,14 @@ Verified facts live in `docs/decisions.md`; read it before touching adapters.
 - Lint (no warnings): `cargo clippy --all-targets -- -D warnings`
 - Format: `cargo fmt`
 - Install the CLI: `cargo install --path crates/hedy-cli` (binary `hedy`)
-- Isolated manual testing: `HEDY_DATA_DIR=/tmp/hedy-test hedy status`
+- Isolated manual testing: `HEDY_DATA_DIR=/tmp/hedy-test hedy status`; `hedy` alone shows the
+  status and a «Siguiente» block (add an account, make this folder a project, the task that
+  waits for you or is ready, else `hedy do`). `hedy --help` groups the commands by use (list in
+  `command_groups`, `crates/hedy-cli/src/cli.rs`; a test checks every command is in one);
+  clap's errors are translated in `spanish_error`
+- Colors: the palette's 24-bit colors only with `COLORTERM=truecolor|24bit` on a dark
+  background (`COLORFGBG`); elsewhere the terminal's basic colors and dim muted text; none
+  with `NO_COLOR` or without a terminal
 - Learned skills from the terminal: `hedy skills` (`list`, `show <name>`, `approve <id>`,
   `reject <id>`, `remove <name>`, `import <path> [--global] [--replace] [--yes]`,
   `export [names] --to <folder>`, `check <name>`: helps or gets in the way, `try <name>
@@ -22,7 +29,9 @@ Verified facts live in `docs/decisions.md`; read it before touching adapters.
 - Prompt templates from the CLI: `hedy template list|add <name> [--project] --text …|remove <name>`
 - Ask the memory (docs/decisions.md §36): `hedy memory ask "<question>"` (`--team`, `--all`,
   `--code` to look in the project's files and propose a note, `--json`); answers only from the
-  notes and cites each. In the app, `#ask` (`#ask=<path>` for a project). Real eval (spends
+  notes and cites each. Write a note of your own (approved at once; an AI session cannot):
+  `hedy memory add "<text>" [--kind decision|convention|rule|preference] [--global]`;
+  `hedy memory approve|reject <id|#id>`. In the app, `#ask` (`#ask=<path>` for a project). Real eval (spends
   tokens; use claude-personal): `scripts/ask-eval.py <claude-account-folder> [model]`
 - Check a change against the written rules (docs/decisions.md §37): `hedy review` (uncommitted
   work; `--staged`, a commit or `main..HEAD`, `--task <id>`, `--json`); only warns, citing each
@@ -34,6 +43,7 @@ Verified facts live in `docs/decisions.md`; read it before touching adapters.
 - API-key accounts (Kimi, Gemini, DeepSeek, GLM): `hedy account add <name> --api <provider>
   [--api-url <url>]`; how one pays (GLM Coding Plan, Kimi Code, a proxy):
   `hedy account url <id> <url|--clear>`; saving its key tries it for free (docs/decisions.md §62)
+- Remove an account whose projects move to another: `hedy account remove <id> --reassign <other>`
 - Accounts only used through a VPN (docs/decisions.md §63): `hedy account vpn <id> [on|off]`;
   `hedy doctor` shows the VPN when one is asked for
 - Running and recent tasks with short ids (inside a project, only its own): `hedy tasks`
@@ -47,7 +57,9 @@ Verified facts live in `docs/decisions.md`; read it before touching adapters.
   or Ctrl+G corrects it; while it works, what you type is queued for the end of its turn,
   Shift+Tab cycles this task's mode, Ctrl+G writes in `$EDITOR`; permissions: `[s]` once,
   `[N]` no (Enter), `[t]` the rest of the task; single keys only with a terminal on stdin and
-  stdout and no `--json`, else answers by lines as before); API-key agents get the task's
+  stdout and no `--json`, else answers by lines as before; a paste of several lines is one
+  message; a flow's approval is `s` and Enter); its header says «Con plan» or «Directo» and
+  the checks, and the plan's Markdown is drawn in a terminal; API-key agents get the task's
   earlier turns when it goes on from a new process (`-c`, `task say`); in the app, a project's settings → «Cómo trabaja en este proyecto». For scripts
   (also `flow run`, `task say`): `--json` (NDJSON: `started`, the task's events, `ended`),
   `--yes` (plan, permissions, approvals; Hedy's own denials stay), `--permissions
