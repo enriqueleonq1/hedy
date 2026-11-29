@@ -6,6 +6,40 @@ All notable changes to Hedy are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `hedy do` shows what the AI does as it works (each file it edits, each command and its result,
+  the tests, its messages), and ends with its summary, the files changed, tokens and cost.
+- While a task runs in the terminal you can type to queue a message for the AI, cycle the task's
+  permission mode with Shift+Tab and write longer text in your editor with Ctrl+G. Permission
+  prompts say what the AI wants to do, preview the change and offer «todo en esta tarea».
+- Close the loop from the terminal: `hedy task show | diff | accept | discard | stop | say | prune`
+  with short task ids (and `last`), `hedy do -c` to go on with a task, and a menu at the end of a
+  task (diff, accept, go on, quit).
+- Scripting: `hedy do --json` streams the task's events as NDJSON; `--permissions`, `-a/--account`
+  and `--yes` per task; the request can come from stdin or your editor; `-m` is checked against the
+  account; `hedy status --json` and `hedy doctor --json`; `hedy doctor` tries each API key.
+- `hedy` alone suggests your next step; `hedy memory add` writes a note from the terminal;
+  `hedy account remove --reassign` moves an account's projects first.
+- The app's terminal panel can search (Ctrl+F), opens links and `file:line` references, keeps its
+  sessions when the window reloads, and opens a terminal in a task's folder from its menu.
+- API-key agents remember a task's earlier turns when you go on with it from another terminal.
+
+### Changed
+
+- Real exit codes for `hedy do` and `hedy flow run`: 0 ready, 1 failed, 2 waiting for you,
+  130 stopped. Without a terminal Hedy asks through `/dev/tty`, or stops and says so; it never
+  answers for you.
+- `hedy tasks` tells ready, unchanged and stopped tasks apart, with ids, filters and `--json`.
+- The help is grouped (day to day first), clap's messages follow the language, and the CLI uses the
+  terminal's basic colors when it lacks true color or has a light background.
+
+### Fixed
+
+- Ctrl+D or closing the terminal at a plan stops the task instead of approving the plan.
+- API-key agents can read files that already exist (every such read failed before).
+- A blocked accept no longer leaves its commit behind for the next one.
+
 ## [1.11.0] - 2026-11-29
 
 ### Added
