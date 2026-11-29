@@ -786,7 +786,7 @@ describe("Composer", () => {
     expect(stop).toHaveBeenCalledWith("s4");
   });
 
-  it("keeps the task's header to one quiet row: Status and Memory in the ⋯ menu", async () => {
+  it("keeps the task's header to one quiet row: a new task, VS Code, Status and Memory in the ⋯ menu", async () => {
     const api = MockApi.withSampleData().withSampleActivity();
     api.delayMs = 0;
     render(<App api={api} queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />);
@@ -802,7 +802,7 @@ describe("Composer", () => {
     ]);
     await user.click(within(head).getByRole("button", { name: "Más acciones" }));
     const menu = screen.getByRole("menu", { name: "Más acciones" });
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Estado", "Memoria"]);
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Nueva tareaCtrl+N", "Abrir en VS Code", "Estado", "Memoria"]);
     await user.click(within(menu).getByRole("menuitem", { name: "Memoria" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Memoria de hedy" })).toBeInTheDocument();
     expect(window.location.hash).toBe(`#m=${encodeURIComponent("/code/hedy")}`);

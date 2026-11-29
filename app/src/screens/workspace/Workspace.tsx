@@ -19,7 +19,7 @@ import { Mascot } from "../../components/Mascot/Mascot";
 import { accountOption } from "../../components/accounts";
 import { useFocusMode } from "../../components/focusMode";
 import type { View } from "../../components/Layout";
-import { shortPath } from "../../components/projects";
+import { shortPath, useProjectActions } from "../../components/projects";
 import { headlineText } from "../../components/planUsage";
 import { Button } from "../../components/ui/Button";
 import { StatusPill } from "../../components/ui/StatusPill";
@@ -277,6 +277,8 @@ export function Workspace({
         {panel.waiting && <span className="tool-btn__dot" aria-hidden />}
       </button>
   );
+  const keys = useKeys();
+  const projectActions = useProjectActions();
   /** A new task in this project, its composer started with `prompt` when given. */
   const newTask = (prompt?: string) => {
     if (prompt && task) {
@@ -290,7 +292,14 @@ export function Workspace({
   const startCarry = () => (answering ? toast.info(t("carry.busy")) : setCarrying(true));
   const startNote = () => (answering ? toast.info(t("carry.busy")) : setNoting(true));
   const more: MenuItem[] = [
-    ...(onOpenStatus ? [{ label: t("workspace.status"), onSelect: onOpenStatus }] : []),
+    // A task's: a new one beside it and the project in the editor, then the project's views.
+    ...(task && !solo
+      ? [
+          { label: t("workspace.newTask"), shortcut: keys.combo("Mod", "N"), onSelect: () => onSelectTask(null) },
+          { label: t("common.openInVsCode"), onSelect: () => projectActions.openEditor({ path: project }) },
+        ]
+      : []),
+    ...(onOpenStatus ? [{ label: t("workspace.status"), onSelect: onOpenStatus, separatorBefore: !!task && !solo }] : []),
     ...(onOpenMemory ? [{ label: t("common.memory"), onSelect: onOpenMemory }] : []),
     ...(carryable
       ? [
@@ -357,7 +366,7 @@ export function Workspace({
           </div>
           <div className="chat__tools">
             {task && !solo && (
-              <button type="button" className="tool-btn" onClick={() => setDetails(true)}>
+              <button type="button" className="tool-btn" title={t("details.open")} onClick={() => setDetails(true)}>
                 <InfoIcon />
                 <span className="tool-btn__label">{t("details.open")}</span>
               </button>

@@ -111,6 +111,15 @@ export function NoteIcon() {
   );
 }
 
+/** Three lines: a list (the project's tasks). */
+export function ListIcon() {
+  return (
+    <svg {...common} width={14} height={14} className="icon">
+      <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />
+    </svg>
+  );
+}
+
 /** A shield: what the agent may do without asking (its permissions). */
 export function ShieldIcon() {
   return (
