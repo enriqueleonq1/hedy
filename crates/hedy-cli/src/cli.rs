@@ -546,6 +546,24 @@ fn help_texts() -> Vec<(&'static str, &'static str, String)> {
             tr!("Sin preguntar", "Without asking"),
         ),
         (
+            "task revert",
+            "",
+            tr!(
+                "Deja archivos de una tarea como están en su rama base; el resto de sus cambios sigue",
+                "Put files of a task back as they are on its base branch; the rest of its changes stay"
+            ),
+        ),
+        (
+            "task revert",
+            "files",
+            tr!(
+                "Los archivos, con su ruta en el proyecto (como en hedy task diff --stat)",
+                "The files, by their path in the project (as in hedy task diff --stat)"
+            ),
+        ),
+        ("task revert", "task", task_ref_help()),
+        ("task revert", "yes", tr!("Sin preguntar", "Without asking")),
+        (
             "task stop",
             "",
             tr!(
@@ -2595,6 +2613,7 @@ fn value_names() -> Vec<(&'static str, String)> {
         ("api_url", tr!("DIRECCIÓN", "URL")),
         ("color", tr!("COLOR", "COLOR")),
         ("file", tr!("ARCHIVO", "FILE")),
+        ("files", tr!("ARCHIVOS", "FILES")),
         ("mode", tr!("MODO", "MODE")),
         ("days", tr!("DÍAS", "DAYS")),
         ("patterns", tr!("PATRONES", "PATTERNS")),
@@ -2944,6 +2963,14 @@ pub enum TaskCommand {
         yes: bool,
     },
     Discard {
+        task: Option<String>,
+        #[arg(long, short)]
+        yes: bool,
+    },
+    Revert {
+        #[arg(required = true)]
+        files: Vec<String>,
+        #[arg(long, short)]
         task: Option<String>,
         #[arg(long, short)]
         yes: bool,

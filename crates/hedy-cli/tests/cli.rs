@@ -2891,6 +2891,36 @@ fn tasks_have_short_ids_that_every_task_command_takes() {
 }
 
 #[test]
+fn a_file_of_a_task_is_reverted_from_the_terminal_and_the_rest_stays() {
+    let env = Env::new();
+    let (repo, id, short) = finished_task(&env);
+    let copy = repo.join(".hedy/worktrees").join(&id);
+    fs::write(copy.join("otro.txt"), "también\n").unwrap();
+    // It asks; without a terminal it says how, and exits 2.
+    env.hedy_in(&repo, &["task", "revert", "nuevo.txt"])
+        .assert()
+        .code(2)
+        .stdout(predicate::str::contains(format!(
+            "hedy task revert nuevo.txt -t {short} --yes"
+        )));
+    assert!(copy.join("nuevo.txt").exists());
+    env.hedy_in(
+        &repo,
+        &["task", "revert", "./nuevo.txt", "-t", &short, "--yes"],
+    )
+    .assert()
+    .success()
+    .stdout(predicate::str::contains("Revertido: nuevo.txt"))
+    .stdout(predicate::str::contains("Quedan 1 archivo(s)"));
+    assert!(!copy.join("nuevo.txt").exists());
+    assert!(copy.join("otro.txt").exists());
+    env.hedy_in(&repo, &["task", "revert", "nuevo.txt", "--yes"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("ya no está"));
+}
+
+#[test]
 fn a_task_is_accepted_from_the_terminal_and_its_leftovers_pruned() {
     let env = Env::new();
     let (repo, id, short) = finished_task(&env);

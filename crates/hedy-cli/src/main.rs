@@ -557,6 +557,9 @@ fn task_command(
         TaskCommand::Discard { task, yes } => {
             return task::discard(hedy, dir, task.as_deref(), yes);
         }
+        TaskCommand::Revert { files, task, yes } => {
+            return task::revert(hedy, dir, task.as_deref(), &files, yes);
+        }
         TaskCommand::Stop { task } => task::stop(hedy, dir, task.as_deref())?,
         TaskCommand::Prune { yes } => return task::prune(hedy, yes),
         TaskCommand::Say { text, yes, json } => {

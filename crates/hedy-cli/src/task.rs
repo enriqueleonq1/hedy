@@ -775,6 +775,72 @@ pub fn discard(
     Ok(ExitCode::SUCCESS)
 }
 
+/// `hedy task revert`: files of a task go back to how they are on its base
+/// branch, after asking; the rest of its changes stay.
+pub fn revert(
+    hedy: &Hedy,
+    dir: &Path,
+    reference: Option<&str>,
+    files: &[String],
+    skip_confirm: bool,
+) -> Result<ExitCode> {
+    refuse_in_agent_session()?;
+    let task = resolve(hedy, dir, reference)?;
+    let s = Style::for_stdout();
+    let short = hedy.short_task_id(&task.id);
+    if task.status.is_closed() {
+        return Err(AppError::TaskClosed(task.id).into());
+    }
+    let files: Vec<&str> = files.iter().map(|f| f.trim_start_matches("./")).collect();
+    if !skip_confirm {
+        let list = files.join(" ");
+        let Some(mut terminal) = Terminal::interactive() else {
+            println!(
+                "{} {}",
+                s.warn("!"),
+                tr!(
+                    "Sin terminal para confirmarlo: reviértelos con `hedy task revert {list} -t {short} --yes`.",
+                    "No terminal to confirm it: revert them with `hedy task revert {list} -t {short} --yes`."
+                )
+            );
+            return Ok(ExitCode::from(2));
+        };
+        let base = task
+            .workspace
+            .as_ref()
+            .map_or_else(String::new, |w| w.base_branch.clone());
+        let question = tr!(
+            "¿Revertir {list} en la tarea {short}? Vuelven a como están en {base}. [s/N]",
+            "Revert {list} in task {short}? They go back to how they are on {base}. [y/N]"
+        );
+        let answer = Prompt::new(&mut terminal).ask(&question);
+        if !answer.as_deref().is_some_and(yes) {
+            println!(
+                "{}",
+                s.muted(tr!("No se revirtió nada.", "Nothing was reverted."))
+            );
+            return Ok(ExitCode::SUCCESS);
+        }
+    }
+    let mut left = 0;
+    for file in files {
+        left = hedy.revert_task_change(&task.id, file, None)?.len();
+        println!(
+            "{} {}",
+            s.ok("✔"),
+            tr!("Revertido: {file}", "Reverted: {file}")
+        );
+    }
+    println!(
+        "{}",
+        s.muted(tr!(
+            "Quedan {left} archivo(s) cambiado(s) en la tarea: `hedy task diff {short}`.",
+            "{left} changed file(s) left in the task: `hedy task diff {short}`."
+        ))
+    );
+    Ok(ExitCode::SUCCESS)
+}
+
 /// `hedy task stop`: the task stops and stays for review.
 pub fn stop(hedy: &Hedy, dir: &Path, reference: Option<&str>) -> Result<()> {
     let task = resolve(hedy, dir, reference)?;
