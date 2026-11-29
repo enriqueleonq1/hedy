@@ -4,6 +4,7 @@ mod ask;
 mod cli;
 mod commands;
 mod commit;
+mod editor;
 mod flow_edit;
 mod flow_run;
 mod mascot;

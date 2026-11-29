@@ -1,14 +1,11 @@
 //! Writing flows and roles from the terminal (docs/decisions.md §48):
 //! `hedy flow new|edit|import` and `hedy roles`. Editing opens the text in the
-//! user's editor (`$VISUAL`, `$EDITOR`, else `vi`), checks it on save and,
+//! user's editor (`$VISUAL`, `$EDITOR`, else `nano` or `vi`), checks it on save and,
 //! when it does not hold, offers to open it again with the changes kept.
 
-use std::fs::OpenOptions;
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Result, bail};
 use hedy_core::application::{FlowScope, Hedy};
 use hedy_core::domain::flow::Trigger;
 use hedy_core::tr;
@@ -27,33 +24,6 @@ fn project_path(hedy: &Hedy, dir: &Path) -> Result<Option<PathBuf>> {
     Ok(hedy.project_for(dir)?.map(|p| p.path))
 }
 
-/// A private file for the editor, removed when dropped.
-struct Draft(PathBuf);
-
-impl Draft {
-    fn new(text: &str) -> Result<Self> {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.subsec_nanos());
-        let path = std::env::temp_dir().join(format!("hedy-{}-{nanos}.yaml", std::process::id()));
-        let mut options = OpenOptions::new();
-        options.write(true).create_new(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        let mut file = options
-            .open(&path)
-            .with_context(|| path.display().to_string())?;
-        file.write_all(text.as_bytes())?;
-        Ok(Self(path))
-    }
-}
-
-impl Drop for Draft {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
-    }
-}
-
 /// Opens `text` in the user's editor and returns what was saved.
 fn edit_in_editor(text: &str) -> Result<String> {
     if !interactive() {
@@ -65,30 +35,7 @@ fn edit_in_editor(text: &str) -> Result<String> {
             )
         );
     }
-    let editor = std::env::var("VISUAL")
-        .or_else(|_| std::env::var("EDITOR"))
-        .ok()
-        .filter(|e| !e.trim().is_empty())
-        .unwrap_or_else(|| "vi".to_owned());
-    // As git does: the shell reads `$EDITOR` (`code --wait`, a quoted path).
-    let draft = Draft::new(text)?;
-    let status = Command::new("sh")
-        .arg("-c")
-        .arg(format!("{editor} \"$@\""))
-        .arg("editor")
-        .arg(&draft.0)
-        .status()
-        .with_context(|| tr!("no se pudo abrir {editor}", "could not open {editor}"))?;
-    if !status.success() {
-        bail!(
-            "{}",
-            tr!(
-                "el editor terminó con un error; no se guardó nada",
-                "the editor ended with an error; nothing was saved"
-            )
-        );
-    }
-    Ok(std::fs::read_to_string(&draft.0)?)
+    crate::editor::edit(text, "yaml")
 }
 
 /// Edits `text` until `save` takes it or the user gives up. Unchanged text
