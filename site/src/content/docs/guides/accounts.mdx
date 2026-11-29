@@ -1,0 +1,267 @@
+---
+title: Accounts and providers
+description: Connect your subscriptions and API keys, pick the account each project uses, and decide what happens when one hits its limit.
+---
+
+import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
+
+Hedy works with two kinds of accounts: **subscriptions**, which run the provider's official
+CLI, and **API keys**, which run Hedy's own small agent. You can have as many of each as you
+like, several per provider, and each project knows which one it uses.
+
+![Adding an account by API key: Gemini, Kimi, DeepSeek or GLM](../../../assets/accounts.png)
+
+## Providers
+
+| Provider | Kind | What you need |
+|---|---|---|
+| Claude Code | Subscription | A Pro, Max or Team plan and the `claude` CLI |
+| Codex | Subscription | A ChatGPT plan and the `codex` CLI |
+| Gemini CLI | Subscription | Gemini Code Assist Standard or Enterprise and the `gemini` CLI |
+| Kimi Code | Subscription | A Kimi Code plan and its CLI |
+| Antigravity | Subscription | Your personal Google account and the Antigravity CLI |
+| DeepSeek | API key | A key from platform.deepseek.com |
+| GLM (Z.ai) | API key | A pay-as-you-go key or a GLM Coding Plan key |
+| Kimi | API key | A key from platform.kimi.ai |
+| Gemini | API key | A key from Google AI Studio |
+
+<Aside>
+Gemini CLI no longer accepts personal Google accounts. For a personal account, use Antigravity
+or Gemini with an API key.
+</Aside>
+
+## Add a subscription account
+
+Each subscription account lives in the CLI's own official folder (`CLAUDE_CONFIG_DIR`,
+`CODEX_HOME`, `GEMINI_CLI_HOME`, `KIMI_CODE_HOME`), and you sign in with the CLI's official
+login. Hedy never sees your credentials: it only picks the folder when it launches the CLI.
+
+<Tabs syncKey="surface">
+<TabItem label="App">
+
+1. Open **Accounts and models** and click **Add account**.
+2. Choose **With your subscription** and the provider.
+3. If there is already a session on this computer, Hedy offers to use it. Otherwise click
+   **Create and sign in**: the CLI's own login opens in a terminal.
+
+</TabItem>
+<TabItem label="Terminal">
+
+```sh
+# The login you already have in ~/.claude
+hedy account add "Claude work" --claude --default-folder
+
+# A second account, in its own folder; opens the official login
+hedy account add "Claude personal" --claude
+```
+
+Other providers use `--codex`, `--gemini`, `--kimi` or `--antigravity`. If the login didn't
+finish, run it again with `hedy account login <id>`.
+
+</TabItem>
+</Tabs>
+
+The account's id comes from its name (`Claude work` becomes `claude-work`). See every account
+and its id with `hedy account list`, and rename one with `hedy account rename`; the id and the
+folder stay the same.
+
+<Aside type="note">
+Antigravity keeps its session in the system keyring and doesn't let you choose a folder, so it
+supports one account per computer.
+</Aside>
+
+## Add an API-key account
+
+DeepSeek, GLM, Kimi and Gemini keys drive Hedy's own agent (read, search, edit, run), with the
+same permission prompts and blocked files as the CLIs. The key goes to your system keyring,
+never to a file.
+
+<Tabs syncKey="surface">
+<TabItem label="App">
+
+1. Open **Accounts and models** and click **Add account**.
+2. Choose **With an API key** and the provider.
+3. Paste the key and click **Create and save key**.
+
+</TabItem>
+<TabItem label="Terminal">
+
+```console
+$ hedy account add GLM --api glm
+✔ Account created
+✔ API key saved in the system keyring.
+✔ GLM accepts the key.
+```
+
+`--api` takes `deepseek`, `glm`, `kimi` or `gemini`. To change the key later, run
+`hedy account login <id>`.
+
+</TabItem>
+</Tabs>
+
+When you save a key, Hedy tries it with a call that costs nothing and tells you whether the
+provider accepted it, with the balance where the provider publishes one. If it can't check
+(no network, for example), the key is still saved and is tried on the first task.
+
+### How you pay: GLM Coding Plan, Kimi Code, a proxy
+
+An API-key account calls the provider's standard address by default. If you pay another way,
+give that account its own address. Two GLM accounts can use different plans at once.
+
+<Tabs syncKey="surface">
+<TabItem label="App">
+
+On the account's card, open **Advanced** and pick how you pay: **Pay as you go**,
+**Coding Plan**, **Kimi Code**, **China**, or **Other** for a proxy or any OpenAI-compatible
+address.
+
+</TabItem>
+<TabItem label="Terminal">
+
+```sh
+# GLM Coding Plan (use the plan's key, not the API one)
+hedy account url glm https://api.z.ai/api/coding/paas/v4
+
+# Back to the provider's address
+hedy account url glm --clear
+```
+
+You can also set it when you create the account, with `--api-url <url>`.
+
+</TabItem>
+</Tabs>
+
+## Which account a project uses
+
+Every project works with one account. Projects without one use the **default account**.
+
+<Tabs syncKey="surface">
+<TabItem label="App">
+
+In the project's **Settings**, choose the account under **Account**. To set the default, use
+**Use by default (for new projects and chats)** on the account's card in **Accounts and models**.
+
+</TabItem>
+<TabItem label="Terminal">
+
+```sh
+cd ~/code/shop
+hedy use claude-work                  # this project uses claude-work
+hedy account default claude-personal  # for projects without one
+```
+
+`hedy use` also registers the folder as a project if it isn't one yet.
+
+</TabItem>
+</Tabs>
+
+A single task can use another account: pick it in the composer, or run
+`hedy do -a <account> "<request>"`.
+
+### Protected projects
+
+A protected project only ever uses its own account, and that account isn't offered in any other
+project or chat. Use it for a client's work, for example. Projects are not protected unless you
+choose so.
+
+<Tabs syncKey="surface">
+<TabItem label="App">
+
+In the project's **Settings**, choose its account and turn on **Protect**.
+
+</TabItem>
+<TabItem label="Terminal">
+
+```sh
+hedy use claude-work --protect     # reserve the account for this project
+hedy use claude-work --unprotect   # remove the reservation
+```
+
+</TabItem>
+</Tabs>
+
+## Plan usage and limits
+
+Hedy shows how much of its plan each account has used, the same numbers each CLI reports (in
+Claude Code, its `/usage`): the 5-hour session and the week, with when each one resets. They
+show on **Home**, in the sidebar and on each account's card.
+
+```sh
+hedy usage           # every account
+hedy usage --short   # one line for your prompt or status bar
+```
+
+When an account gets close to its limit, Hedy warns you. When it hits it, the task pauses and
+you choose:
+
+- **Wait**: Hedy resumes the task with the same account when the limit resets.
+- **Hand the task to another AI**: another provider picks it up with the work done so far.
+- **Use an API key**: add one in **Accounts and models** and continue with it.
+
+<Aside type="caution" title="Hedy never switches accounts on its own">
+Moving from one subscription account to another is always your decision. Hedy warns and offers
+options; it never changes the account behind your back.
+</Aside>
+
+## Accounts that only work with a VPN
+
+Some accounts must only ever be used through a VPN. Mark one, and Hedy refuses to start,
+message or call it without an active VPN. A task that uses such an account, in any of its
+steps, needs the VPN for the whole task. If the VPN drops, the task stops and tells you; what
+was done so far is kept.
+
+<Tabs syncKey="surface">
+<TabItem label="App">
+
+On the account's card, turn on **Use only with a VPN**. The card and the sidebar show whether a
+VPN is on right now.
+
+</TabItem>
+<TabItem label="Terminal">
+
+```sh
+hedy account vpn deepseek on    # only with a VPN
+hedy account vpn deepseek       # show the setting and whether a VPN is on
+hedy account vpn deepseek off
+```
+
+`hedy doctor` also shows the VPN's state when an account asks for one.
+
+</TabItem>
+</Tabs>
+
+Hedy doesn't run or configure your VPN. It only asks the system which network interface
+carries your traffic, without sending anything. API-key accounts are checked right before
+every request. Subscription CLIs make their own calls, so Hedy checks every couple of seconds
+while a task runs and stops it as soon as the VPN is gone.
+
+## Remove an account
+
+Removing an account only stops Hedy from using it: its folder, with the login, stays where it
+is.
+
+<Tabs syncKey="surface">
+<TabItem label="App">
+
+In **Accounts and models**, open the account's actions and choose **Remove from Hedy**.
+
+</TabItem>
+<TabItem label="Terminal">
+
+```sh
+hedy account remove claude-work
+# Move its projects to another account first
+hedy account remove claude-work --reassign claude-personal
+```
+
+</TabItem>
+</Tabs>
+
+## Check everything
+
+`hedy doctor` checks your installed CLIs and their versions, each account's login, and tries
+every API key for free (skip that with `--offline`).
+
+Every flag is in the [`hedy account`](/hedy/reference/cli/account/),
+[`hedy use`](/hedy/reference/cli/use/) and [`hedy usage`](/hedy/reference/cli/usage/)
+reference.

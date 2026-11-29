@@ -1,0 +1,226 @@
+---
+title: Tareas y revisión
+description: Cómo trabaja una tarea en su propia copia, cómo controlas lo que hace sin preguntar y cómo revisas y aceptas sus cambios.
+---
+
+import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
+
+Una tarea es un pedido a una IA que cambia código. Cada tarea trabaja en su propia copia del
+proyecto, así que tu carpeta no se toca hasta que aceptas, y puedes tener varias a la vez.
+
+## Empezar una tarea
+
+<Tabs syncKey="surface">
+<TabItem label="App">
+
+Abre un proyecto, deja el compositor en **Cambiar código** y escribe lo que quieres. Pulsa
+Enter para enviarlo.
+
+</TabItem>
+<TabItem label="Terminal">
+
+```sh
+cd ~/code/shop
+hedy do "Agrega códigos de descuento al carrito"
+```
+
+La [guía de la terminal](/hedy/es/guides/terminal/) explica cómo seguir una tarea en vivo.
+
+</TabItem>
+</Tabs>
+
+## Cada tarea en su propia copia
+
+Cuando empieza una tarea, Hedy crea un worktree de git para ella, en una rama propia, a partir
+de tu rama actual. La IA solo lee y escribe ahí:
+
+- **Tu carpeta no se toca.** Nada cambia en ella hasta que aceptas la tarea.
+- **Varias tareas a la vez.** Cada una tiene su copia y su rama, así que no se pisan, ni
+  siquiera en el mismo proyecto.
+- **Nada fuera de la copia.** Escribir fuera de la copia de la tarea, o dentro de `.git`,
+  siempre se niega, sea cual sea el modo de permisos.
+
+Las preguntas (**Solo preguntar**) no cambian archivos, así que no necesitan copia.
+
+## Cómo trabaja el proyecto
+
+Cada proyecto decide cómo trabajan sus tareas. Configúralo en los **Ajustes** del proyecto, en
+**Cómo trabaja en este proyecto**:
+
+| Opción | Qué pasa |
+|---|---|
+| **Enseguida** | La IA implementa y te deja los cambios. |
+| **Tras tu OK** (por defecto) | La IA propone un plan y espera tu OK. Al terminar, Hedy corre los tests. |
+| **Tras tu OK y una revisión** | Lo mismo, y otra IA lee el cambio con un contexto limpio. |
+
+Si cambias cualquier paso, queda como **Personalizada**. También puedes cambiarlo para una
+sola tarea: en el compositor, en **¿Cuándo empieza a tocar el código?**, o con
+`hedy do --plan` y `hedy do --direct`.
+
+![Un plan esperando tu OK: lo que supone la IA y lo que va a cambiar](../../../../assets/plan.png)
+
+### El plan
+
+Todo plan empieza por **Lo que supone**, y sigue con lo que va a cambiar y cómo lo va a
+comprobar. Lee primero las suposiciones: ahí se nota un malentendido. Para corregir el plan,
+escribe en el compositor y pulsa Enter; la misma IA recibe tu corrección en la misma sesión.
+Para aprobarlo, haz clic en **Aprobar plan**.
+
+### Comprobaciones tras cada turno
+
+Cuando la IA termina un turno que cambió código, Hedy corre los tests del proyecto (y tu
+comando e2e, si pusiste uno) dentro de la copia de la tarea, aislados con bubblewrap. No gastan
+tokens. Sin bubblewrap instalado, las comprobaciones se saltan y Hedy dice por qué.
+
+- El comando de tests se detecta solo; escribe el tuyo si no encuentra ninguno.
+- Si fallan, Hedy le pasa el fallo a la IA una vez.
+- Un fallo nunca bloquea aceptar: se ve en **Cambios** y al aceptar.
+
+Con **Tras tu OK y una revisión**, después otra IA lee solo el cambio y señala los errores
+visibles, uno por línea. Tampoco bloquea aceptar.
+
+## Modos de permisos
+
+El modo de permisos decide qué hace una tarea sin preguntar, como en Claude Code:
+
+| Modo | Sin preguntar |
+|---|---|
+| **Manual** (por defecto) | Nada: cada edición y cada comando pide permiso. |
+| **Aceptar ediciones** | Las ediciones dentro de la copia. Los comandos siguen preguntando. |
+| **Automático** | Ediciones y comandos dentro de su copia. Lo arriesgado sigue preguntando. |
+
+En **Automático**, un comando sigue preguntando cuando sale de la copia: una ruta de tu carpeta
+personal, la red (`curl`, `ssh`, `gh`…), `git push` y otros comandos de git que tocan el
+repositorio real. Los archivos de ajustes de la propia IA (como `.claude`) siempre preguntan.
+
+<Tabs syncKey="surface">
+<TabItem label="App">
+
+Fija el modo de las tareas nuevas en los **Ajustes** del proyecto → **General** →
+**Permisos de las tareas nuevas**. Cámbialo para una tarea con el chip **Permisos** del
+compositor, incluso mientras trabaja.
+
+</TabItem>
+<TabItem label="Terminal">
+
+```sh
+hedy permissions          # muestra el modo actual
+hedy permissions edits    # las tareas nuevas aceptan ediciones
+hedy do --permissions auto "Renombra la clase Cart"   # solo esta tarea
+```
+
+Mientras corre `hedy do`, Shift+Tab cambia el modo de la tarea.
+
+</TabItem>
+</Tabs>
+
+Cuando aparece una tarjeta de permiso puedes permitirlo una vez, rechazarlo o permitirlo
+durante el resto de la tarea.
+
+## Archivos que la IA no lee
+
+Por defecto la IA lee todos los archivos del proyecto, `.env` incluido, como en Claude Code.
+Agrega los que no debe leer ni tocar nunca. Hedy tampoco los muestra ni los copia a las tareas.
+
+<Tabs syncKey="surface">
+<TabItem label="App">
+
+En los **Ajustes** del proyecto, en **Archivos que la IA no lee**, agrega nombres o patrones, o
+haz clic en **Agregar los de siempre (.env, claves, credenciales)**.
+
+</TabItem>
+<TabItem label="Terminal">
+
+```sh
+hedy block                    # muestra la lista
+hedy block .env '*.pem'       # agrega patrones
+hedy block --usual            # agrega .env, claves y credenciales
+hedy block .env --remove      # quita un patrón
+hedy block --clear            # vacía la lista
+```
+
+</TabItem>
+</Tabs>
+
+Los patrones son nombres sin carpetas (`.env`, `.env.*`, `*.pem`). Una tarea abierta aplica el
+cambio desde su siguiente turno.
+
+## Revisar los cambios
+
+Cuando una tarea está lista, abre **Cambios**. Muestra el diff archivo por archivo, como un
+pull request.
+
+![Los cambios de una tarea, comprobados con las reglas escritas del proyecto](../../../../assets/review.png)
+
+- **Comenta una línea**, o selecciona varias y coméntalas juntas. Tus comentarios quedan
+  pendientes hasta que los envías.
+- **Envía** tus comentarios y la IA los recibe todos en un solo mensaje, en la misma tarea.
+- **Guardar como regla del proyecto** convierte un comentario en una nota que las IAs siguen en
+  las próximas tareas.
+- Marca cada archivo como visto para no perderte; `j` y `k` pasan de un archivo a otro.
+
+Desde la terminal, `hedy task diff` muestra los mismos cambios, paginados como git.
+
+### Comprobar con tus reglas
+
+**Comprobar con tus reglas** compara las líneas que agrega un cambio con las reglas escritas
+del proyecto, las tuyas y las de tu equipo. Cada línea que va contra una regla se marca con la
+regla que incumple. Solo avisa; nunca bloquea.
+
+En cada aviso puedes **Pedir que lo corrija** (va a tus comentarios), marcarlo como
+**Está bien así** o decir que la regla **Ya no aplica** para cambiarla o agregar una excepción
+para este proyecto. **Pedir que corrija todo** pasa todos los avisos a tus comentarios de una
+vez.
+
+Gasta algunos tokens de la cuenta del proyecto. Desde la terminal:
+
+```sh
+hedy review                 # lo que aún no está en un commit
+hedy review --staged        # solo lo preparado con git add
+hedy review main..HEAD      # un rango de commits
+hedy review --task last     # los cambios de una tarea de Hedy
+```
+
+En un hook pre-commit de git, `hedy review --staged || true` avisa sin detener el commit. Las
+reglas salen de la memoria del proyecto: consulta [Memoria y habilidades](/hedy/es/guides/memory/).
+
+## Aceptar o descartar
+
+<Tabs syncKey="surface">
+<TabItem label="App">
+
+En **Cambios**, haz clic en **Aceptar cambios…**. La hoja muestra los archivos, las últimas
+comprobaciones y un mensaje de commit ya escrito a partir de la tarea. Si el proyecto tiene un
+remoto de git, elige en **Cómo aceptar**:
+
+- **Unir a main ahora** (con el nombre de tu rama): un commit integrado en tu rama. Puedes
+  **Deshacer la integración** si nada más cambió en esa rama y no se publicó.
+- **Guardar en su rama**: un commit en la rama de la tarea, listo para un pull request; tu
+  carpeta no se toca. Activa **Publicar y abrir un PR** para publicar la rama y abrir el pull
+  request (necesita la CLI de GitHub, `gh`).
+
+Sin remoto, aceptar integra los cambios. Para tirar el trabajo, haz clic en **Descartar**: se
+borran su copia y su rama.
+
+</TabItem>
+<TabItem label="Terminal">
+
+```sh
+hedy task accept                     # commit, merge y borra su copia y su rama
+hedy task accept -m "feat: códigos de descuento"
+hedy task discard                    # borra su copia y su rama
+```
+
+Ambos actúan sobre la última tarea del proyecto, salvo que indiques un id corto de
+`hedy tasks`.
+
+</TabItem>
+</Tabs>
+
+<Aside>
+Aceptar usa tu git, tus hooks y tus credenciales. Hedy nunca publica forzando (`--force`).
+</Aside>
+
+Si tu carpeta está en otra rama o el merge tiene un conflicto, Hedy se detiene y te dice qué
+hacer. Todas las opciones están en la referencia de [`hedy task`](/hedy/es/reference/cli/task/)
+y [`hedy review`](/hedy/es/reference/cli/review/).

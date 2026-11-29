@@ -1,0 +1,200 @@
+---
+title: La terminal
+description: Lanza, sigue, revisa y acepta tareas con el comando hedy, y automatízalo todo.
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+El comando `hedy` comparte sus datos con la app: una tarea que empiezas en la terminal aparece
+en la app, y al revés. Todo lo de esta guía funciona sin abrir la app.
+
+## `hedy` solo
+
+Escribe `hedy` sin comando para ver el proyecto actual, su cuenta, el uso del plan de cada
+cuenta y qué puedes hacer a continuación:
+
+```console
+$ hedy
+Proyecto shop  ~/code/shop
+Cuenta ● Claude personal (claude-personal)
+  …
+  Siguiente:
+    hedy do "…"   pide un cambio a una IA y síguelo aquí
+    hedy ask "…"  una pregunta rápida, sin tocar el código
+```
+
+El bloque **Siguiente** se adapta: te ofrece agregar una cuenta si no hay ninguna, convertir la
+carpeta en proyecto (`hedy use <cuenta>`), ver la tarea que te espera o revisar la que está
+lista.
+
+`hedy --help` agrupa los comandos por uso: día a día, proyecto y memoria, cuentas y equipo, y
+diagnóstico. `hedy <comando> --help` explica cada uno.
+
+## Lanzar una tarea: `hedy do`
+
+```sh
+hedy do "Agrega códigos de descuento al carrito"
+```
+
+`hedy do` empieza una tarea con la cuenta del proyecto y su
+[forma de trabajar](/hedy/es/guides/tasks/#cómo-trabaja-el-proyecto), y la sigue en vivo: cada
+archivo que lee o edita, cada comando y su resultado, los tests y sus mensajes. Termina con un
+resumen, los archivos cambiados, los tokens y el costo.
+
+```console
+$ hedy do "Agrega códigos de descuento al carrito"
+▶ GLM
+  read cart.py
+Plan
+1. Agregar una tabla CODES y un código opcional a total() en cart.py.
+2. Probar un código conocido y uno desconocido en test_cart.py.
+  → plan aprobado
+  ? GLM quiere editar cart.py
+    - def total(items):
+    + def total(items, code=None):
+  [s] sí · [N] no · [t] todo en esta tarea › Shift+Tab: modo manual
+  …
+✓ tests  python3 -m unittest discover -q
+■ Listo: 2 archivos cambiados.
+[d] diff · [a] aceptar · [c] seguir · [Q] salir ›
+```
+
+Para una tarea concreta puedes cambiar:
+
+| Opción | Qué hace |
+|---|---|
+| `--plan` / `--direct` | Proponer un plan primero, o empezar enseguida |
+| `-m, --model <modelo>` | El modelo de esta tarea |
+| `-a, --account <cuenta>` | La cuenta de esta tarea (un proyecto protegido solo usa la suya) |
+| `--permissions manual\|edits\|auto` | Qué hace sin preguntar |
+
+Sin pedido, `hedy do` abre tu `$EDITOR`; con `-` o una tubería, lee el pedido de stdin:
+
+```sh
+hedy do < issue.md
+cat issue.md | hedy do -
+```
+
+### Teclas mientras trabaja
+
+En una terminal, `hedy do` lee teclas sueltas:
+
+| Cuándo | Tecla | Qué hace |
+|---|---|---|
+| Un plan espera | Enter | Aprueba el plan |
+| | Escribir y Enter | Envía una corrección a la misma IA |
+| Mientras trabaja | Escribir y Enter | Deja un mensaje en cola para el final de su turno |
+| | Shift+Tab | Cambia el modo de permisos de esta tarea |
+| | Ctrl+G | Escribe un mensaje largo en `$EDITOR` |
+| | Ctrl+C | Detiene la tarea |
+| Una tarjeta de permiso | `s` | Permite una vez |
+| | `N` o Enter | Rechaza |
+| | `t` | Permite durante el resto de la tarea |
+| Al terminar | `d` | Muestra el diff |
+| | `a` | Acepta los cambios |
+| | `c` | Sigue: le pides algo más a la tarea |
+| | `Q` o Enter | Sale |
+
+Una tarjeta de permiso muestra qué crearía, editaría o ejecutaría la IA antes de que
+respondas. Pegar varias líneas cuenta como un solo mensaje. Ctrl+D ante un plan detiene la
+tarea; nunca aprueba el plan.
+
+<Aside type="note">
+En inglés la tecla del «sí» es `y` (`[y] yes · [N] no · [t] all in this task`).
+</Aside>
+
+## Tus tareas: `hedy tasks` y `hedy task`
+
+`hedy tasks` lista las tareas en curso y recientes con un id corto, primero las que te
+necesitan. Dentro de un proyecto muestra solo las suyas; usa `--all` o `--project <nombre>`
+para otras.
+
+Cada comando de `hedy task` acepta un id corto, un id completo o `last`. Sin ninguno, actúa
+sobre la última tarea del proyecto.
+
+```sh
+hedy task show            # qué hizo: estado, cuenta, archivos, últimas palabras, tokens, qué sigue
+hedy task diff --stat     # cuánto cambió cada archivo
+hedy task diff 253d00       # el diff completo, paginado como git
+hedy task say "Actualiza también el README"   # sigue con la última tarea
+hedy task accept -m "feat: códigos de descuento"
+hedy task discard
+hedy task stop 253d00       # detiene una tarea en marcha; queda para revisar
+hedy task prune           # borra copias y ramas que dejaron tareas cerradas
+```
+
+`hedy task say [tarea] "<texto>"` equivale a `hedy do -c [tarea] "<texto>"`: la tarea sigue en
+la misma sesión y la misma copia. Los agentes con API key también reciben los turnos anteriores
+de la tarea cuando sigue desde otra terminal. `accept`, `discard` y `prune` preguntan antes de
+actuar; `--yes` se salta la pregunta. `prune` nunca borra trabajo sin integrar.
+
+## Automatizar
+
+`hedy do`, `hedy task say` y `hedy flow run` funcionan sin nadie delante.
+
+- `--json` imprime NDJSON en stdout: una línea `started`, cada evento de la tarea (con su
+  `kind`) y una línea `ended` con `status`, `ending`, `exitCode`, `files`, `tokens` y
+  `costUsd`. Las preguntas siguen yendo a la terminal y los avisos a stderr.
+- `--yes` responde sí al plan, a cada permiso y a las aprobaciones de un flujo. Lo que Hedy
+  niega por su cuenta (archivos bloqueados, lo que está fuera de la copia, un proyecto
+  protegido) sigue negado.
+- Sin terminal y sin `--yes`, nadie responde por ti: un plan queda esperando en la app, un
+  permiso detiene la tarea y el código de salida lo indica.
+
+```sh
+hedy do --json --yes --permissions edits "Arregla el test que falla" \
+  | jq -c 'select(.kind == "ended")'
+```
+
+`hedy tasks --json`, `hedy status --json` y `hedy doctor --json` también dan campos estables
+para scripts.
+
+### Códigos de salida
+
+| Código | `hedy do`, `hedy task say`, `hedy flow run` |
+|---|---|
+| `0` | Terminó: lista para revisar, o sin cambios |
+| `1` | Falló, o se detuvo por un error |
+| `2` | Espera tu respuesta (plan, permiso o aprobación), o no había terminal para preguntarte |
+| `130` | La detuviste (Ctrl+C, Ctrl+D o cerrando la terminal) |
+
+`hedy task accept` devuelve `0` si se aceptó (o lo cancelaste), `1` ante un error o si no había
+cambios, y `2` cuando necesita algo de ti, como un conflicto o tu carpeta en otra rama.
+
+## Revisión de salud: `hedy doctor`
+
+```sh
+hedy doctor            # CLIs y sus versiones, cuentas, Hedy, entorno
+hedy doctor --offline  # sin probar las API keys
+```
+
+`hedy doctor` prueba cada API key con una llamada que no cuesta nada, avisa cuando una CLI
+cambió de versión y muestra el estado de la VPN cuando alguna cuenta la pide.
+
+## Autocompletado
+
+```sh
+hedy completions fish > ~/.config/fish/completions/hedy.fish
+hedy completions bash > ~/.local/share/bash-completion/completions/hedy
+hedy completions zsh  > ~/.zfunc/_hedy    # con ~/.zfunc en tu fpath
+```
+
+## Colores
+
+La CLI usa su propia paleta de 24 bits cuando la terminal dice que admite color real
+(`COLORTERM=truecolor` o `24bit`) sobre fondo oscuro. En los demás casos usa los colores básicos
+de la terminal. Define `NO_COLOR` para quitar los colores; tampoco hay colores cuando la salida
+no es una terminal.
+
+## El panel de terminal de la app
+
+La app también tiene terminal, en el panel lateral de un proyecto, junto a **Cambios**,
+**Archivos** y la vista previa. Busca en su salida (Ctrl+F), abre enlaces y referencias
+`archivo:línea`, y conserva sus sesiones cuando la ventana se recarga. Para abrir una nueva,
+elige **Abrir una terminal aquí** en el menú de un proyecto en la barra lateral, o en
+**Más acciones** cuando estás en una tarea.
+
+![El panel de terminal, buscando en su salida](../../../../assets/terminal.png)
+
+Todos los comandos y opciones están en la [referencia de comandos](/hedy/es/reference/cli/),
+por ejemplo [`hedy do`](/hedy/es/reference/cli/do/) y [`hedy task`](/hedy/es/reference/cli/task/).

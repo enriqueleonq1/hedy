@@ -1,0 +1,120 @@
+---
+title: Installation
+description: Install the Hedy app and the hedy command on Linux, check your setup and keep it up to date.
+---
+
+import { Tabs, TabItem, Aside } from "@astrojs/starlight/components";
+
+Hedy runs on Linux (x86_64). Every [release](https://github.com/enriqueleonq1/hedy/releases)
+includes the desktop app, an Arch package and the `hedy` command on its own.
+
+## Requirements
+
+- **git.** Every task works in a git worktree, so your projects must be git repositories.
+- **The AI CLIs you want to use**, installed and on your `PATH`: `claude` (Claude Code), `codex`
+  (Codex), `gemini` (Gemini CLI), `kimi` (Kimi Code) or `agy` (Antigravity). For API-key accounts
+  (DeepSeek, GLM, Kimi, Gemini) you don't need any CLI.
+- **bubblewrap** (`bwrap`), recommended. Hedy runs a project's tests in a sandbox with no network
+  after each turn and in flows. Without bubblewrap those checks are skipped, and a flow won't run
+  its tests.
+- **gh**, optional, to open pull requests.
+
+## Install
+
+<Tabs syncKey="distro">
+<TabItem label="Debian / Ubuntu">
+
+For Debian, Ubuntu 22.04+ and Linux Mint 21+. Download `Hedy_*_amd64.deb` from the release and
+install it:
+
+```sh
+sudo apt install ./Hedy_*_amd64.deb
+```
+
+The `.deb` includes the app only. To also get the `hedy` command, install it from the
+[CLI archive](#the-hedy-command-only).
+
+</TabItem>
+<TabItem label="Arch / CachyOS">
+
+Download `hedy-*.pkg.tar.zst` from the release. It installs both the app and the `hedy` command:
+
+```sh
+sudo pacman -U hedy-*.pkg.tar.zst
+```
+
+To build the package yourself from a clone of the repository:
+
+```sh
+cd packaging/arch
+makepkg -f
+sudo pacman -U hedy-*.pkg.tar.zst
+```
+
+</TabItem>
+<TabItem label="AppImage">
+
+For any other distribution. Download `Hedy_*.AppImage`, make it executable and open it:
+
+```sh
+chmod +x Hedy_*.AppImage
+./Hedy_*.AppImage
+```
+
+The AppImage includes the app only. To also get the `hedy` command, install it from the
+[CLI archive](#the-hedy-command-only).
+
+</TabItem>
+</Tabs>
+
+### The `hedy` command only
+
+Each release has `hedy-cli-<version>-x86_64-linux.tar.gz`, with the `hedy` binary inside. Extract
+it to a folder on your `PATH`:
+
+```sh
+mkdir -p ~/.local/bin
+tar -xzf hedy-cli-*-x86_64-linux.tar.gz -C ~/.local/bin
+hedy --version
+```
+
+### From source
+
+You need Rust (stable), Node.js 20+ and the
+[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). From a clone of the repository:
+
+```sh
+cargo install --path crates/hedy-cli      # the hedy command
+cd app && npm ci && npm run tauri build   # the desktop app
+```
+
+## Check your setup
+
+Run `hedy doctor`. It checks each CLI and its version, the login of every account, your API keys,
+git and Hedy's own data:
+
+```sh
+hedy doctor            # also tries each API key with its provider, for free
+hedy doctor --offline  # without contacting any provider
+```
+
+Every problem comes with the command that fixes it. `hedy doctor` also warns when a CLI changed
+version since the last run, since these CLIs change often.
+
+<Aside>
+Hedy reads no token files to do this. It asks each CLI for its version and login state through
+the CLI's own commands.
+</Aside>
+
+## Update
+
+Hedy doesn't update itself. To update, install the new release the same way you installed it:
+
+- **.deb:** `sudo apt install ./Hedy_*_amd64.deb` with the new file.
+- **Arch:** `sudo pacman -U` with the new package, or `git pull` and `makepkg -f` again.
+- **AppImage:** replace the old file with the new one.
+- **CLI archive:** extract the new `hedy` over the old one.
+- **From source:** `git pull`, then run `cargo install --path crates/hedy-cli --force` again.
+
+Your accounts, projects, memory and settings stay where they are (in `~/.local/share/hedy`, and
+your API keys in the system keyring), so nothing needs to be set up again.

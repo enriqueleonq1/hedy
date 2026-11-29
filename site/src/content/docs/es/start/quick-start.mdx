@@ -1,0 +1,130 @@
+---
+title: Inicio rápido
+description: De cero a tu primera tarea aceptada, en la terminal o en la app.
+---
+
+import { Tabs, TabItem, Steps, Aside } from "@astrojs/starlight/components";
+
+Esta guía te lleva desde instalar Hedy hasta aceptar el primer cambio que una IA hizo por ti. Toma
+unos cinco minutos. Necesitas un repositorio git en el que trabajar y al menos una CLI de IA
+instalada (por ejemplo, Claude Code).
+
+## 1. Instala Hedy
+
+Descarga el paquete para tu sistema desde la
+[última versión](https://github.com/enriqueleonq1/hedy/releases/latest) e instálalo:
+
+```sh
+sudo apt install ./Hedy_*_amd64.deb       # Debian, Ubuntu, Linux Mint
+sudo pacman -U hedy-*.pkg.tar.zst         # Arch, CachyOS (app y comando)
+```
+
+El `.deb` y el AppImage traen solo la app. Para el comando `hedy`, mira
+[Instalación](/hedy/es/start/installation/).
+
+## 2. Corre tu primera tarea
+
+<Tabs syncKey="surface">
+<TabItem label="Terminal">
+
+<Steps>
+
+1. **Agrega una cuenta.** Si ya iniciaste sesión en Claude Code en `~/.claude`, reutiliza esa
+   sesión:
+
+   ```console
+   $ hedy account add trabajo --claude --default-folder
+   ✔ Cuenta creada
+   ```
+
+   Para agregar otra cuenta en su propia carpeta, quita `--default-folder`. Hedy abre el login
+   oficial de la CLI:
+
+   ```sh
+   hedy account add personal --claude
+   ```
+
+   Para una API key, usa `--api` con `deepseek`, `glm`, `kimi` o `gemini`. Hedy te pide la key y la
+   guarda en el llavero del sistema.
+
+2. **Convierte una carpeta en proyecto.** Entra a tu repositorio y elige la cuenta que usa:
+
+   ```console
+   $ cd ~/code/shop
+   $ hedy use trabajo
+   ✔ shop ~/code/shop usa ● trabajo (trabajo)
+   ```
+
+3. **Pide un cambio.**
+
+   ```sh
+   hedy do "Agrega códigos de descuento al carrito"
+   ```
+
+   Hedy sigue la tarea en vivo. Si el proyecto planea primero, te muestra el plan: pulsa Enter
+   para aprobarlo o escribe qué corregir. Cuando la IA pide permiso, responde `s` (sí), `n` (no) o
+   `t` (todo lo que queda de esta tarea).
+
+4. **Revisa el diff.** Cuando la tarea termina, Hedy muestra un menú:
+
+   ```text
+   ■ Listo: 2 archivos cambiados.
+   [d] diff · [a] aceptar · [c] seguir · [Q] salir ›
+   ```
+
+   Pulsa `d` para ver los cambios. También puedes revisarlos después con `hedy task diff`.
+
+5. **Acepta.** Pulsa `a`, o corre:
+
+   ```console
+   $ hedy task accept
+   ✔ Aceptada: «Agrega códigos de descuento al carrito» está en main (a3e8af3). Se borraron su copia y su rama.
+   ```
+
+   El cambio ya tiene su commit y está unido a tu rama.
+
+</Steps>
+
+</TabItem>
+<TabItem label="App">
+
+<Steps>
+
+1. **Conecta una cuenta.** La primera vez que abres Hedy, una guía corta te acompaña. En
+   **Conecta tus IAs**, elige **Usar esta sesión** para reutilizar una CLI en la que ya iniciaste
+   sesión, o **Iniciar sesión** para abrir el login oficial de la CLI. Después puedes agregar más
+   desde **Cuentas** → **Agregar cuenta**.
+
+2. **Abre un proyecto.** Elige **Abrir carpeta…** y selecciona tu repositorio. Hedy le asigna tu
+   cuenta por defecto; puedes cambiarla en los ajustes del proyecto.
+
+3. **Empieza una tarea.** Haz clic en **Nueva tarea**, describe el cambio (por ejemplo, «Agrega
+   códigos de descuento al carrito») y envíalo.
+
+   Si el proyecto planea primero, aparece una tarjeta con el plan: lo que la IA supone y lo que
+   va a cambiar. Haz clic en **Aprobar plan** o escribe qué corregir.
+
+   ![La tarjeta del plan de una tarea, esperando tu aprobación](../../../../assets/plan.png)
+
+4. **Revisa los cambios.** Abre la pestaña **Cambios** para ver el diff. Puedes comentar líneas y
+   mandarle los comentarios a la IA en un solo mensaje.
+
+5. **Acepta.** Haz clic en **Aceptar cambios…**, revisa el mensaje de commit propuesto y confirma
+   con **Aceptar y unir**.
+
+</Steps>
+
+</TabItem>
+</Tabs>
+
+<Aside type="tip">
+Hasta que aceptas, tu carpeta no cambia. Cada tarea trabaja en su propia copia del repositorio,
+así que puedes empezar varias a la vez. Para tirar una tarea, usa **Descartar** o
+`hedy task discard`.
+</Aside>
+
+## Siguientes pasos
+
+- [Cuentas](/hedy/es/guides/accounts/): varias cuentas por proveedor, API keys y límites.
+- [Tareas y revisión](/hedy/es/guides/tasks/): planes, permisos, comprobaciones y aceptar.
+- [La terminal](/hedy/es/guides/terminal/): todo lo que pueden hacer `hedy do` y `hedy task`.

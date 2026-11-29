@@ -1,0 +1,129 @@
+---
+title: Quick start
+description: From zero to your first accepted task, in the terminal or in the app.
+---
+
+import { Tabs, TabItem, Steps, Aside } from "@astrojs/starlight/components";
+
+This guide takes you from installing Hedy to accepting the first change an AI made for you. It
+takes about five minutes. You need a git repository to work on and at least one AI CLI installed
+(for example, Claude Code).
+
+## 1. Install Hedy
+
+Download the package for your system from the
+[latest release](https://github.com/enriqueleonq1/hedy/releases/latest) and install it:
+
+```sh
+sudo apt install ./Hedy_*_amd64.deb       # Debian, Ubuntu, Linux Mint
+sudo pacman -U hedy-*.pkg.tar.zst         # Arch, CachyOS (app and command)
+```
+
+The `.deb` and the AppImage include the app only. For the `hedy` command, see
+[Installation](/hedy/start/installation/).
+
+## 2. Run your first task
+
+<Tabs syncKey="surface">
+<TabItem label="Terminal">
+
+<Steps>
+
+1. **Add an account.** If you're already logged in to Claude Code in `~/.claude`, reuse that
+   session:
+
+   ```console
+   $ hedy account add work --claude --default-folder
+   ✔ Account created
+   ```
+
+   To add another account in its own folder, leave out `--default-folder`. Hedy opens the CLI's
+   official login:
+
+   ```sh
+   hedy account add personal --claude
+   ```
+
+   For an API key, use `--api` with `deepseek`, `glm`, `kimi` or `gemini`. Hedy asks for the key
+   and saves it in your system keyring.
+
+2. **Make a folder a project.** Go to your repository and choose the account it uses:
+
+   ```console
+   $ cd ~/code/shop
+   $ hedy use work
+   ✔ shop ~/code/shop uses ● work (work)
+   ```
+
+3. **Ask for a change.**
+
+   ```sh
+   hedy do "Add discount codes to the cart"
+   ```
+
+   Hedy follows the task live. If the project plans first, it shows the plan: press Enter to
+   approve it, or type what to change. When the AI asks for permission, answer `y` (yes), `n` (no)
+   or `t` (allow the rest of this task).
+
+4. **Review the diff.** When the task ends, Hedy shows a menu:
+
+   ```text
+   ■ Done: 2 files changed.
+   [d] diff · [a] accept · [c] go on · [Q] quit ›
+   ```
+
+   Press `d` to see the changes. You can also review them later with `hedy task diff`.
+
+5. **Accept.** Press `a`, or run:
+
+   ```console
+   $ hedy task accept
+   ✔ Accepted: «Add discount codes to the cart» is on main (a3e8af3). Its copy and branch were removed.
+   ```
+
+   The change is now committed and merged into your branch.
+
+</Steps>
+
+</TabItem>
+<TabItem label="App">
+
+<Steps>
+
+1. **Connect an account.** The first time you open Hedy, a short guide walks you through it. In
+   **Connect your AIs**, choose **Use this session** to reuse a CLI you're already logged in to,
+   or **Sign in** to open the CLI's official login. Later, add more from **Accounts** →
+   **Add account**.
+
+2. **Open a project.** Choose **Open folder…** and pick your repository. Hedy uses your default
+   account for it; you can change it in the project's settings.
+
+3. **Start a task.** Click **New task**, describe the change (for example, "Add discount codes to
+   the cart") and send it.
+
+   If the project plans first, a plan card appears with what the AI assumes and what it will
+   change. Click **Approve plan**, or write what to correct.
+
+   ![A task's plan card, waiting for approval](../../../assets/plan.png)
+
+4. **Review the changes.** Open the **Changes** tab to see the diff. You can comment on lines and
+   send the comments back to the AI in one message.
+
+5. **Accept.** Click **Accept changes…**, check the proposed commit message, and confirm with
+   **Accept and merge**.
+
+</Steps>
+
+</TabItem>
+</Tabs>
+
+<Aside type="tip">
+Until you accept, your folder doesn't change. Every task works in its own copy of the repository,
+so you can start several at once. To throw a task away, use **Discard** or `hedy task discard`.
+</Aside>
+
+## Next steps
+
+- [Accounts](/hedy/guides/accounts/): several accounts per provider, API keys and limits.
+- [Tasks and review](/hedy/guides/tasks/): plans, permissions, checks and accepting.
+- [The terminal](/hedy/guides/terminal/): everything `hedy do` and `hedy task` can do.

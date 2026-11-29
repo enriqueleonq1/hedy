@@ -1,0 +1,198 @@
+---
+title: The terminal
+description: Run, follow, review and accept tasks with the hedy command, and script all of it.
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+The `hedy` command shares its data with the app: a task you start in the terminal shows in the
+app, and the other way around. Everything in this guide works without opening the app.
+
+## `hedy` alone
+
+Run `hedy` with no command to see the current project, its account, every account's plan usage
+and what you can do next:
+
+```console
+$ hedy
+Project shop  ~/code/shop
+Account ● Claude personal (claude-personal)
+  …
+  Next:
+    hedy do "…"   ask an AI for a change and follow it here
+    hedy ask "…"  a quick question, without touching the code
+```
+
+The **Next** block adapts: it offers to add an account if there is none, to make the folder a
+project (`hedy use <account>`), to look at the task that waits for you, or to review the one
+that is ready.
+
+`hedy --help` groups the commands by use: day to day, project and memory, accounts and team,
+and diagnostics. `hedy <command> --help` explains each one.
+
+## Run a task: `hedy do`
+
+```sh
+hedy do "Add discount codes to the cart"
+```
+
+`hedy do` starts a task with the project's account and [way of working](/hedy/guides/tasks/#the-projects-way-of-working),
+and follows it live: each file it reads or edits, each command and its result, the tests, and
+its messages. It ends with a summary, the files changed, tokens and cost.
+
+```console
+$ hedy do "Add discount codes to the cart"
+▶ GLM
+  read cart.py
+Plan
+1. Add a CODES table and an optional code to total() in cart.py.
+2. Test a known and an unknown code in test_cart.py.
+  → plan approved
+  ? GLM wants to edit cart.py
+    - def total(items):
+    + def total(items, code=None):
+  [y] yes · [N] no · [t] all in this task › Shift+Tab: mode manual
+  …
+✓ tests  python3 -m unittest discover -q
+■ Done: 2 files changed.
+[d] diff · [a] accept · [c] go on · [Q] quit ›
+```
+
+For one task you can change:
+
+| Flag | What it does |
+|---|---|
+| `--plan` / `--direct` | Propose a plan first, or start right away |
+| `-m, --model <model>` | The model for this task |
+| `-a, --account <account>` | The account for this task (a protected project only uses its own) |
+| `--permissions manual\|edits\|auto` | What it does without asking |
+
+With no request, `hedy do` opens your `$EDITOR`; with `-` or a pipe, it reads the request from
+stdin:
+
+```sh
+hedy do < issue.md
+cat issue.md | hedy do -
+```
+
+### Keys while it runs
+
+In a terminal, `hedy do` reads single keys:
+
+| When | Key | What it does |
+|---|---|---|
+| A plan waits | Enter | Approve the plan |
+| | Type and Enter | Send a correction to the same AI |
+| While it works | Type and Enter | Queue a message for the end of its turn |
+| | Shift+Tab | Cycle this task's permission mode |
+| | Ctrl+G | Write a longer message in `$EDITOR` |
+| | Ctrl+C | Stop the task |
+| A permission prompt | `y` | Allow once |
+| | `N` or Enter | Deny |
+| | `t` | Allow for the rest of the task |
+| At the end | `d` | Show the diff |
+| | `a` | Accept the changes |
+| | `c` | Go on: ask the task for something else |
+| | `Q` or Enter | Quit |
+
+A permission prompt shows what the AI would create, edit or run before you answer. A paste of
+several lines counts as one message. Pressing Ctrl+D at a plan stops the task; it never
+approves the plan.
+
+<Aside type="note">
+In Spanish the "yes" key is `s` (`[s] sí · [N] no · [t] todo en esta tarea`).
+</Aside>
+
+## Your tasks: `hedy tasks` and `hedy task`
+
+`hedy tasks` lists running and recent tasks with a short id, the ones that need you first.
+Inside a project it shows only that project's; use `--all` or `--project <name>` for others.
+
+Each `hedy task` command takes a short id, a full id or `last`. Without one, it acts on the
+project's latest task.
+
+```sh
+hedy task show            # what it did: state, account, files, last words, tokens, next step
+hedy task diff --stat     # how much each file changed
+hedy task diff 253d00       # the full diff, paged as git does
+hedy task say "Also update the README"   # go on with the latest task
+hedy task accept -m "feat: discount codes"
+hedy task discard
+hedy task stop 253d00       # stop a running task; it stays for review
+hedy task prune           # remove copies and branches left by closed tasks
+```
+
+`hedy task say [task] "<text>"` is the same as `hedy do -c [task] "<text>"`: the task goes on in
+the same session and copy. API-key agents also get the task's earlier turns when it goes on
+from another terminal. `accept`, `discard` and `prune` ask before acting; `--yes` skips the
+question. `prune` never removes work that wasn't merged.
+
+## Scripting
+
+`hedy do`, `hedy task say` and `hedy flow run` work without a person in front of them.
+
+- `--json` prints NDJSON on stdout: a `started` line, each of the task's events (tagged by
+  `kind`), and an `ended` line with `status`, `ending`, `exitCode`, `files`, `tokens` and
+  `costUsd`. Questions still go to the terminal and notices to stderr.
+- `--yes` answers yes to the plan, to each permission and to a flow's approvals. What Hedy
+  denies by itself (blocked files, anything outside the copy, a protected project) stays
+  denied.
+- Without a terminal and without `--yes`, nothing is answered for you: a plan waits in the
+  app, a permission stops the task, and the exit code says so.
+
+```sh
+hedy do --json --yes --permissions edits "Fix the failing test" \
+  | jq -c 'select(.kind == "ended")'
+```
+
+`hedy tasks --json`, `hedy status --json` and `hedy doctor --json` give stable fields for
+scripts too.
+
+### Exit codes
+
+| Code | `hedy do`, `hedy task say`, `hedy flow run` |
+|---|---|
+| `0` | Finished: ready for review, or no changes |
+| `1` | Failed, or stopped on an error |
+| `2` | Waits for your answer (plan, permission or approval), or there was no terminal to ask you |
+| `130` | You stopped it (Ctrl+C, Ctrl+D or closing the terminal) |
+
+`hedy task accept` returns `0` when accepted (or you cancelled), `1` on an error or with no
+changes, and `2` when it needs something from you, such as a conflict or your folder being on
+another branch.
+
+## Health check: `hedy doctor`
+
+```sh
+hedy doctor            # CLIs and their versions, accounts, Hedy, environment
+hedy doctor --offline  # without trying the API keys
+```
+
+`hedy doctor` tries each API key with a call that costs nothing, warns when a CLI changed
+version, and shows the VPN's state when an account asks for one.
+
+## Shell completions
+
+```sh
+hedy completions fish > ~/.config/fish/completions/hedy.fish
+hedy completions bash > ~/.local/share/bash-completion/completions/hedy
+hedy completions zsh  > ~/.zfunc/_hedy    # with ~/.zfunc in your fpath
+```
+
+## Colors
+
+The CLI uses its own 24-bit palette when the terminal says it supports true color
+(`COLORTERM=truecolor` or `24bit`) on a dark background. Elsewhere it uses the terminal's basic
+colors. Set `NO_COLOR` to turn colors off; they're also off when the output isn't a terminal.
+
+## The app's terminal panel
+
+The app has a terminal too, in a project's side panel next to **Changes**, **Files** and the
+preview. It searches its output (Ctrl+F), opens links and `file:line` references, and keeps its
+sessions when the window reloads. To open a new one, choose **Open a terminal here** in a
+project's menu in the sidebar, or in **More actions** while you're in a task.
+
+![The terminal panel, searching its output](../../../assets/terminal.png)
+
+Every command and flag is in the [command reference](/hedy/reference/cli/), for example
+[`hedy do`](/hedy/reference/cli/do/) and [`hedy task`](/hedy/reference/cli/task/).

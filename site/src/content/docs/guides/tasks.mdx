@@ -1,0 +1,222 @@
+---
+title: Tasks and review
+description: How a task works in its own copy, how you control what it does without asking, and how you review and accept its changes.
+---
+
+import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
+
+A task is a request to an AI that changes code. Every task works in its own copy of your
+project, so your folder stays untouched until you accept, and you can run several at once.
+
+## Start a task
+
+<Tabs syncKey="surface">
+<TabItem label="App">
+
+Open a project, keep the composer on **Change code** and write what you want. Press Enter to
+send it.
+
+</TabItem>
+<TabItem label="Terminal">
+
+```sh
+cd ~/code/shop
+hedy do "Add discount codes to the cart"
+```
+
+The [terminal guide](/hedy/guides/terminal/) covers following a task live.
+
+</TabItem>
+</Tabs>
+
+## Each task in its own copy
+
+When a task starts, Hedy creates a git worktree for it, on a branch of its own, from your
+current branch. The AI reads and writes only there:
+
+- **Your folder is untouched.** Nothing changes in it until you accept the task.
+- **Several tasks at once.** Each one has its own copy and branch, so they never step on each
+  other, even in the same project.
+- **Nothing outside the copy.** Writing outside the task's copy, or inside `.git`, is always
+  denied, whatever the permission mode.
+
+Questions (**Just ask**) don't change files, so they don't need a copy.
+
+## The project's way of working
+
+Each project decides how its tasks work. Set it in the project's **Settings**, under
+**How it works in this project**:
+
+| Preset | What happens |
+|---|---|
+| **Right away** | The AI implements and leaves you the changes. |
+| **After your OK** (default) | The AI proposes a plan and waits for your OK. When it's done, Hedy runs the tests. |
+| **After your OK, and a review** | The same, and another AI reads the change with a clean context. |
+
+Changing any stop makes it **Custom**. You can also change it for a single task: in the
+composer, under **When does it start changing code?**, or with `hedy do --plan` and
+`hedy do --direct`.
+
+![A plan waiting for your OK: what the AI assumes and what it will change](../../../assets/plan.png)
+
+### The plan
+
+Every plan opens with **What it assumes**, then what it will change and how it will check it.
+Read the assumptions first: that's where a misunderstanding shows. To correct the plan, write
+in the composer and press Enter; the same AI gets your correction in the same session. To
+approve it, click **Approve plan**.
+
+### Checks after each turn
+
+When the AI finishes a turn that changed code, Hedy runs the project's tests (and your e2e
+command, if you set one) inside the task's copy, isolated with bubblewrap. They cost no tokens.
+Without bubblewrap installed, the checks are skipped and Hedy says why.
+
+- The tests command is detected for you; write your own if none is found.
+- If the checks fail, Hedy sends the failure back to the AI once.
+- A failure never blocks accepting: it shows in **Changes** and in the accept sheet.
+
+With **After your OK, and a review**, another AI then reads only the change and points out
+visible mistakes, one per line. It never blocks accepting either.
+
+## Permission modes
+
+The permission mode decides what a task does without asking, as in Claude Code:
+
+| Mode | Without asking |
+|---|---|
+| **Manual** (default) | Nothing: every edit and every command asks. |
+| **Accept edits** | Edits inside the task's copy. Commands still ask. |
+| **Automatic** | Edits and commands inside its copy. Risky commands still ask. |
+
+In **Automatic**, a command still asks when it reaches outside the copy: a path in your home
+folder, the network (`curl`, `ssh`, `gh`…), `git push` and other git commands that touch the
+real repository. The AI's own settings files (such as `.claude`) always ask.
+
+<Tabs syncKey="surface">
+<TabItem label="App">
+
+Set the default for new tasks in the project's **Settings** → **General** →
+**Permissions of new tasks**. Change it for one task with the **Permissions** chip in the
+composer, even while it runs.
+
+</TabItem>
+<TabItem label="Terminal">
+
+```sh
+hedy permissions          # show the current mode
+hedy permissions edits    # new tasks accept edits
+hedy do --permissions auto "Rename the Cart class"   # this task only
+```
+
+While `hedy do` runs, Shift+Tab cycles the task's mode.
+
+</TabItem>
+</Tabs>
+
+When a permission prompt appears you can allow it once, deny it, or allow it for the rest of
+the task.
+
+## Files the AI doesn't read
+
+By default the AI reads every file in the project, `.env` included, as in Claude Code. Add the
+files it should never read or touch. Hedy also doesn't show them or copy them into tasks.
+
+<Tabs syncKey="surface">
+<TabItem label="App">
+
+In the project's **Settings**, under **Files the AI does not read**, add names or patterns, or
+click **Add the usual ones (.env, keys, credentials)**.
+
+</TabItem>
+<TabItem label="Terminal">
+
+```sh
+hedy block                    # show the list
+hedy block .env '*.pem'       # add patterns
+hedy block --usual            # add .env, keys and credentials
+hedy block .env --remove      # remove a pattern
+hedy block --clear            # empty the list
+```
+
+</TabItem>
+</Tabs>
+
+Patterns are names without folders (`.env`, `.env.*`, `*.pem`). An open task applies a change
+from its next turn.
+
+## Review the changes
+
+When a task is ready, open **Changes**. It shows the diff file by file, like a pull request.
+
+![A task's changes, checked against the project's written rules](../../../assets/review.png)
+
+- **Comment on a line**, or select several lines and comment on all of them. Your comments
+  stay pending until you send them.
+- **Send** your comments and the AI gets them all in one message, in the same task.
+- **Save as a project rule** turns a comment into a note the AIs follow in the next tasks.
+- Mark each file as viewed to keep track; `j` and `k` move between files.
+
+From the terminal, `hedy task diff` shows the same changes, paged as git does.
+
+### Check against your rules
+
+**Check against your rules** compares the lines a change adds with the written rules of the
+project, yours and your team's. Each line that goes against a rule is flagged with the rule it
+breaks. It only warns; it never blocks.
+
+For each warning you can **Ask to fix it** (it goes into your comments), mark it as
+**Looks fine**, or say the rule **No longer applies** to change it or add an exception for this
+project. **Ask to fix them all** adds every warning to your comments at once.
+
+It spends a few tokens of the project's account. From the terminal:
+
+```sh
+hedy review                 # what isn't committed yet
+hedy review --staged        # only what is staged
+hedy review main..HEAD      # a range of commits
+hedy review --task last     # a Hedy task's changes
+```
+
+In a git pre-commit hook, `hedy review --staged || true` warns without stopping the commit.
+Rules come from your project's memory: see [Memory and skills](/hedy/guides/memory/).
+
+## Accept or discard
+
+<Tabs syncKey="surface">
+<TabItem label="App">
+
+In **Changes**, click **Accept changes…**. The sheet shows the files, the last checks and a
+commit message already written from the task. When the project has a git remote, choose under
+**How to accept**:
+
+- **Merge into main now** (with your branch's name): a commit, merged into your branch. You
+  can **Undo the merge** if nothing else changed on that branch and it wasn't pushed.
+- **Keep on its branch**: a commit on the task's branch, ready for a pull request; your folder
+  is untouched. Turn on **Publish and open a PR** to push the branch and open the pull request
+  (needs the GitHub CLI, `gh`).
+
+Without a remote, accepting merges. To throw the work away, click **Discard**: its copy and
+branch are removed.
+
+</TabItem>
+<TabItem label="Terminal">
+
+```sh
+hedy task accept                     # commit, merge and remove its copy and branch
+hedy task accept -m "feat: discount codes"
+hedy task discard                    # remove its copy and branch
+```
+
+Both act on the project's latest task unless you give a short id from `hedy tasks`.
+
+</TabItem>
+</Tabs>
+
+<Aside>
+Accepting uses your git, your hooks and your credentials. Hedy never force-pushes.
+</Aside>
+
+If your folder is on another branch, or the merge has a conflict, Hedy stops and tells you what
+to do. All the options are in the [`hedy task`](/hedy/reference/cli/task/) and
+[`hedy review`](/hedy/reference/cli/review/) reference.
