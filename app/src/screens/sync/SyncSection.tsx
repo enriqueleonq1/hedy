@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAction, useApi } from "../../api/context";
 import type { MemoryHome, SyncConflict, SyncDevice, SyncStatus } from "../../api/types";
 import { Button, ConfirmButton } from "../../components/ui/Button";
+import { Disclosure } from "../../components/ui/Disclosure";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useToast } from "../../components/ui/Toast";
 import { timeAgo } from "../../format";
@@ -397,19 +398,9 @@ function HowItWorks() {
   ];
   return (
     <>
-      <button
-        type="button"
-        className="disclosure disclosure--quiet"
-        aria-expanded={open}
-        aria-controls={id}
-        aria-label={t("sync.howLabel")}
-        onClick={() => setOpen((o) => !o)}
-      >
-        <span className="disclosure__mark" aria-hidden>
-          ›
-        </span>
+      <Disclosure open={open} controls={id} label={t("sync.howLabel")} onToggle={() => setOpen((o) => !o)}>
         {t("sync.how")}
-      </button>
+      </Disclosure>
       <ul id={id} className="settings__how small muted" hidden={!open}>
         {points.map((key) => (
           <li key={key}>{t(key)}</li>

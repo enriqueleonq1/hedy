@@ -11,6 +11,7 @@ import type { Account, Check, CheckLevel, CliProviderId, Overview, SettingKey, T
 import { Mascot, MASCOT_STATE_LABEL, type MascotState } from "../components/Mascot/Mascot";
 import { ACTIVITY_LABEL, ACTIVITY_WORDS, WORKING_ACTIVITIES } from "../components/Mascot/activity";
 import { ColorPicker, Field, Segmented, Switch } from "../components/ui/controls";
+import { Disclosure } from "../components/ui/Disclosure";
 import { EmptyState } from "../components/ui/EmptyState";
 import { DEFAULT_ACCOUNT_COLOR } from "../theme/tokens";
 import { AccountsScreen } from "./accounts/AccountsScreen";
@@ -515,18 +516,9 @@ function ContextSaving({ overview }: { overview: Overview }) {
       </div>
       <p className="small muted">{t("settings.saving.hint")}</p>
       {overview.contextSavingByEnv && <p className="small warning">{t("settings.saving.byEnv")}</p>}
-      <button
-        type="button"
-        className="disclosure disclosure--quiet"
-        aria-expanded={open}
-        aria-controls={detailId}
-        onClick={() => setOpen((o) => !o)}
-      >
-        <span className="disclosure__mark" aria-hidden>
-          ›
-        </span>
+      <Disclosure open={open} controls={detailId} onToggle={() => setOpen((o) => !o)}>
         {t("settings.saving.how")}
-      </button>
+      </Disclosure>
       <ul id={detailId} className="settings__how small muted" hidden={!open}>
         {points.map((key) => (
           <li key={key}>{t(key)}</li>

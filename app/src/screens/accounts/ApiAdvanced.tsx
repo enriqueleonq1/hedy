@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { useAction } from "../../api/context";
 import type { Account, Overview, SettingKey } from "../../api/types";
 import { Field } from "../../components/ui/controls";
+import { Disclosure } from "../../components/ui/Disclosure";
 import { useT } from "../../i18n";
 
 /** The API providers whose address and price can be set (`api_url.*`, `api_price.*`). */
@@ -35,18 +36,9 @@ export function ApiAdvanced({ account, overview }: { account: Account; overview:
 
   return (
     <div className="account-advanced">
-      <button
-        type="button"
-        className="disclosure disclosure--quiet"
-        aria-expanded={open}
-        aria-controls={detailId}
-        onClick={() => setOpen((o) => !o)}
-      >
-        <span className="disclosure__mark" aria-hidden>
-          ›
-        </span>
+      <Disclosure open={open} controls={detailId} onToggle={() => setOpen((o) => !o)}>
         {t("accounts.card.advanced")}
-      </button>
+      </Disclosure>
       <div id={detailId} className="account-advanced__body" hidden={!open}>
         <p className="usage__note">{t("accounts.card.advancedHint", { provider: name })}</p>
         <Field label={t("settings.apiUrl", { name })} hint={t("settings.apiUrlHint")}>
