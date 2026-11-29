@@ -40,8 +40,8 @@ impl Cli {
         let keys = tr!("Claves:\n{keys}", "Keys:\n{keys}");
         let command = command
             .after_help(tr!(
-                "Sin subcomando muestra el estado del proyecto actual.",
-                "Without a subcommand, shows the status of the current project."
+                "Sin subcomando muestra el estado del proyecto actual y qué puedes hacer después.",
+                "Without a subcommand, shows the status of the current project and what you can do next."
             ))
             .mut_subcommand("ask", |ask| ask.after_help(ask_examples()))
             .mut_subcommand("do", |task| task.after_help(follow_notes()))
@@ -78,15 +78,194 @@ impl Cli {
         } else {
             command
         };
-        match i18n::language() {
+        let mut command = match i18n::language() {
             Language::Spanish => spanish_builtins(command),
             Language::English => command,
-        }
+        };
+        command.build();
+        let template = root_template(&command);
+        command.help_template(template)
     }
 
     pub fn parse_args() -> Self {
-        Self::from_arg_matches(&Self::full_command().get_matches()).unwrap_or_else(|e| e.exit())
+        let matches = Self::full_command()
+            .try_get_matches()
+            .unwrap_or_else(|e| exit_with(e));
+        Self::from_arg_matches(&matches).unwrap_or_else(|e| exit_with(e))
     }
+}
+
+/// Ends the command on a parse error (or `--help`, `--version`), with
+/// clap's own words in Spanish when that is the language.
+fn exit_with(error: clap::Error) -> ! {
+    if !error.use_stderr() || i18n::language() == Language::English {
+        error.exit();
+    }
+    let rendered = error.render();
+    let text = if crate::style::Style::for_stderr().enabled() {
+        rendered.ansi().to_string()
+    } else {
+        rendered.to_string()
+    };
+    eprint!("{}", spanish_error(&text));
+    std::process::exit(error.exit_code());
+}
+
+/// clap's error messages, in Spanish. Each phrase is replaced where clap
+/// writes it, so the colors between them stay.
+fn spanish_error(text: &str) -> String {
+    const PHRASES: &[(&str, &str)] = &[
+        ("unrecognized subcommand '", "subcomando desconocido '"),
+        ("tip:", "sugerencia:"),
+        (
+            " a similar subcommand exists: ",
+            " hay un subcomando parecido: ",
+        ),
+        (
+            " some similar subcommands exist: ",
+            " hay subcomandos parecidos: ",
+        ),
+        (" a similar argument exists: ", " hay una opción parecida: "),
+        (
+            " some similar arguments exist: ",
+            " hay opciones parecidas: ",
+        ),
+        (" a similar value exists: ", " hay un valor parecido: "),
+        (" some similar values exist: ", " hay valores parecidos: "),
+        ("to pass '", "para pasar '"),
+        ("' as a value, use '", "' como valor, usa '"),
+        ("' found; no more were expected", "'; no se esperaban más"),
+        ("unexpected argument '", "argumento inesperado '"),
+        ("unexpected value '", "valor inesperado '"),
+        ("' found", "'"),
+        ("invalid value '", "valor no válido '"),
+        ("' for '", "' para '"),
+        ("[possible values: ", "[valores posibles: "),
+        ("[subcommands: ", "[subcomandos: "),
+        ("a value is required for '", "falta un valor para '"),
+        ("' but none was supplied", "'"),
+        (
+            "the following required arguments were not provided:",
+            "faltan estos argumentos obligatorios:",
+        ),
+        ("' cannot be used multiple times", "' no se puede repetir"),
+        ("' cannot be used with", "' no se puede usar con"),
+        (
+            "one or more of the other specified arguments",
+            "uno o más de los otros argumentos",
+        ),
+        ("the argument '", "el argumento '"),
+        ("the subcommand '", "el subcomando '"),
+        (
+            "' requires a subcommand but one was not provided",
+            "' necesita un subcomando",
+        ),
+        (
+            "equal sign is needed when assigning values to '",
+            "hace falta un = para dar valores a '",
+        ),
+        ("values required by '", "valores necesarios para '"),
+        ("values required for '", "valores necesarios para '"),
+        ("'; only ", "'; solo "),
+        ("' but ", "' pero "),
+        (" were provided", " dados"),
+        (" was provided", " dado"),
+        ("invalid digit found in string", "no es un número"),
+        (
+            "number too large to fit in target type",
+            "el número es demasiado grande",
+        ),
+        ("Usage:", "Uso:"),
+        (
+            "For more information, try '",
+            "Para más información, prueba '",
+        ),
+    ];
+    PHRASES
+        .iter()
+        .fold(text.to_owned(), |text, (english, spanish)| {
+            text.replace(english, spanish)
+        })
+}
+
+/// The top-level commands by what they are for, in the order people reach
+/// for them. Every visible command is in one group (a test checks it).
+fn command_groups() -> Vec<(String, &'static [&'static str])> {
+    vec![
+        (
+            tr!("Día a día", "Day to day"),
+            &[
+                "do", "tasks", "task", "ask", "review", "commit", "run", "status", "use",
+            ],
+        ),
+        (
+            tr!("Proyecto y memoria", "Project and memory"),
+            &[
+                "new",
+                "memory",
+                "skills",
+                "flow",
+                "roles",
+                "template",
+                "permissions",
+                "block",
+                "client",
+            ],
+        ),
+        (
+            tr!("Cuentas y equipo", "Accounts and team"),
+            &["account", "team", "sync"],
+        ),
+        (
+            tr!("Diagnóstico y ajustes", "Diagnostics and settings"),
+            &[
+                "doctor",
+                "usage",
+                "summary",
+                "commands",
+                "config",
+                "completions",
+                "help",
+            ],
+        ),
+    ]
+}
+
+/// `hedy --help`: the commands under the headings of [`command_groups`]
+/// (clap lists subcommands in one block), then the options.
+fn root_template(command: &ClapCommand) -> String {
+    let styles = command.get_styles();
+    let (header, literal) = (styles.get_header(), styles.get_literal());
+    let usage = styles.get_usage();
+    let groups = command_groups();
+    let width = groups
+        .iter()
+        .flat_map(|(_, names)| names.iter())
+        .map(|name| name.chars().count())
+        .max()
+        .unwrap_or(0);
+    let mut text = String::new();
+    for (title, names) in &groups {
+        text.push_str(&format!("{header}{title}:{header:#}\n"));
+        for name in names.iter() {
+            let Some(sub) = command.find_subcommand(name) else {
+                continue;
+            };
+            let about = sub.get_about().map(|a| a.to_string()).unwrap_or_default();
+            let pad = " ".repeat(width - name.chars().count());
+            text.push_str(&format!("  {literal}{name}{literal:#}{pad}  {about}\n"));
+        }
+        text.push('\n');
+    }
+    let (usage_title, options) = match i18n::language() {
+        Language::Spanish => ("Uso:", "Opciones:"),
+        Language::English => ("Usage:", "Options:"),
+    };
+    // Braces in the descriptions would read as template tags.
+    let text = text.replace('{', "{{").replace('}', "}}");
+    format!(
+        "{{before-help}}{{about-with-newline}}\n{usage}{usage_title}{usage:#} {{usage}}\n\n{text}{header}{options}{header:#}\n{{options}}{{after-help}}"
+    )
 }
 
 /// The end of `hedy do --help` and `hedy flow run --help`: where it asks,
@@ -508,7 +687,7 @@ fn help_texts() -> Vec<(&'static str, &'static str, String)> {
         (
             "summary",
             "days",
-            tr!("Los últimos N días", "The last N days"),
+            tr!("Cuántos días atrás mirar", "How many days back to look"),
         ),
         (
             "client",
@@ -2240,6 +2419,133 @@ fn help_texts() -> Vec<(&'static str, &'static str, String)> {
                 "bash, zsh, fish, elvish or powershell"
             ),
         ),
+        (
+            "client",
+            "name",
+            tr!(
+                "Nombre del cliente, p. ej. \"Tienda Ana\"",
+                "The client's name, e.g. \"Ana's shop\""
+            ),
+        ),
+        (
+            "account login",
+            "account",
+            tr!(
+                "Identificador de la cuenta (mira `hedy account list`)",
+                "Account id (see `hedy account list`)"
+            ),
+        ),
+        (
+            "account remove",
+            "account",
+            tr!(
+                "Identificador de la cuenta (mira `hedy account list`)",
+                "Account id (see `hedy account list`)"
+            ),
+        ),
+        (
+            "account remove",
+            "reassign",
+            tr!(
+                "Antes, pasa a esta cuenta los proyectos que usan la que quitas",
+                "First move the projects that use the removed account to this one"
+            ),
+        ),
+        (
+            "account rename",
+            "account",
+            tr!(
+                "Identificador de la cuenta (mira `hedy account list`)",
+                "Account id (see `hedy account list`)"
+            ),
+        ),
+        (
+            "account default",
+            "account",
+            tr!(
+                "Identificador de la cuenta (mira `hedy account list`)",
+                "Account id (see `hedy account list`)"
+            ),
+        ),
+        (
+            "account url",
+            "account",
+            tr!(
+                "Identificador de una cuenta por API key",
+                "Id of an API-key account"
+            ),
+        ),
+        (
+            "account vpn",
+            "account",
+            tr!(
+                "Identificador de la cuenta (mira `hedy account list`)",
+                "Account id (see `hedy account list`)"
+            ),
+        ),
+        (
+            "config get",
+            "key",
+            tr!(
+                "La clave del ajuste (lista abajo)",
+                "The setting's key (listed below)"
+            ),
+        ),
+        (
+            "config set",
+            "key",
+            tr!(
+                "La clave del ajuste (lista abajo)",
+                "The setting's key (listed below)"
+            ),
+        ),
+        (
+            "config set",
+            "value",
+            tr!("Su valor nuevo", "Its new value"),
+        ),
+        (
+            "config unset",
+            "key",
+            tr!(
+                "La clave del ajuste (lista abajo)",
+                "The setting's key (listed below)"
+            ),
+        ),
+        (
+            "memory add",
+            "",
+            tr!(
+                "Escribe una nota tuya: queda aprobada y tus IAs la leen desde la próxima tarea",
+                "Write a note of your own: it is approved and your AIs read it from the next task"
+            ),
+        ),
+        (
+            "memory add",
+            "text",
+            tr!("Texto de la nota", "The note's text"),
+        ),
+        (
+            "memory add",
+            "kind",
+            tr!(
+                "Qué es: una decisión, una convención, una regla o una preferencia",
+                "What it is: a decision, a convention, a rule or a preference"
+            ),
+        ),
+        (
+            "memory add",
+            "project",
+            tr!(
+                "Para el proyecto actual (por defecto dentro de uno)",
+                "For the current project (the default inside one)"
+            ),
+        ),
+        (
+            "memory add",
+            "global",
+            tr!("Para todos tus proyectos", "For all your projects"),
+        ),
     ]
 }
 
@@ -2265,7 +2571,7 @@ fn value_names() -> Vec<(&'static str, String)> {
         ("who", tr!("QUIÉN", "WHO")),
         ("person", tr!("PERSONA", "PERSON")),
         ("team", tr!("EQUIPO", "TEAM")),
-        ("revs", tr!("COMMITS", "COMMITS")),
+        ("revs", tr!("RANGO", "COMMITS")),
         ("task", tr!("TAREA", "TASK")),
         ("path", tr!("RUTA", "PATH")),
         ("names", tr!("NOMBRES", "NAMES")),
@@ -2282,6 +2588,17 @@ fn value_names() -> Vec<(&'static str, String)> {
         ("command", tr!("COMANDO", "COMMAND")),
         ("request", tr!("PEDIDO", "REQUEST")),
         ("message", tr!("MENSAJE", "MESSAGE")),
+        ("api_url", tr!("DIRECCIÓN", "URL")),
+        ("color", tr!("COLOR", "COLOR")),
+        ("file", tr!("ARCHIVO", "FILE")),
+        ("mode", tr!("MODO", "MODE")),
+        ("days", tr!("DÍAS", "DAYS")),
+        ("patterns", tr!("PATRONES", "PATTERNS")),
+        ("project", tr!("PROYECTO", "PROJECT")),
+        ("shell", tr!("SHELL", "SHELL")),
+        ("state", tr!("ESTADO", "STATE")),
+        ("kind", tr!("TIPO", "KIND")),
+        ("reassign", tr!("CUENTA", "ACCOUNT")),
     ]
 }
 
@@ -2326,6 +2643,36 @@ fn spanish_builtins(mut command: ClapCommand) -> ClapCommand {
     translate_builtins(command)
 }
 
+/// clap's `[default: …]` and `[possible values: …]` after an argument's help,
+/// in Spanish.
+fn spanish_values(arg: clap::Arg) -> clap::Arg {
+    if !arg.get_action().takes_values() {
+        return arg;
+    }
+    let mut help = arg.get_help().map(|h| h.to_string()).unwrap_or_default();
+    let mut arg = arg;
+    let defaults: Vec<String> = arg
+        .get_default_values()
+        .iter()
+        .map(|v| v.to_string_lossy().into_owned())
+        .collect();
+    if !defaults.is_empty() && !arg.is_hide_default_value_set() {
+        help.push_str(&format!(" [por defecto: {}]", defaults.join(", ")));
+        arg = arg.hide_default_value(true);
+    }
+    let values: Vec<String> = arg
+        .get_possible_values()
+        .iter()
+        .filter(|v| !v.is_hide_set())
+        .map(|v| v.get_name().to_owned())
+        .collect();
+    if !values.is_empty() && !arg.is_hide_possible_values_set() {
+        help.push_str(&format!(" [valores posibles: {}]", values.join(", ")));
+        arg = arg.hide_possible_values(true);
+    }
+    arg.help(help.trim_start().to_owned())
+}
+
 fn translate_builtins(mut command: ClapCommand) -> ClapCommand {
     let help_command = command.get_name() == "help";
     if help_command {
@@ -2342,7 +2689,7 @@ fn translate_builtins(mut command: ClapCommand) -> ClapCommand {
         } else {
             "Opciones"
         };
-        let arg = arg.help_heading(heading);
+        let arg = spanish_values(arg.help_heading(heading));
         match arg.get_id().as_str() {
             "help" => arg.help("Muestra la ayuda"),
             "version" => arg.help("Muestra la versión"),
@@ -2435,7 +2782,7 @@ pub enum Command {
     Summary {
         #[arg(long, conflicts_with = "days")]
         week: bool,
-        #[arg(long, value_name = "N")]
+        #[arg(long)]
         days: Option<u32>,
     },
 
@@ -2626,6 +2973,8 @@ pub enum AccountCommand {
 
     Remove {
         account: String,
+        #[arg(long)]
+        reassign: Option<String>,
     },
 
     Rename {
@@ -2659,11 +3008,36 @@ pub enum AccountCommand {
 pub enum MemoryCommand {
     List,
 
+    Add {
+        #[arg(required = true)]
+        text: Vec<String>,
+        #[arg(long, default_value = "decision", value_parser = ["decision", "convention", "rule", "preference"])]
+        kind: String,
+        #[arg(long, conflicts_with = "global")]
+        project: bool,
+        #[arg(long)]
+        global: bool,
+    },
+
     Ask(MemoryAsk),
 
-    Approve { id: i64 },
+    Approve {
+        #[arg(value_parser = note_id)]
+        id: i64,
+    },
 
-    Reject { id: i64 },
+    Reject {
+        #[arg(value_parser = note_id)]
+        id: i64,
+    },
+}
+
+/// A note's number as `hedy memory list` shows it: `12` or `#12`.
+fn note_id(text: &str) -> Result<i64, String> {
+    text.trim()
+        .trim_start_matches('#')
+        .parse()
+        .map_err(|_| tr!("no es un número de nota", "not a note number"))
 }
 
 #[derive(Debug, Subcommand)]
@@ -3146,6 +3520,26 @@ mod tests {
         }
         assert!(spanish.contains("Uso:") && spanish.contains("[OPCIONES]"));
         assert!(spanish.contains("Muestra la ayuda") && spanish.contains("<CUENTA>"));
+        // clap's own notes and every placeholder follow the language too.
+        for clap_text in [
+            "possible values",
+            "default:",
+            "[MODE]",
+            "<PATTERNS>",
+            "COMMITS",
+        ] {
+            assert!(!spanish.contains(clap_text), "{clap_text} in Spanish help");
+        }
+        assert!(spanish.contains("[valores posibles: manual, edits, auto]"));
+        assert!(spanish.contains("[por defecto: convention]"));
+        assert!(spanish.contains("Día a día:") && spanish.contains("Diagnóstico y ajustes:"));
+        // Every argument says what it is.
+        for line in spanish.lines().chain(english.lines()) {
+            let line = line.trim();
+            let bare = (line.starts_with('<') || line.starts_with('[') || line.starts_with('-'))
+                && !line.contains("  ");
+            assert!(!bare, "an argument without help: {line}");
+        }
         for spanish_text in ["Cuenta", "Muestra", "Opciones", "proyecto", "Claves"] {
             assert!(
                 !english.contains(spanish_text),
@@ -3153,8 +3547,79 @@ mod tests {
             );
         }
         assert!(english.contains("Usage:") && english.contains("<ACCOUNT>"));
+        assert!(english.contains("Day to day:") && english.contains("Accounts and team:"));
         // Commands are English only: no Spanish aliases in either help.
         assert!(!english.contains("alias") && !spanish.contains("alias"));
+    }
+
+    #[test]
+    fn every_command_is_in_one_group_of_the_help() {
+        let mut command = Cli::full_command();
+        command.build();
+        let grouped: Vec<&str> = command_groups()
+            .into_iter()
+            .flat_map(|(_, names)| names.iter().copied())
+            .collect();
+        let mut visible: Vec<&str> = command
+            .get_subcommands()
+            .filter(|c| !c.is_hide_set())
+            .map(|c| c.get_name())
+            .collect();
+        let mut sorted = grouped.clone();
+        sorted.sort_unstable();
+        sorted.dedup();
+        visible.sort_unstable();
+        assert_eq!(sorted.len(), grouped.len(), "a command in two groups");
+        assert_eq!(sorted, visible);
+    }
+
+    #[test]
+    fn clap_errors_read_in_spanish() {
+        let text = "error: unrecognized subcommand 'tsk'\n\n  tip: some similar subcommands exist: 'ask', 'tasks'\n\nUsage: hedy [OPCIONES] [COMANDO]\n\nFor more information, try '--help'.\n";
+        assert_eq!(
+            spanish_error(text),
+            "error: subcomando desconocido 'tsk'\n\n  sugerencia: hay subcomandos parecidos: 'ask', 'tasks'\n\nUso: hedy [OPCIONES] [COMANDO]\n\nPara más información, prueba '--help'.\n"
+        );
+        assert_eq!(
+            spanish_error(
+                "error: invalid value 'x' for '[MODO]'\n  [possible values: manual, auto]\n"
+            ),
+            "error: valor no válido 'x' para '[MODO]'\n  [valores posibles: manual, auto]\n"
+        );
+        assert_eq!(
+            spanish_error("error: unexpected argument '--bogus' found\n"),
+            "error: argumento inesperado '--bogus'\n"
+        );
+    }
+
+    #[test]
+    fn memory_add_takes_words_a_kind_and_where() {
+        let parse = |args: &[&str]| Cli::try_parse_from(args).map(|c| c.command);
+        match parse(&[
+            "hedy", "memory", "add", "usa", "pnpm", "--kind", "rule", "--global",
+        ]) {
+            Ok(Some(Command::Memory {
+                command:
+                    Some(MemoryCommand::Add {
+                        text, kind, global, ..
+                    }),
+            })) => {
+                assert_eq!(text, ["usa", "pnpm"]);
+                assert_eq!(kind, "rule");
+                assert!(global);
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(parse(&["hedy", "memory", "add"]).is_err());
+        assert!(parse(&["hedy", "memory", "add", "x", "--kind", "idea"]).is_err());
+        assert!(parse(&["hedy", "memory", "add", "x", "--project", "--global"]).is_err());
+        // The ids as `hedy memory list` shows them.
+        assert!(matches!(
+            parse(&["hedy", "memory", "approve", "#12"]),
+            Ok(Some(Command::Memory {
+                command: Some(MemoryCommand::Approve { id: 12 })
+            }))
+        ));
     }
 
     #[test]

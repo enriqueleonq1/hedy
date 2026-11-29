@@ -8,6 +8,7 @@ mod editor;
 mod flow_edit;
 mod flow_run;
 mod keys;
+mod markdown;
 mod mascot;
 mod memory_ask;
 mod permission;
@@ -67,6 +68,7 @@ fn main() -> ExitCode {
 }
 
 fn run(cli: Cli) -> Result<ExitCode> {
+    let home = cli.command.is_none();
     let command = cli.command.unwrap_or(Command::Status { json: false });
     if let Command::Completions { shell } = command {
         let mut script = Vec::new();
@@ -98,6 +100,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
     }
 
     match command {
+        Command::Status { .. } if home => commands::home(&hedy, &dir),
         Command::Status { json } => commands::status(&hedy, &dir, json),
         Command::Use {
             account,
@@ -236,7 +239,9 @@ fn run(cli: Cli) -> Result<ExitCode> {
             AccountCommand::Add(args) => commands::add_account(&hedy, args),
             AccountCommand::List => commands::list_accounts(&hedy),
             AccountCommand::Login { account } => commands::login(&hedy, &account),
-            AccountCommand::Remove { account } => commands::remove_account(&hedy, &account),
+            AccountCommand::Remove { account, reassign } => {
+                commands::remove_account(&hedy, &account, reassign.as_deref())
+            }
             AccountCommand::Rename { account, name } => {
                 commands::rename_account(&hedy, &account, &name)
             }
@@ -258,6 +263,16 @@ fn run(cli: Cli) -> Result<ExitCode> {
         },
         Command::Memory { command } => match command.unwrap_or(MemoryCommand::List) {
             MemoryCommand::List => commands::memory_list(&hedy, &dir),
+            MemoryCommand::Add {
+                text,
+                kind,
+                project: _,
+                global,
+            } => {
+                // A note of the user's own is approved: an AI only proposes.
+                commands::refuse_in_agent_session()?;
+                commands::memory_add(&hedy, &dir, &text.join(" "), &kind, global)
+            }
             MemoryCommand::Ask(args) => memory_ask::memory_ask(&hedy, &dir, args),
             MemoryCommand::Approve { id } => commands::memory_approve(&hedy, id),
             MemoryCommand::Reject { id } => {

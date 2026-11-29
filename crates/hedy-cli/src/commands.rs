@@ -205,6 +205,123 @@ pub fn status(hedy: &Hedy, dir: &Path, json: bool) -> Result<()> {
     if json {
         return status_json(hedy, dir);
     }
+    status_screen(hedy, dir, true).map(|_| ())
+}
+
+/// `hedy` alone: the status, then what to do next from here.
+pub fn home(hedy: &Hedy, dir: &Path) -> Result<()> {
+    // Without accounts, the screen already says how to add the first one.
+    if !status_screen(hedy, dir, false)? {
+        return Ok(());
+    }
+    let s = Style::for_stdout();
+    crate::task::print_steps(&s, &home_steps(hedy, dir)?);
+    if s.enabled() {
+        println!();
+    }
+    Ok(())
+}
+
+/// What `hedy` suggests: making this folder a project; else answering or
+/// reviewing its tasks, first the one that waits longest; else a new task.
+fn home_steps(hedy: &Hedy, dir: &Path) -> Result<Vec<(String, String)>> {
+    let Some(project) = hedy.project_for(dir)? else {
+        return Ok(vec![
+            (
+                tr!("hedy use <cuenta>", "hedy use <account>"),
+                tr!(
+                    "hace de esta carpeta un proyecto, con esa cuenta",
+                    "makes this folder a project, with that account"
+                ),
+            ),
+            (
+                tr!("hedy new <nombre>", "hedy new <name>"),
+                tr!(
+                    "empieza un proyecto desde cero",
+                    "starts a project from scratch"
+                ),
+            ),
+            (
+                "hedy tasks --all".to_owned(),
+                tr!(
+                    "lo que hacen tus IAs en todos los proyectos",
+                    "what your AIs are doing in every project"
+                ),
+            ),
+        ]);
+    };
+    let mut steps = Vec::new();
+    if project.account.is_none() && hedy.setting(Setting::DefaultAccount)?.is_none() {
+        steps.push((
+            tr!("hedy use <cuenta>", "hedy use <account>"),
+            tr!(
+                "elige con qué cuenta trabaja este proyecto",
+                "picks the account this project works with"
+            ),
+        ));
+    }
+    let mut board = hedy.activity()?;
+    board.retain(|a| a.task.project == project.path);
+    let ids: Vec<&hedy_core::domain::TaskId> = board.iter().map(|a| &a.task.id).collect();
+    let shorts = hedy.short_task_ids(&ids)?;
+    let rows: Vec<_> = board.iter().zip(&shorts).collect();
+    if let Some((item, short)) = rows.iter().find(|(a, _)| a.state.needs_you()) {
+        let title = fit(&item.task.title, 40);
+        let state = item.state.label();
+        steps.push((
+            format!("hedy task show {short}"),
+            tr!(
+                "«{title}» te espera: {state}",
+                "«{title}» waits for you: {state}"
+            ),
+        ));
+    }
+    let ready = rows.iter().find(|(a, _)| {
+        a.state == TaskState::Review
+            && matches!(
+                hedy.task_report(&a.task.id).ok().and_then(|r| r.ending),
+                Some(Ending::Changes | Ending::Stopped { changes: true })
+            )
+    });
+    if let Some((item, short)) = ready {
+        let title = fit(&item.task.title, 40);
+        steps.push((
+            format!("hedy task diff {short}"),
+            tr!(
+                "«{title}» está lista: mira sus cambios",
+                "«{title}» is ready: look at its changes"
+            ),
+        ));
+        steps.push((
+            format!("hedy task accept {short}"),
+            tr!(
+                "y llévalos a tu carpeta con un commit",
+                "and bring them to your folder with a commit"
+            ),
+        ));
+    }
+    if steps.is_empty() {
+        steps.push((
+            tr!("hedy do \"…\"", "hedy do \"…\""),
+            tr!(
+                "pide un cambio a una IA y síguelo aquí",
+                "ask an AI for a change and follow it here"
+            ),
+        ));
+        steps.push((
+            tr!("hedy ask \"…\"", "hedy ask \"…\""),
+            tr!(
+                "una pregunta rápida, sin tocar el código",
+                "a quick question, without touching the code"
+            ),
+        ));
+    }
+    Ok(steps)
+}
+
+/// The status screen; `false` when there are no accounts yet (it says how to
+/// add one). `tip`: one of Hedy's tips at the end, in a terminal.
+fn status_screen(hedy: &Hedy, dir: &Path, tip: bool) -> Result<bool> {
     let s = Style::for_stdout();
     let ids: Vec<String> = hedy
         .accounts()?
@@ -238,7 +355,7 @@ pub fn status(hedy: &Hedy, dir: &Path, json: bool) -> Result<()> {
 
     if status.accounts.is_empty() {
         print_no_accounts(&s);
-        return Ok(());
+        return Ok(false);
     }
 
     let find =
@@ -312,6 +429,9 @@ pub fn status(hedy: &Hedy, dir: &Path, json: bool) -> Result<()> {
         })
         .collect();
     print_cards(&s, &cards);
+    if !tip {
+        return Ok(true);
+    }
     if s.enabled() {
         print_tip(&s);
     } else {
@@ -323,7 +443,7 @@ pub fn status(hedy: &Hedy, dir: &Path, json: bool) -> Result<()> {
             )
         );
     }
-    Ok(())
+    Ok(true)
 }
 
 /// A mode in the words of `hedy permissions` (`manual`, `edits`, `auto`).
@@ -1513,9 +1633,36 @@ fn read_api_key(account: &Account) -> Result<String> {
     }
 }
 
-pub fn remove_account(hedy: &Hedy, id: &str) -> Result<()> {
+pub fn remove_account(hedy: &Hedy, id: &str, reassign: Option<&str>) -> Result<()> {
     let s = Style::for_stdout();
-    let account = hedy.remove_account(id)?;
+    if let Some(other) = reassign {
+        let target = hedy.account(other)?;
+        let label = account_label(&s, &target);
+        for project in hedy.reassign_account(id, other)? {
+            let name = s.bold(&project.name);
+            let path = s.muted(short_path(&project.path));
+            println!(
+                "{} {}",
+                s.ok("✔"),
+                tr!(
+                    "{name} {path} pasa a {label}",
+                    "{name} {path} moves to {label}"
+                )
+            );
+        }
+    }
+    let account = match hedy.remove_account(id) {
+        Err(error @ hedy_core::application::AppError::AccountInUse { .. }) => {
+            bail!(
+                "{error}\n  {}",
+                tr!(
+                    "o pásalos a otra al quitarla: `hedy account remove {id} --reassign <otra>`",
+                    "or move them to another one as you remove it: `hedy account remove {id} --reassign <other>`"
+                )
+            )
+        }
+        result => result?,
+    };
     let label = account_label(&s, &account);
     println!(
         "{} {}",
@@ -1800,6 +1947,56 @@ pub fn memory_list(hedy: &Hedy, dir: &Path) -> Result<()> {
         );
         println!("  {}\n", hint(&s, &line));
     }
+    Ok(())
+}
+
+/// `hedy memory add`: a note of the user's own, approved at once (only an
+/// AI's notes wait as proposals). In the current project, or for all of them.
+pub fn memory_add(hedy: &Hedy, dir: &Path, text: &str, kind: &str, global: bool) -> Result<()> {
+    let s = Style::for_stdout();
+    let category: Category = kind.parse()?;
+    let project = if global {
+        None
+    } else {
+        match hedy.project_for(dir)? {
+            Some(project) => Some(project),
+            None => bail!(
+                "{}",
+                tr!(
+                    "esta carpeta no es un proyecto de Hedy: usa `--global` para todos tus proyectos, o `hedy use <cuenta>` primero",
+                    "this folder is not a Hedy project: use `--global` for all your projects, or `hedy use <account>` first"
+                )
+            ),
+        }
+    };
+    let note = hedy.add_note(project.as_ref().map(|p| p.path.as_path()), text, category)?;
+    let id = note.id;
+    let kind = category_label(note.category).to_lowercase();
+    let place = match &project {
+        Some(project) => {
+            let name = s.bold(&project.name);
+            tr!("en la memoria de {name}", "in {name}'s memory")
+        }
+        None => tr!("para todos tus proyectos", "for all your projects"),
+    };
+    println!(
+        "{} {}",
+        s.ok("✔"),
+        tr!(
+            "Nota #{id} guardada {place} ({kind}).",
+            "Note #{id} saved {place} ({kind})."
+        )
+    );
+    println!(
+        "  {}",
+        hint(
+            &s,
+            &tr!(
+                "Tus IAs la leen desde su próxima tarea. Mírala con `hedy memory list`.",
+                "Your AIs read it from their next task. See it with `hedy memory list`."
+            )
+        )
+    );
     Ok(())
 }
 

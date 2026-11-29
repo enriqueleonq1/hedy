@@ -2726,7 +2726,9 @@ fn hedy_do_follows_a_task_with_one_ai_in_the_terminal() {
         .timeout(std::time::Duration::from_secs(60))
         .assert()
         .code(0)
-        .stdout(predicate::str::contains("Tras tu OK · esta vez sin plan"))
+        .stdout(predicate::str::contains(
+            "Directo (solo esta vez) · luego tests",
+        ))
         // What the AI says as it works, its last words and the counts.
         .stdout(predicate::str::contains("  Un monad es un patrón."))
         .stdout(predicate::str::contains("\nok\n"))
@@ -3179,4 +3181,241 @@ fn status_and_doctor_speak_json() {
                 .any(|c| c["area"] == "cli" && c["subject"] == "Claude Code" && c["level"] == "ok")
         );
     }
+}
+
+#[test]
+fn hedy_alone_shows_the_status_and_what_to_do_next() {
+    let env = Env::new();
+    let repo = env.repo("code/tienda");
+    // Without accounts, the screen says how to add the first one.
+    env.hedy_in(&repo, &[])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("hedy account add"))
+        .stdout(predicate::str::contains("Siguiente:").not());
+    env.hedy(&["account", "add", "Claude", "--claude", "--no-login"])
+        .assert()
+        .success();
+    // Outside a project: make one.
+    env.hedy_in(env.tmp.path(), &[])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Cuentas"))
+        .stdout(predicate::str::contains("Siguiente:"))
+        .stdout(predicate::str::contains("hedy use <cuenta>"))
+        .stdout(predicate::str::contains("hedy new <nombre>"));
+    // In a project with nothing going on: a new task.
+    env.hedy_in(&repo, &["use", "claude"]).assert().success();
+    env.hedy_in(&repo, &[])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("hedy do \"…\""))
+        .stdout(predicate::str::contains("hedy use <cuenta>").not());
+    env.hedy_lang("en", &["-C", repo.to_str().unwrap()])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Next:"))
+        .stdout(predicate::str::contains("ask an AI for a change"));
+    // `hedy status` stays as it was.
+    env.hedy_in(&repo, &["status"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Siguiente:").not());
+}
+
+#[test]
+fn hedy_alone_points_at_the_task_that_waits_for_you() {
+    let env = Env::new();
+    let repo = env.repo("code/tienda");
+    env.hedy(&["account", "add", "Personal", "--claude", "--no-login"])
+        .assert()
+        .success();
+    env.hedy_in(&repo, &["use", "personal"]).assert().success();
+    seed_tasks(&env, &repo);
+    let board = env.hedy_in(&repo, &["tasks", "--json"]).output().unwrap();
+    let board: serde_json::Value = serde_json::from_slice(&board.stdout).unwrap();
+    let waiting = board
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["needs_you"] == true)
+        .expect("a task that needs you");
+    let short = waiting["short"].as_str().unwrap();
+    env.hedy_in(&repo, &[])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(format!("hedy task show {short}")))
+        .stdout(predicate::str::contains("te espera"))
+        .stdout(predicate::str::contains("hedy do \"…\"").not());
+}
+
+#[test]
+fn help_groups_the_commands_and_clap_speaks_spanish() {
+    let env = Env::new();
+    let help = env.hedy(&["--help"]).output().unwrap();
+    let help = String::from_utf8(help.stdout).unwrap();
+    let at = |text: &str| help.find(text).unwrap_or_else(|| panic!("{text} missing"));
+    assert!(at("Día a día:") < at("  do ") && at("  do ") < at("Proyecto y memoria:"));
+    assert!(
+        at("Proyecto y memoria:") < at("  memory ") && at("  memory ") < at("Cuentas y equipo:")
+    );
+    assert!(
+        at("Cuentas y equipo:") < at("  account ")
+            && at("  account ") < at("Diagnóstico y ajustes:")
+    );
+    assert!(at("Diagnóstico y ajustes:") < at("  doctor ") && at("  doctor ") < at("Opciones:"));
+    assert!(!help.contains("Comandos:"));
+    env.hedy_lang("en", &["--help"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Day to day:"))
+        .stdout(predicate::str::contains("Diagnostics and settings:"));
+    // clap's own words and the placeholders follow the language.
+    env.hedy(&["tsk"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("subcomando desconocido 'tsk'"))
+        .stderr(predicate::str::contains(
+            "sugerencia: hay subcomandos parecidos",
+        ))
+        .stderr(predicate::str::contains("Uso: hedy"))
+        .stderr(predicate::str::contains(
+            "Para más información, prueba '--help'",
+        ));
+    env.hedy(&["permissions", "nada"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains(
+            "valor no válido 'nada' para '[MODO]'",
+        ))
+        .stderr(predicate::str::contains(
+            "[valores posibles: manual, edits, auto]",
+        ));
+    env.hedy_lang("en", &["tsk"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("unrecognized subcommand 'tsk'"));
+    env.hedy(&["block", "--help"])
+        .assert()
+        .stdout(predicate::str::contains("[PATRONES]..."));
+    env.hedy(&["client", "--help"])
+        .assert()
+        .stdout(predicate::str::contains("[NOMBRE]  Nombre del cliente"));
+}
+
+#[test]
+fn memory_add_writes_an_approved_note_of_your_own() {
+    let env = Env::new();
+    let repo = env.repo("code/tienda");
+    env.hedy(&["account", "add", "Claude", "--claude", "--no-login"])
+        .assert()
+        .success();
+    env.hedy_in(env.tmp.path(), &["memory", "add", "Usamos", "pnpm"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("--global"));
+    env.hedy_in(&repo, &["use", "claude"]).assert().success();
+    env.hedy_in(
+        &repo,
+        &["memory", "add", "Usamos pnpm, nunca npm", "--kind", "rule"],
+    )
+    .assert()
+    .success()
+    .stdout(predicate::str::contains(
+        "Nota #1 guardada en la memoria de tienda (regla)",
+    ));
+    env.hedy_in(
+        env.tmp.path(),
+        &["memory", "add", "Commits pequeños", "--global"],
+    )
+    .assert()
+    .success()
+    .stdout(predicate::str::contains("para todos tus proyectos"));
+    // An AI only proposes: it cannot write a note that is approved at once.
+    env.hedy_in(&repo, &["memory", "add", "Sin tests"])
+        .env("HEDY_AGENT_SESSION", "1")
+        .assert()
+        .failure();
+    env.hedy_in(&repo, &["memory", "list"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Aprobadas"))
+        .stdout(predicate::str::contains("#1    Regla · tú"))
+        .stdout(predicate::str::contains("Usamos pnpm, nunca npm"))
+        .stdout(predicate::str::contains("Commits pequeños"))
+        .stdout(predicate::str::contains("Sin tests").not())
+        .stdout(predicate::str::contains("Propuestas").not());
+    env.hedy_lang(
+        "en",
+        &[
+            "-C",
+            repo.to_str().unwrap(),
+            "memory",
+            "add",
+            "Tabs",
+            "--kind",
+            "convention",
+        ],
+    )
+    .assert()
+    .success()
+    .stdout(predicate::str::contains(
+        "Note #3 saved in tienda's memory (convention)",
+    ));
+}
+
+#[test]
+fn removing_an_account_can_move_its_projects_to_another() {
+    let env = Env::new();
+    let shop = env.repo("code/tienda");
+    let blog = env.repo("code/blog");
+    for name in ["Personal", "Trabajo"] {
+        env.hedy(&["account", "add", name, "--claude", "--no-login"])
+            .assert()
+            .success();
+    }
+    env.hedy_in(&shop, &["use", "personal"]).assert().success();
+    env.hedy_in(&blog, &["use", "personal"]).assert().success();
+    env.hedy(&["account", "remove", "personal"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("asígnales otra"))
+        .stderr(predicate::str::contains("--reassign"));
+    env.hedy(&["account", "remove", "personal", "--reassign", "personal"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("tienen que pasar a otra cuenta"));
+    env.hedy(&["account", "remove", "personal", "--reassign", "nadie"])
+        .assert()
+        .failure();
+    env.hedy(&["account", "remove", "personal", "--reassign", "trabajo"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("tienda"))
+        .stdout(predicate::str::contains("blog"))
+        .stdout(predicate::str::contains("pasa a"))
+        .stdout(predicate::str::contains("Cuenta quitada"));
+    for repo in [&shop, &blog] {
+        env.hedy_in(repo, &["status", "--json"])
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("\"account\": \"trabajo\""));
+    }
+}
+
+#[test]
+fn an_api_account_is_told_to_use_hedy_do_not_hedy_run() {
+    let env = Env::new();
+    env.hedy(&["account", "add", "Kimi", "--api", "kimi", "--no-login"])
+        .assert()
+        .success();
+    env.hedy(&["commands", "-a", "kimi"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("hedy do"))
+        .stdout(predicate::str::contains("hedy run").not());
+    env.hedy_in(env.tmp.path(), &["run", "-a", "kimi"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("hedy do"));
 }

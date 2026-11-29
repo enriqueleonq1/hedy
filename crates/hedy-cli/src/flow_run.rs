@@ -42,6 +42,7 @@ use hedy_core::application::ports::TaskEvents;
 use hedy_core::application::{Hedy, NewTask, TaskReport};
 use hedy_core::domain::{
     AgentEvent, Decision, Ending, ModelFit, PermissionMode, Task, TaskId, TaskMode, TaskStatus,
+    WorkingStyle,
 };
 use hedy_core::tr;
 
@@ -976,8 +977,8 @@ impl Screen {
             Asking::Approval => (
                 "› ".to_owned(),
                 tr!(
-                    "s: aprobar · escribe qué cambiar · [Enter] no · Ctrl+G: editor",
-                    "y: approve · write what to change · [Enter] no · Ctrl+G: editor"
+                    "s y Enter: aprobar · escribe qué cambiar · Enter solo: no · Ctrl+G: editor",
+                    "y and Enter: approve · write what to change · Enter alone: no · Ctrl+G: editor"
                 ),
             ),
             Asking::Nothing => (
@@ -1369,16 +1370,7 @@ pub fn run_do(
         None => hedy.start_task(request)?,
     };
     // The project's way of working, and what this task changes of it.
-    let mut name = project.working.name();
-    match plan {
-        Some(true) if !project.working.plan => {
-            name.push_str(&tr!(" · esta vez con plan", " · this time with a plan"))
-        }
-        Some(false) if project.working.plan => {
-            name.push_str(&tr!(" · esta vez sin plan", " · this time without a plan"))
-        }
-        _ => {}
-    }
+    let mut name = working_words(&project.working, plan);
     if options.account.is_some()
         && let Ok(account) = hedy.account(task.account.as_str())
     {
@@ -1400,6 +1392,37 @@ pub fn run_do(
     };
     let outcome = follow_task(&hedy, task, &name, &mut terminal, how, &tx, &rx)?;
     finish_command(&hedy, &id, outcome, &mut terminal, how, &tx, &rx)
+}
+
+/// How a task of `hedy do` works, for people: «Con plan» (it waits for your
+/// OK before changing code) or «Directo», whether only this time, and the
+/// checks Hedy runs after. The app's names for the presets («Tras tu OK»)
+/// say less on a terminal line.
+fn working_words(working: &WorkingStyle, plan: Option<bool>) -> String {
+    let plan_first = plan.unwrap_or(working.plan);
+    let mut words = if plan_first {
+        tr!("Con plan", "With a plan")
+    } else {
+        tr!("Directo", "Direct")
+    };
+    if plan.is_some_and(|plan| plan != working.plan) {
+        words.push_str(&tr!(" (solo esta vez)", " (this time only)"));
+    }
+    let mut checks = Vec::new();
+    if working.tests {
+        checks.push(tr!("tests", "tests"));
+    }
+    if working.e2e && working.e2e_command.is_some() {
+        checks.push(tr!("e2e", "e2e"));
+    }
+    if working.review {
+        checks.push(tr!("una revisión", "a review"));
+    }
+    if !checks.is_empty() {
+        let checks = checks.join(&tr!(" y ", " and "));
+        words.push_str(&tr!(" · luego {checks}", " · then {checks}"));
+    }
+    words
 }
 
 /// `hedy task say` and `hedy do -c`: a follow-up to a task, followed here
@@ -1847,7 +1870,10 @@ fn follow_task(
                     if let Some(footer) = screen.footer.as_mut() {
                         footer.queued = 0;
                     }
-                    let first = clean(text.lines().next().unwrap_or(""));
+                    let mut first = clean(text.lines().next().unwrap_or(""));
+                    if text.trim().lines().count() > 1 {
+                        first.push_str(" ⏎ …");
+                    }
                     screen.line(format!(
                         "{} {}",
                         s.ok("↳"),
@@ -1938,7 +1964,11 @@ fn follow_task(
                         let text: String = last.text.chars().take(SHOWN).collect();
                         shown =
                             format!("\n{}\n{}\n", s.bold(clean(&last.role)), clean_lines(&text));
-                        screen.line(&shown);
+                        screen.line(format!(
+                            "\n{}\n{}\n",
+                            s.bold(clean(&last.role)),
+                            crate::markdown::render(&s, &clean_lines(&text))
+                        ));
                     }
                     if auto_yes {
                         if let Err(e) = hedy.answer_flow_approval(&id, true, None) {
@@ -1984,7 +2014,7 @@ fn follow_task(
                     request_id: Some(request_id),
                 } => {
                     let plan = format!("\n{}\n", clean_lines(&text));
-                    screen.line(&plan);
+                    screen.line(format!("\n{}\n", crate::markdown::render(&s, plan.trim())));
                     if auto_yes {
                         let _ = hedy.answer_plan(&id, &request_id, true, None);
                         screen.line(format!(

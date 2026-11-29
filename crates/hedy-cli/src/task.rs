@@ -94,20 +94,7 @@ pub(crate) fn print_next_steps(s: &Style, task: &Task, short: &str, ending: Opti
     if steps.is_empty() {
         return;
     }
-    println!("\n  {}", s.bold(tr!("Siguiente:", "Next:")));
-    let widest = steps
-        .iter()
-        .map(|(c, _)| c.chars().count())
-        .max()
-        .unwrap_or(0);
-    for (command, what) in &steps {
-        let len = command.chars().count();
-        println!(
-            "    {}  {}",
-            pad(&s.command(command), len, widest),
-            s.muted(what)
-        );
-    }
+    print_steps(s, &steps);
     let app = if matches!(
         task.status,
         TaskStatus::Running | TaskStatus::WaitingApproval
@@ -123,6 +110,27 @@ pub(crate) fn print_next_steps(s: &Style, task: &Task, short: &str, ending: Opti
         )
     };
     println!("  {}", s.muted(app));
+}
+
+/// «Siguiente:» and each command beside what it does.
+pub(crate) fn print_steps(s: &Style, steps: &[(String, String)]) {
+    if steps.is_empty() {
+        return;
+    }
+    println!("\n  {}", s.bold(tr!("Siguiente:", "Next:")));
+    let widest = steps
+        .iter()
+        .map(|(c, _)| c.chars().count())
+        .max()
+        .unwrap_or(0);
+    for (command, what) in steps {
+        let len = command.chars().count();
+        println!(
+            "    {}  {}",
+            pad(&s.command(command), len, widest),
+            s.muted(what)
+        );
+    }
 }
 
 /// A project by its name (its folder, if no longer registered).
