@@ -2861,6 +2861,7 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
 /* Sticks where it starts (the screen's top padding), not cut against the edge. */
 .settings__index { position: sticky; top: var(--space-6); display: grid; gap: var(--space-3); }
 .settings__search { width: 100%; }
+.settings__no-match { padding: 0 10px; }
 .settings__index-group { display: grid; gap: 2px; }
 .settings__index-title { padding: 6px 10px 2px; font: 600 var(--text-eyebrow) var(--font-ui); letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; color: var(--muted); }
 .settings__index-item {

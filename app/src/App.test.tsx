@@ -476,9 +476,14 @@ describe("Settings", () => {
     // The section on screen stays while searching.
     expect(screen.getByRole("heading", { level: 1, name: "General" })).toBeInTheDocument();
 
-    await user.clear(search);
+    // Escape clears the search; Enter opens the first section found.
+    await user.keyboard("{Escape}");
+    expect(search).toHaveValue("");
     expect(indexItems()).toHaveLength(8);
     expect(within(index()).queryByText("Nada coincide.")).not.toBeInTheDocument();
+    await user.type(search, "conflicto{Enter}");
+    expect(await screen.findByRole("heading", { level: 1, name: "Sincronización" })).toBeInTheDocument();
+    await user.clear(search);
 
     // A result opens its section.
     await user.type(search, "plant");

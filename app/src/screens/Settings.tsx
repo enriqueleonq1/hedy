@@ -125,6 +125,17 @@ export function Settings({
             placeholder={t("settings.search")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            // Enter opens the first section found; Escape clears the search.
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                const first = INDEX.flatMap((g) => g.items.filter((item) => matches(g.group, item)))[0];
+                if (first && needle) onSection(first.id);
+              } else if (e.key === "Escape" && query) {
+                e.preventDefault();
+                e.stopPropagation();
+                setQuery("");
+              }
+            }}
           />
           {INDEX.map(({ group, items }) => {
             const shown = items.filter((item) => matches(group, item));
@@ -147,7 +158,7 @@ export function Settings({
             );
           })}
           {needle && !INDEX.some((g) => g.items.some((item) => matches(g.group, item))) && (
-            <p className="small muted">{t("settings.noMatch")}</p>
+            <p className="small muted settings__no-match">{t("settings.noMatch")}</p>
           )}
         </nav>
         <div className="settings__content">
