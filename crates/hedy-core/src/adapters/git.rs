@@ -6,7 +6,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use crate::application::ports::{Git, MergeOutcome, PortError, PortResult};
+use crate::application::ports::{Git, MergeOutcome, PortError, PortResult, WorktreeEntry};
 use crate::domain::diff::{Commit, DiffLine, FileDiff, FileStatus, Hunk, LineKind, parse_unified};
 use crate::domain::permissions::is_secret_path;
 use crate::tr;
@@ -321,6 +321,27 @@ pub(super) fn git(dir: &Path, args: &[&str]) -> PortResult<String> {
     }
 }
 
+/// `git worktree list --porcelain`: a block per worktree, its path and
+/// its branch (none when detached).
+fn parse_worktrees(out: &str) -> Vec<WorktreeEntry> {
+    let mut entries = Vec::new();
+    for block in out.split("\n\n") {
+        let mut path = None;
+        let mut branch = None;
+        for line in block.lines() {
+            if let Some(p) = line.strip_prefix("worktree ") {
+                path = Some(PathBuf::from(p));
+            } else if let Some(b) = line.strip_prefix("branch ") {
+                branch = Some(b.strip_prefix("refs/heads/").unwrap_or(b).to_owned());
+            }
+        }
+        if let Some(path) = path {
+            entries.push(WorktreeEntry { path, branch });
+        }
+    }
+    entries
+}
+
 impl Git for GitCli {
     fn current_branch(&self, repo: &Path) -> PortResult<String> {
         git(repo, &["symbolic-ref", "--quiet", "--short", "HEAD"])
@@ -494,6 +515,42 @@ impl Git for GitCli {
     fn remove_worktree(&self, repo: &Path, path: &Path, branch: &str) -> PortResult<()> {
         self.remove_detached_worktree(repo, path)?;
         git(repo, &["branch", "-D", branch]).map(drop)
+    }
+
+    fn worktrees(&self, repo: &Path) -> PortResult<Vec<WorktreeEntry>> {
+        let out = git(repo, &["worktree", "list", "--porcelain"])?;
+        Ok(parse_worktrees(&out))
+    }
+
+    fn branches(&self, repo: &Path, prefix: &str) -> PortResult<Vec<String>> {
+        let pattern = format!("refs/heads/{prefix}");
+        let out = git(
+            repo,
+            &["for-each-ref", "--format=%(refname:short)", &pattern],
+        )?;
+        Ok(out
+            .lines()
+            .map(str::trim)
+            .filter(|b| b.starts_with(prefix))
+            .map(str::to_owned)
+            .collect())
+    }
+
+    fn delete_branch(&self, repo: &Path, branch: &str) -> PortResult<()> {
+        git(repo, &["branch", "-D", branch]).map(drop)
+    }
+
+    fn is_merged(&self, repo: &Path, branch: &str) -> PortResult<bool> {
+        let spec = format!("refs/heads/{branch}");
+        let out = run(repo, &["merge-base", "--is-ancestor", &spec, "HEAD"])?;
+        match out.status.code() {
+            Some(0) => Ok(true),
+            Some(1) => Ok(false),
+            _ => Err(PortError::new(format!(
+                "git merge-base: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            ))),
+        }
     }
 
     fn uncommitted_changes(&self, repo: &Path) -> PortResult<usize> {
@@ -1086,6 +1143,42 @@ mod tests {
         g.add_worktree(&repo, &wt, "hedy/t1", &base).unwrap();
         fs::remove_dir_all(&wt).unwrap();
         assert!(g.branch_off(&wt, "hedy/t1").is_err());
+    }
+
+    #[test]
+    fn worktrees_branches_and_what_is_merged_are_listed() {
+        let (_tmp, repo) = repo();
+        let g = GitCli;
+        let base = g.head_commit(&repo).unwrap();
+        let wt = repo.join(".hedy/worktrees/t1");
+        g.add_worktree(&repo, &wt, "hedy/uno-t1", &base).unwrap();
+        let copy = repo.join(".hedy/worktrees/t2");
+        g.add_detached_worktree(&repo, &copy, &base).unwrap();
+        fs::write(wt.join("nuevo.py"), "x = 1\n").unwrap();
+        g.commit_all(&wt, "Nuevo").unwrap();
+
+        let listed = g.worktrees(&repo).unwrap();
+        let wt = wt.canonicalize().unwrap();
+        let copy = copy.canonicalize().unwrap();
+        assert!(listed.contains(&WorktreeEntry {
+            path: wt,
+            branch: Some("hedy/uno-t1".into())
+        }));
+        assert!(listed.contains(&WorktreeEntry {
+            path: copy,
+            branch: None
+        }));
+        assert_eq!(listed.len(), 3, "{listed:?}");
+        git(&repo, &["branch", "hedy/dos-t3"]).unwrap();
+        assert_eq!(
+            g.branches(&repo, "hedy/").unwrap(),
+            vec!["hedy/dos-t3".to_owned(), "hedy/uno-t1".to_owned()]
+        );
+        assert!(g.is_merged(&repo, "hedy/dos-t3").unwrap());
+        assert!(!g.is_merged(&repo, "hedy/uno-t1").unwrap());
+        assert!(g.is_merged(&repo, "hedy/no-existe").is_err());
+        g.delete_branch(&repo, "hedy/dos-t3").unwrap();
+        assert_eq!(g.branches(&repo, "hedy/").unwrap(), vec!["hedy/uno-t1"]);
     }
 
     #[test]

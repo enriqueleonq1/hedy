@@ -44,6 +44,7 @@ mod skill_trial;
 mod skills;
 mod status;
 mod sync;
+mod task_prune;
 mod task_ref;
 mod task_report;
 mod tasks;
@@ -108,6 +109,7 @@ pub use sync::{
     SyncDevice, SyncReport, SyncStatus, TeamInvite, TeamJoin, TeamNote, TeamPerson, TeamShare,
     TeamStatus, TeamSuggestion, TeamSummary, TeamWriteOutcome,
 };
+pub use task_prune::{Leftover, LeftoverReason, Leftovers, Pruned};
 pub use task_ref::LAST_TASK;
 pub use task_report::TaskReport;
 pub use tasks::NewTask;

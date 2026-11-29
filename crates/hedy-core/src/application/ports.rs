@@ -608,6 +608,14 @@ pub enum MergeOutcome {
     Conflict,
 }
 
+/// A worktree as git lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorktreeEntry {
+    pub path: PathBuf,
+    /// Its branch; `None` when detached.
+    pub branch: Option<String>,
+}
+
 pub trait Git: Send + Sync {
     fn current_branch(&self, repo: &Path) -> PortResult<String>;
     fn head_commit(&self, repo: &Path) -> PortResult<String>;
@@ -642,6 +650,15 @@ pub trait Git: Send + Sync {
     fn merge(&self, repo: &Path, base_branch: &str, branch: &str) -> PortResult<MergeOutcome>;
     /// Removes the worktree and deletes its branch.
     fn remove_worktree(&self, repo: &Path, path: &Path, branch: &str) -> PortResult<()>;
+    /// The worktrees git knows of in `repo`, the main checkout included.
+    fn worktrees(&self, repo: &Path) -> PortResult<Vec<WorktreeEntry>>;
+    /// Local branches whose name starts with `prefix` (`hedy/`).
+    fn branches(&self, repo: &Path, prefix: &str) -> PortResult<Vec<String>>;
+    /// Whether every commit of `branch` is already in the main checkout's
+    /// current branch.
+    fn is_merged(&self, repo: &Path, branch: &str) -> PortResult<bool>;
+    /// Deletes a local branch that no worktree has checked out.
+    fn delete_branch(&self, repo: &Path, branch: &str) -> PortResult<()>;
     fn recent_commits(&self, repo: &Path, limit: usize) -> PortResult<Vec<Commit>>;
     /// Files with uncommitted changes in the main checkout (untracked included).
     fn uncommitted_changes(&self, repo: &Path) -> PortResult<usize>;

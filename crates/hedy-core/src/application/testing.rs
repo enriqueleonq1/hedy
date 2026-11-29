@@ -12,7 +12,7 @@ use super::ports::{
     PortResult, ProcessRunner, ProjectRepository, QueueRepository, RateLimit, RoleRecord,
     SecretStore, SettingsRepository, SkillRepository, SkillRevision, StoreHealth, TaskEvents,
     TaskRepository, TemplateRecord, TemplateRepository, ThemeStore, UsageProbe, UsageRecord,
-    UsageRepository,
+    UsageRepository, WorktreeEntry,
 };
 use super::{Hedy, NewAccount, Ports};
 use crate::domain::recall::NoteUse;
@@ -596,6 +596,12 @@ pub struct FakeGit {
     /// The branch a task's copy was moved to (`branch_off`).
     branch_off: Mutex<Option<String>>,
     brought_in: Mutex<Option<String>>,
+    /// What `worktrees` lists (removing one takes it out).
+    listed: Mutex<Vec<WorktreeEntry>>,
+    /// What `branches` lists (removing one takes it out).
+    branches: Mutex<Vec<String>>,
+    /// Branches `is_merged` says are merged.
+    merged: Mutex<Vec<String>>,
 }
 
 impl Default for FakeGit {
@@ -619,6 +625,9 @@ impl Default for FakeGit {
             work_left: Mutex::default(),
             branch_off: Mutex::default(),
             brought_in: Mutex::default(),
+            listed: Mutex::default(),
+            branches: Mutex::default(),
+            merged: Mutex::default(),
         }
     }
 }
@@ -697,6 +706,24 @@ impl FakeGit {
             })
             .collect();
     }
+    /// What `worktrees` lists: paths and their branches.
+    pub fn set_listed_worktrees(&self, entries: &[(&str, Option<&str>)]) {
+        *self.listed.lock().unwrap() = entries
+            .iter()
+            .map(|(path, branch)| WorktreeEntry {
+                path: path.into(),
+                branch: branch.map(str::to_owned),
+            })
+            .collect();
+    }
+    /// What `branches` lists.
+    pub fn set_branches(&self, branches: &[&str]) {
+        *self.branches.lock().unwrap() = branches.iter().map(|b| b.to_string()).collect();
+    }
+    /// Branches already merged into the main checkout.
+    pub fn set_merged(&self, branches: &[&str]) {
+        *self.merged.lock().unwrap() = branches.iter().map(|b| b.to_string()).collect();
+    }
     /// Worktrees added: "<branch> at <commit>".
     pub fn worktrees(&self) -> Vec<String> {
         self.worktrees.lock().unwrap().clone()
@@ -732,6 +759,7 @@ impl Git for FakeGit {
         Ok(())
     }
     fn remove_detached_worktree(&self, _: &Path, path: &Path) -> PortResult<()> {
+        self.listed.lock().unwrap().retain(|w| w.path != path);
         let path = path.display();
         self.log
             .lock()
@@ -785,9 +813,30 @@ impl Git for FakeGit {
         }
         Ok(outcome)
     }
-    fn remove_worktree(&self, _: &Path, _: &Path, branch: &str) -> PortResult<()> {
+    fn remove_worktree(&self, _: &Path, path: &Path, branch: &str) -> PortResult<()> {
+        self.listed.lock().unwrap().retain(|w| w.path != path);
+        self.branches.lock().unwrap().retain(|b| b != branch);
         self.log.lock().unwrap().push(format!("remove {branch}"));
         Ok(())
+    }
+    fn worktrees(&self, _: &Path) -> PortResult<Vec<WorktreeEntry>> {
+        Ok(self.listed.lock().unwrap().clone())
+    }
+    fn branches(&self, _: &Path, prefix: &str) -> PortResult<Vec<String>> {
+        let branches = self.branches.lock().unwrap();
+        Ok(branches
+            .iter()
+            .filter(|b| b.starts_with(prefix))
+            .cloned()
+            .collect())
+    }
+    fn delete_branch(&self, _: &Path, branch: &str) -> PortResult<()> {
+        self.branches.lock().unwrap().retain(|b| b != branch);
+        self.log.lock().unwrap().push(format!("delete {branch}"));
+        Ok(())
+    }
+    fn is_merged(&self, _: &Path, branch: &str) -> PortResult<bool> {
+        Ok(self.merged.lock().unwrap().iter().any(|b| b == branch))
     }
     fn recent_commits(&self, _: &Path, limit: usize) -> PortResult<Vec<Commit>> {
         let commits = self.commits.lock().unwrap();
