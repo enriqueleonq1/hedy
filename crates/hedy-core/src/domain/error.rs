@@ -151,8 +151,8 @@ impl DomainError {
                 "{provider} has no official CLI: use it with an API key"
             ),
             Self::NothingToLaunch => tr!(
-                "las cuentas por API key no tienen CLI que lanzar; se usan desde el chat de Hedy",
-                "API-key accounts have no CLI to launch; use them from Hedy's chat"
+                "las cuentas por API key no tienen CLI que lanzar; se usan con `hedy do`, `hedy ask` o el chat de Hedy",
+                "API-key accounts have no CLI to launch; use them with `hedy do`, `hedy ask` or Hedy's chat"
             ),
             Self::SingleAccountProvider { provider } => tr!(
                 "{provider} guarda la sesión en el llavero del sistema y no permite elegir carpeta: solo admite una cuenta por equipo, en su carpeta por defecto",

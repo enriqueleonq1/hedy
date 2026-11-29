@@ -139,10 +139,17 @@ fn print_none(s: &Style, account: &Account) {
             "{name} no le pasa sus comandos a Hedy.",
             "{name} does not tell Hedy its commands."
         ));
-        text.push(s.muted(tr!(
-            "Codex y las claves de API no tienen comandos con «/» fuera de su propia terminal; usa hedy run.",
-            "Codex and API keys have no \"/\" commands outside their own terminal; use hedy run."
-        )));
+        text.push(s.muted(if account.is_subscription() {
+            tr!(
+                "Sus comandos con «/» solo existen en su propia terminal: ábrela con hedy run.",
+                "Its \"/\" commands only exist in its own terminal: open it with hedy run."
+            )
+        } else {
+            tr!(
+                "Una cuenta por API key no tiene CLI ni comandos con «/»: pídele tareas con hedy do o preguntas con hedy ask.",
+                "An API-key account has no CLI and no \"/\" commands: give it tasks with hedy do or questions with hedy ask."
+            )
+        }));
     }
     mascot::print_beside(s, Mood::Sleepy, &text);
 }
