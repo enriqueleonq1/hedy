@@ -748,15 +748,18 @@ impl Agent {
         }
         // New files: resolve the closest folder that exists.
         let existing = lexical.ancestors().find(|p| p.exists()).unwrap_or(root);
-        let real = existing
-            .canonicalize()
-            .map_err(|e| {
-                tr!(
-                    "No se pudo resolver {path}: {e}",
-                    "Could not resolve {path}: {e}"
-                )
-            })?
-            .join(lexical.strip_prefix(existing).unwrap_or(Path::new("")));
+        let mut real = existing.canonicalize().map_err(|e| {
+            tr!(
+                "No se pudo resolver {path}: {e}",
+                "Could not resolve {path}: {e}"
+            )
+        })?;
+        // Joining an empty rest would add a trailing separator: an existing
+        // file would then read as a folder.
+        let rest = lexical.strip_prefix(existing).unwrap_or(Path::new(""));
+        if !rest.as_os_str().is_empty() {
+            real.push(rest);
+        }
         let inside = real.starts_with(root)
             || (!write && self.shared.iter().any(|dir| real.starts_with(dir)));
         if !inside {
@@ -1451,6 +1454,20 @@ mod tests {
             board: None,
             skills: None,
         }
+    }
+
+    /// An existing file resolves to itself: no trailing separator that would
+    /// make it read as a folder (every read of an existing file failed).
+    #[test]
+    fn existing_files_are_read() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(tmp.path().join("README.md"), "hola e2e").unwrap();
+        std::fs::create_dir(tmp.path().join("src")).unwrap();
+        std::fs::write(tmp.path().join("src/main.rs"), "fn main() {}").unwrap();
+        let agent = local_agent(tmp.path());
+        assert!(agent.read_file("README.md").contains("hola e2e"));
+        assert!(agent.read_file("src/main.rs").contains("fn main"));
+        assert!(agent.read_file("./README.md").contains("hola e2e"));
     }
 
     /// Records what the agent asks the skills for.
