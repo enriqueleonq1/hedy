@@ -633,7 +633,11 @@ function FrameStrip({ flow, readOnly, onOpen }: { flow: Flow; readOnly: boolean;
       ) : (
         <span className="flow-frame__title">{goal?.trim() ? goal : t("flows.frame.none")}</span>
       )}
-      {rules.length > 0 && <span className="flow-frame__chip">{t("flows.frame.rulesCount", { count: String(rules.length) })}</span>}
+      {rules.length > 0 && (
+        <span className="flow-frame__chip">
+          {rules.length === 1 ? t("flows.frame.rulesOne") : t("flows.frame.rulesCount", { count: String(rules.length) })}
+        </span>
+      )}
       {files.slice(0, 2).map((f) => (
         <span key={f} className="flow-frame__chip flow-frame__chip--mono">
           {f}

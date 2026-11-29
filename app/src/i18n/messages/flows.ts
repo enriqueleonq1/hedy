@@ -2,6 +2,7 @@
 // the selected step and running a flow.
 
 const es = {
+  "flows.frame.rulesOne": "1 regla",
   "flows.more": "Más acciones del flujo",
   "flows.frame.add": "Agregar objetivo y reglas",
   "flows.loadError": "No se pudieron cargar los flujos.",
@@ -192,6 +193,7 @@ const es = {
 };
 
 const en: Record<keyof typeof es, string> = {
+  "flows.frame.rulesOne": "1 rule",
   "flows.more": "More flow actions",
   "flows.frame.add": "Add a goal and rules",
   "flows.loadError": "Couldn't load the flows.",
