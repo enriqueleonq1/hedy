@@ -53,7 +53,7 @@ describe("Asking the memory", () => {
     expect(within(panel).getByRole("heading", { name: "Fuentes" })).toBeInTheDocument();
     const source = within(panel).getByRole("list");
     expect(within(source).getByText(/Los precios se guardan en USD/)).toBeInTheDocument();
-    expect(within(source).getByText(/Tuya · proyecto hedy/)).toBeInTheDocument();
+    expect(within(source).getByText(/Personal · proyecto hedy/)).toBeInTheDocument();
     expect(within(panel).getByText(/leyó \d+ notas de tu memoria/)).toBeInTheDocument();
 
     await ask(user, "¿Qué tipografía usan los correos?");
