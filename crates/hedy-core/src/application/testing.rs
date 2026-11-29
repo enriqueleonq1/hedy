@@ -535,6 +535,10 @@ impl FakeUsageProbe {
     pub fn reply_api(&self, status: u16, body: &str) {
         *self.balance.lock().unwrap() = Some(Ok((status, body.to_owned())));
     }
+    /// The provider does not answer (no network, a wrong address).
+    pub fn fail_api(&self, error: &str) {
+        *self.balance.lock().unwrap() = Some(Err(PortError::new(error)));
+    }
     /// (base URL, key) of each balance request.
     pub fn balance_calls(&self) -> Vec<(String, String)> {
         self.balance_calls.lock().unwrap().clone()

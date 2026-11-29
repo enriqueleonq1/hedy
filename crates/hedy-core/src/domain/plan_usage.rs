@@ -578,6 +578,12 @@ impl KeyCheck {
         }
     }
 
+    /// No answer at all (no network, a wrong address, a timeout), as opposed
+    /// to an answer that says nothing about the key ("HTTP 404").
+    pub fn unreachable(&self) -> bool {
+        matches!(self, Self::Unknown { detail } if !detail.starts_with("HTTP "))
+    }
+
     /// Reads the answer to [`KeyCheck::url`].
     pub fn from_reply(
         balance: Option<BalanceApi>,

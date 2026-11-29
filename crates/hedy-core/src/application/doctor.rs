@@ -5,8 +5,9 @@
 
 use std::time::Duration;
 
-use super::{AppResult, Hedy, Setting};
+use super::{AppError, AppResult, Hedy, Setting};
 use crate::domain::env;
+use crate::domain::plan_usage::KeyCheck;
 use crate::domain::version::{CLAUDE_SHARED_CACHE_SINCE, parse_version, version_at_least};
 use crate::domain::{
     Account, ConfigFolder, Credentials, LaunchPurpose, LaunchSpec, LoginState, Provider,
@@ -113,6 +114,9 @@ impl DoctorReport {
     }
 }
 
+/// Trying an API key: a provider that takes longer is reported as not answering.
+const KEY_TIMEOUT: Duration = Duration::from_secs(5);
+
 /// `--version` should answer at once; a CLI that hangs must not hang Hedy.
 const VERSION_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -129,6 +133,13 @@ impl Hedy {
     /// Runs every check. CLIs and accounts start processes, so those run in
     /// parallel, like [`Hedy::detect_clis`].
     pub fn doctor(&self) -> AppResult<DoctorReport> {
+        self.doctor_with(false)
+    }
+
+    /// [`Hedy::doctor`]; with `network`, each API key is also tried with
+    /// the call that costs nothing ([`Hedy::check_api_key`]), all at once
+    /// and briefly. An account that needs a VPN is not called without one.
+    pub fn doctor_with(&self, network: bool) -> AppResult<DoctorReport> {
         let accounts = self.accounts()?;
         let programs: Vec<(Provider, Option<String>, String)> = Provider::ALL
             .into_iter()
@@ -163,7 +174,7 @@ impl Hedy {
                 .iter()
                 .map(|account| {
                     let cli_installed = installed(account.provider);
-                    scope.spawn(move || self.check_account(account, cli_installed))
+                    scope.spawn(move || self.check_account(account, cli_installed, network))
                 })
                 .collect();
             (
@@ -338,7 +349,12 @@ impl Hedy {
         }))
     }
 
-    fn check_account(&self, account: &Account, cli_installed: bool) -> AppResult<Vec<Check>> {
+    fn check_account(
+        &self,
+        account: &Account,
+        cli_installed: bool,
+        network: bool,
+    ) -> AppResult<Vec<Check>> {
         let subject = format!("{} ({})", account.name, account.id);
         let check = |level, message: String| {
             Check::new(CheckArea::Account, subject.clone(), level, message)
@@ -350,6 +366,7 @@ impl Hedy {
             Credentials::ApiKey => {
                 // Only whether a key exists: the key itself never reaches the report.
                 return Ok(vec![match self.secrets.has_api_key(&account.id) {
+                    Ok(true) if network => self.key_check(account, check),
                     Ok(true) => check(
                         CheckLevel::Ok,
                         tr!(
@@ -429,6 +446,76 @@ impl Hedy {
                 .map(|(level, message)| check(level, message)),
         );
         Ok(checks)
+    }
+
+    /// The saved key tried with the provider: accepted, rejected, or not
+    /// known (no answer, or one that says nothing about the key).
+    fn key_check(&self, account: &Account, check: impl Fn(CheckLevel, String) -> Check) -> Check {
+        let id = &account.id;
+        let login_fix = format!("hedy account login {id}");
+        match self.check_api_key_within(id.as_str(), KEY_TIMEOUT) {
+            Ok(KeyCheck::Works { balance }) => {
+                let balance = balance
+                    .map(|b| {
+                        let (amount, currency) = (b.available, b.currency);
+                        tr!(
+                            " · saldo {amount:.2} {currency}",
+                            " · balance {amount:.2} {currency}"
+                        )
+                    })
+                    .unwrap_or_default();
+                check(
+                    CheckLevel::Ok,
+                    tr!(
+                        "API key en el llavero; el proveedor la acepta{balance}",
+                        "API key in the keyring; the provider accepts it{balance}"
+                    ),
+                )
+            }
+            Ok(KeyCheck::Rejected { status }) => check(
+                CheckLevel::Warning,
+                tr!(
+                    "el proveedor rechazó la API key (HTTP {status})",
+                    "the provider rejected the API key (HTTP {status})"
+                ),
+            )
+            .fix(login_fix),
+            Ok(ref found @ KeyCheck::Unknown { ref detail }) if found.unreachable() => {
+                let url = self.api_url_of(account).unwrap_or_default();
+                check(
+                    CheckLevel::Warning,
+                    tr!(
+                        "no se pudo llegar a {url}: {detail}",
+                        "could not reach {url}: {detail}"
+                    ),
+                )
+                .fix(tr!(
+                    "revisa tu conexión, o la dirección con `hedy account url {id} <url>`",
+                    "check your connection, or the address with `hedy account url {id} <url>`"
+                ))
+            }
+            Ok(KeyCheck::Unknown { detail }) => check(
+                CheckLevel::Info,
+                tr!(
+                    "API key en el llavero; el proveedor no dijo si sirve ({detail})",
+                    "API key in the keyring; the provider did not say whether it works ({detail})"
+                ),
+            ),
+            Err(AppError::VpnRequired { .. }) => check(
+                CheckLevel::Info,
+                tr!(
+                    "API key en el llavero; solo trabaja con VPN y no hay ninguna: no la probé",
+                    "API key in the keyring; it only works through a VPN and there is none: not tried"
+                ),
+            ),
+            Err(e) => check(
+                CheckLevel::Warning,
+                tr!(
+                    "no se pudo probar la API key: {e}",
+                    "the API key could not be tried: {e}"
+                ),
+            ),
+        }
     }
 
     /// Whether the plan usage could be read the last time Hedy asked, from
@@ -792,6 +879,60 @@ mod tests {
         let checks = messages(&f);
         assert_eq!(checks.len(), 2);
         assert_eq!(checks[1].0, CheckLevel::Ok);
+    }
+
+    #[test]
+    fn api_keys_are_tried_only_when_asked_and_never_without_their_vpn() {
+        let f = Fixture::new();
+        f.add("GLM", Provider::Glm, true);
+        f.hedy.set_api_key("glm", "sk-g").unwrap();
+        let subject = "GLM (glm)";
+
+        // Offline: only whether the key is there.
+        f.probe.reply_api(401, "{}");
+        assert_eq!(
+            find(&f.hedy.doctor().unwrap(), subject).level,
+            CheckLevel::Ok
+        );
+        assert!(f.probe.balance_calls().is_empty());
+
+        let rejected = f.hedy.doctor_with(true).unwrap();
+        let check = find(&rejected, subject);
+        assert_eq!(check.level, CheckLevel::Warning);
+        assert!(check.message.contains("401"), "{check:?}");
+        assert_eq!(check.fix.as_deref(), Some("hedy account login glm"));
+
+        f.probe.reply_api(200, r#"{"data":[]}"#);
+        let works = f.hedy.doctor_with(true).unwrap();
+        assert_eq!(find(&works, subject).level, CheckLevel::Ok);
+
+        // An answer that says nothing about the key is not a problem…
+        f.probe.reply_api(404, "");
+        let unknown = f.hedy.doctor_with(true).unwrap();
+        assert_eq!(find(&unknown, subject).level, CheckLevel::Info);
+
+        // …no answer at all is.
+        f.probe.fail_api("connection refused");
+        let unreachable = f.hedy.doctor_with(true).unwrap();
+        let check = find(&unreachable, subject);
+        assert_eq!(check.level, CheckLevel::Warning);
+        assert!(check.message.contains("connection refused"), "{check:?}");
+        assert!(
+            check
+                .fix
+                .as_deref()
+                .unwrap()
+                .contains("hedy account url glm")
+        );
+
+        // A VPN-only account without a VPN is not called.
+        let calls = f.probe.balance_calls().len();
+        f.hedy.set_account_vpn("glm", true).unwrap();
+        let no_vpn = f.hedy.doctor_with(true).unwrap();
+        let check = find(&no_vpn, subject);
+        assert_eq!(check.level, CheckLevel::Info);
+        assert!(check.message.contains("VPN"), "{check:?}");
+        assert_eq!(f.probe.balance_calls().len(), calls, "not called");
     }
 
     #[test]
