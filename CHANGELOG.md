@@ -6,6 +6,11 @@ All notable changes to Hedy are listed here. The format follows
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-11-29
+
+Hedy's terminal grows up: follow, steer, review and accept a task without leaving it, and script
+all of it. Plus a new README and intro video.
+
 ### Added
 
 - `hedy do` shows what the AI does as it works (each file it edits, each command and its result,
@@ -455,7 +460,8 @@ The first public release. Linux only for now.
 - `hedy account`, `hedy use`, `hedy run`, `hedy status`, `hedy tasks`, `hedy doctor`,
   `hedy skills` and `hedy template`.
 
-[Unreleased]: https://github.com/enriqueleonq1/hedy/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/enriqueleonq1/hedy/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/enriqueleonq1/hedy/compare/v1.11.0...v2.0.0
 [1.11.0]: https://github.com/enriqueleonq1/hedy/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/enriqueleonq1/hedy/compare/v1.9.1...v1.10.0
 [1.9.1]: https://github.com/enriqueleonq1/hedy/compare/v1.9.0...v1.9.1
