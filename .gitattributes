@@ -1,0 +1,3 @@
+# The eval cases are sample projects the AIs work on (some copy whole
+# third-party libraries): keep them out of GitHub's language stats.
+evals/** linguist-vendored
