@@ -865,7 +865,14 @@ impl Agent {
                 } else {
                     "Edit"
                 };
-                let input = json!({"file_path": target});
+                // What changes goes with the request, as Claude Code's tools
+                // name it, so whoever answers sees it.
+                let mut input = json!({"file_path": target});
+                for key in ["content", "old_string", "new_string"] {
+                    if let Some(value) = args.get(key).filter(|v| v.is_string()) {
+                        input[key] = value.clone();
+                    }
+                }
                 if let Some(reason) = self.protected(tool, &input) {
                     return Ok(reason);
                 }
@@ -1336,6 +1343,11 @@ mod tests {
         assert!(events.contains(&AgentEvent::Message {
             text: "Lo creo.".into()
         }));
+        // Whoever answers sees what would be written.
+        assert!(
+            matches!(events.last(), Some(AgentEvent::PermissionRequest { input, .. })
+            if input["content"] == "hola" && input["file_path"].as_str().is_some_and(|p| p.ends_with("hola.txt")))
+        );
         assert!(events.iter().any(|e| matches!(e, AgentEvent::Usage(u) if u.input_tokens == 30 && u.cache_read_tokens == 20)));
         assert!(!dir.join("hola.txt").exists(), "nothing before the answer");
         session.answer("c1", true, None).unwrap();
