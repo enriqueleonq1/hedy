@@ -1,6 +1,9 @@
 //! Single keys while a task is followed in a terminal: a line to write to
 //! the agent while it works, Shift+Tab, Ctrl+G and one-key answers.
 //!
+//! A paste comes as one piece (bracketed paste, on while keys are read): its
+//! lines stay in the line being written and Enter sends them as one message.
+//!
 //! The terminal leaves line mode (no echo, keys as they are typed) but keeps
 //! its output processing and signals: what is printed reads as before and
 //! Ctrl+C still arrives as an interrupt. Only when stdin and stdout are both
@@ -31,6 +34,8 @@ pub(crate) enum Key {
     /// Shift+Tab.
     BackTab,
     Esc,
+    /// Pasted text, in one piece.
+    Paste(String),
 }
 
 fn key_of(event: &KeyEvent) -> Option<Key> {
@@ -62,6 +67,7 @@ pub(crate) fn read_key(timeout: Duration) -> Option<Key> {
     }
     match event::read().ok()? {
         Event::Key(key) => key_of(&key),
+        Event::Paste(text) => Some(Key::Paste(text)),
         _ => None,
     }
 }
@@ -75,6 +81,7 @@ pub(crate) fn wait_key() -> Option<Key> {
                     return Some(key);
                 }
             }
+            Ok(Event::Paste(text)) => return Some(Key::Paste(text)),
             Ok(_) => {}
             Err(_) => return None,
         }
@@ -92,7 +99,18 @@ pub(crate) fn columns() -> usize {
 
 #[cfg(unix)]
 mod tty {
+    use std::io::Write;
     use std::sync::{Mutex, Once};
+
+    /// Bracketed paste on and off: the terminal marks what is pasted.
+    const PASTE_ON: &str = "\x1b[?2004h";
+    const PASTE_OFF: &str = "\x1b[?2004l";
+
+    fn send(sequence: &str) {
+        let mut out = std::io::stdout();
+        let _ = out.write_all(sequence.as_bytes());
+        let _ = out.flush();
+    }
 
     /// The terminal as it was, to put back.
     static SAVED: Mutex<Option<libc::termios>> = Mutex::new(None);
@@ -120,11 +138,16 @@ mod tty {
         raw.c_cc[libc::VMIN] = 1;
         raw.c_cc[libc::VTIME] = 0;
         // SAFETY: tcsetattr reads the termios given, on stdin.
-        unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSANOW, &raw) == 0 }
+        let done = unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSANOW, &raw) == 0 };
+        if done {
+            send(PASTE_ON);
+        }
+        done
     }
 
     pub(super) fn restore() {
         if let Some(original) = SAVED.lock().ok().and_then(|s| *s) {
+            send(PASTE_OFF);
             // SAFETY: as above, with the terminal's own settings.
             unsafe { libc::tcsetattr(libc::STDIN_FILENO, libc::TCSANOW, &original) };
         }
@@ -243,6 +266,21 @@ impl InputLine {
                 self.chars.insert(self.cursor, *c);
                 self.cursor += 1;
             }
+            Key::Paste(text) => {
+                // Lines end in `\n`; other control characters are dropped.
+                let text = text.replace("\r\n", "\n").replace('\r', "\n");
+                let pasted: Vec<char> = text
+                    .trim_end_matches('\n')
+                    .chars()
+                    .filter(|c| *c == '\n' || !c.is_control())
+                    .collect();
+                if pasted.is_empty() {
+                    return Edit::Same;
+                }
+                let count = pasted.len();
+                self.chars.splice(self.cursor..self.cursor, pasted);
+                self.cursor += count;
+            }
             Key::Enter => {
                 let text = self.text();
                 self.clear();
@@ -281,7 +319,14 @@ impl InputLine {
     pub(crate) fn view(&self, width: usize) -> (String, usize) {
         let width = width.max(1);
         let start = (self.cursor + 1).saturating_sub(width);
-        let shown: String = self.chars.iter().skip(start).take(width).collect();
+        // A pasted line break shows as ⏎: the line stays one line.
+        let shown: String = self
+            .chars
+            .iter()
+            .skip(start)
+            .take(width)
+            .map(|c| if *c == '\n' { '⏎' } else { *c })
+            .collect();
         (shown, self.cursor - start)
     }
 }
@@ -413,6 +458,29 @@ mod tests {
         line.edit(&Key::Esc);
         assert!(line.is_empty());
         assert_eq!(line.edit(&Key::Backspace), Edit::Same);
+    }
+
+    #[test]
+    fn a_paste_of_several_lines_is_one_message() {
+        let mut line = InputLine::default();
+        let asking = Asking::Nothing;
+        typed(&mut line, "mira: ");
+        let paste = Key::Paste("uno\r\ndos\x1b[31m\ntres\n".into());
+        assert_eq!(on_key(&paste, asking, &mut line), Typed::Redraw);
+        assert_eq!(line.view(40).0, "mira: uno⏎dos[31m⏎tres");
+        assert_eq!(
+            on_key(&Key::Enter, asking, &mut line),
+            Typed::Queue("mira: uno\ndos[31m\ntres".into())
+        );
+        // Not an answer to a permission, and nothing to a menu.
+        let mut line = InputLine::default();
+        let paste = Key::Paste("s".into());
+        assert_eq!(
+            on_key(&paste, Asking::Permission, &mut line),
+            Typed::Nothing
+        );
+        assert_eq!(pick(&paste, &['s'], None), Pick::Other);
+        assert_eq!(line.edit(&Key::Paste("\n".into())), Edit::Same);
     }
 
     #[test]
