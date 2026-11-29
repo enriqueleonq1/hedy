@@ -1,0 +1,31 @@
+---
+title: Todo lo que Hedy sabe hacer
+description: Tus IAs de código y todas tus cuentas en un solo lugar. Empieza en cinco minutos o ve directo a lo que buscas.
+template: splash
+hero:
+  tagline: Tus IAs de código y todas tus cuentas en un solo lugar. Empieza en cinco minutos o ve directo a lo que buscas.
+  image:
+    file: ../../../assets/blob-hero.svg
+    alt: Blob, la mascota de Hedy
+  actions:
+    - text: Inicio rápido
+      link: /hedy/es/start/quick-start/
+      icon: right-arrow
+    - text: Descargar
+      link: https://github.com/enriqueleonq1/hedy/releases/latest
+      icon: external
+      variant: minimal
+---
+
+import { CardGrid, LinkCard } from "@astrojs/starlight/components";
+
+<CardGrid>
+  <LinkCard title="Inicio rápido" description="Instala, conecta una cuenta y acepta tu primera tarea." href="/hedy/es/start/quick-start/" />
+  <LinkCard title="Cuentas y proveedores" description="Claude, Codex, Gemini, Kimi, DeepSeek y GLM, con varias cuentas." href="/hedy/es/guides/accounts/" />
+  <LinkCard title="La terminal" description="hedy do, hedy task y scripts con --json." href="/hedy/es/guides/terminal/" />
+  <LinkCard title="Tareas y revisión" description="Cada tarea en su copia, revisada contra tus reglas." href="/hedy/es/guides/tasks/" />
+  <LinkCard title="Memoria y habilidades" description="Lo que la IA aprende, solo si tú lo apruebas." href="/hedy/es/guides/memory/" />
+  <LinkCard title="Flujos con varias IAs" description="Una planifica, otra programa y otra prueba." href="/hedy/es/guides/flows/" />
+</CardGrid>
+
+Todo es local y sin telemetría. Libre y gratis (MIT).
