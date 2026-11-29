@@ -61,6 +61,7 @@ export function OutputsCard({ task, events }: { task: Task; events: AgentEvent[]
             <Button
               small
               variant="ghost"
+              className="outputs__save"
               aria-label={t("outputs.saveNamed", { path: file.path })}
               disabled={save.isPending}
               onClick={() => save.mutate(file.path)}

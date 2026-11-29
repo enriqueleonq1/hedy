@@ -2723,7 +2723,10 @@ export class MockApi implements HedyApi {
       { created: 70 * min, updated: 40 * min },
       [
         opus("Claude personal"),
+        // The same three files as its diff below: the step summary and the end agree.
         { kind: "fileEdited", path: "facturas/impuestos.py" },
+        { kind: "fileEdited", path: "facturas/totales.py" },
+        { kind: "fileEdited", path: "tests/test_facturas.py" },
         { kind: "testsRun", command: "pytest tests/test_facturas.py", passed: false },
         {
           kind: "message",

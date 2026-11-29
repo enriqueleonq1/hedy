@@ -1343,7 +1343,7 @@ input[type="radio"]:disabled { opacity: 0.5; cursor: not-allowed; }
    header's buttons fold to their icon or count; the label stays for screen readers. */
 @container chat (max-width: 640px) {
   .chat__tools .tool-btn__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .chat__tools .tool-btn__short { display: inline; }
+  .chat__tools .tool-btn__short { display: inline-flex; align-items: center; gap: 5px; }
 }
 
 /* The header's quiet buttons: no edge until hovered, like the ⋯ menu beside them. */
@@ -2682,7 +2682,9 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
 .suggestion:hover:not(:disabled) { border-color: var(--action); background: var(--accent-soft); }
 .suggestion:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .suggestion:disabled { opacity: 0.5; cursor: not-allowed; }
-.outputs { display: grid; gap: 2px; margin-top: 4px; }
+/* One grid for every row: the names, sizes and buttons line up even where a
+   file has no «Abrir». */
+.outputs { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: var(--space-2); row-gap: 2px; margin-top: 4px; }
 .blocked-files { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* The task's permission mode when it is not manual, next to its status. */
 .mode-tag {
@@ -2702,14 +2704,15 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
   border-radius: var(--radius-sm);
 }
 .outputs__row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--space-2);
   min-width: 0;
 }
-.outputs__name { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
-.outputs__size { color: var(--muted); font-size: var(--text-caption); }
+.outputs__name { min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
+.outputs__size { justify-self: end; color: var(--muted); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.outputs__save { grid-column: 4; }
 
 /* A closed task keeps no composer: what became of it, and what follows. */
 .closing-bar {
@@ -2731,8 +2734,15 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
 .details-list dt { color: var(--muted); }
 .details-list dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
 .details-list .mono { font: var(--text-mono) / 1.5 var(--font-mono); }
-.details-list__steps { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
-.details-list__steps [aria-current="step"] { font-weight: 600; }
+/* The branch in mono, the base it starts from under it in words. */
+.details-list__branch { display: grid; gap: 2px; }
+.details-list__sub { color: var(--muted); }
+/* One step reads as a line; several are numbered, the current one in ink and the rest muted. */
+.details-list__steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.details-list__steps--several { padding-left: 1.4em; list-style: decimal; }
+.details-list__steps--several li { color: var(--muted); }
+.details-list__steps--several li::marker { font-variant-numeric: tabular-nums; }
+.details-list__steps--several [aria-current="step"] { color: var(--ink); font-weight: 500; }
 
 /* ---------------------------------------------------------------- a project's settings */
 
