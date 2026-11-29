@@ -315,6 +315,31 @@ pub fn title_from_prompt(prompt: &str) -> String {
     format!("{cut}…")
 }
 
+/// Characters a task's short id has at least: the end of its id, as in its
+/// branch (`hedy/…-3f9a1c`). Ids start with the time they were made, so
+/// their beginnings are alike and their ends are not.
+pub const SHORT_ID_LEN: usize = 6;
+
+/// The short id of `id` among `all`: its last [`SHORT_ID_LEN`] characters,
+/// more only while another id ends the same way. It stays the same as tasks
+/// come and go, unless a new one happens to end like it.
+pub fn short_id<'a>(id: &TaskId, all: impl IntoIterator<Item = &'a TaskId> + Clone) -> String {
+    let chars: Vec<char> = id.as_str().chars().collect();
+    let mut len = SHORT_ID_LEN.min(chars.len());
+    while len < chars.len() {
+        let end: String = chars[chars.len() - len..].iter().collect();
+        let taken = all
+            .clone()
+            .into_iter()
+            .any(|other| other != id && other.as_str().ends_with(&end));
+        if !taken {
+            break;
+        }
+        len += 1;
+    }
+    chars[chars.len() - len..].iter().collect()
+}
+
 /// `hedy/recordatorio-por-whatsapp-3f9a1c`.
 pub fn branch_name(title: &str, id: &TaskId) -> String {
     let mut slug = String::new();
@@ -385,6 +410,20 @@ mod tests {
         assert!(title.ends_with('…'));
         assert!(title.chars().count() <= 61);
         assert_eq!(title_from_prompt("   "), "Tarea");
+    }
+
+    #[test]
+    fn short_ids_are_the_end_of_the_id_and_grow_only_when_needed() {
+        let a = TaskId::new("t19a3b4c5d6e00");
+        let b = TaskId::new("t19a3b4f5d6e00");
+        let c = TaskId::new("t19a3b4c5d7f01");
+        let all = [a.clone(), b.clone(), c.clone()];
+        assert_eq!(short_id(&c, &all), "5d7f01");
+        assert_eq!(short_id(&a, &all), "c5d6e00");
+        assert_eq!(short_id(&b, &all), "f5d6e00");
+        // Alone, or shorter than the minimum: as it is.
+        assert_eq!(short_id(&a, [&a]), "5d6e00");
+        assert_eq!(short_id(&TaskId::new("t1"), [&a]), "t1");
     }
 
     #[test]

@@ -43,6 +43,15 @@ pub enum AppError {
     ProjectNotFound(PathBuf),
     #[error("{}", self.message())]
     TaskNotFound(TaskId),
+    /// A short id that more than one task ends with.
+    #[error("{}", self.message())]
+    TaskAmbiguous {
+        reference: String,
+        candidates: Vec<String>,
+    },
+    /// `last` with no task to point to.
+    #[error("{}", self.message())]
+    NoTaskYet { in_project: bool },
     #[error("{}", self.message())]
     TaskNotRunning(TaskId),
     #[error("{}", self.message())]
@@ -418,6 +427,24 @@ impl AppError {
                 )
             }
             Self::TaskNotFound(id) => tr!("no existe la tarea {id}", "task {id} does not exist"),
+            Self::TaskAmbiguous {
+                reference,
+                candidates,
+            } => {
+                let list = candidates.join(", ");
+                tr!(
+                    "«{reference}» es más de una tarea ({list}): escribe más caracteres del id",
+                    "«{reference}» is more than one task ({list}): type more characters of the id"
+                )
+            }
+            Self::NoTaskYet { in_project: true } => tr!(
+                "este proyecto no tiene tareas todavía: empieza una con `hedy do \"…\"`",
+                "this project has no tasks yet: start one with `hedy do \"…\"`"
+            ),
+            Self::NoTaskYet { in_project: false } => tr!(
+                "no hay tareas todavía: empieza una con `hedy do \"…\"`",
+                "there are no tasks yet: start one with `hedy do \"…\"`"
+            ),
             Self::TaskNotRunning(id) => tr!(
                 "la tarea {id} no tiene un agente en marcha",
                 "task {id} has no agent running"
