@@ -1,10 +1,13 @@
+use std::path::Path;
+use std::time::Duration;
+
 use super::plan_usage::BALANCE_TIMEOUT;
 use super::ports::{CapturedOutput, PlanUsageRecord, Secret};
 use super::{AppError, AppResult, Hedy, Setting};
 use crate::domain::plan_usage::{BalanceApi, KeyCheck};
 use crate::domain::{
     Account, AccountId, Color, ConfigFolder, Credentials, DomainError, LaunchPurpose, LaunchSpec,
-    LoginState, Provider,
+    LoginState, ModelFit, Provider, model_fit,
 };
 
 /// Internal state, not a user setting: the address one API-key account calls
@@ -210,6 +213,12 @@ impl Hedy {
     /// Tries the saved key with a call that costs nothing: the balance where
     /// the provider has one, else the model list. Only 401/403 mean a bad key.
     pub fn check_api_key(&self, id: &str) -> AppResult<KeyCheck> {
+        self.check_api_key_within(id, BALANCE_TIMEOUT)
+    }
+
+    /// [`Hedy::check_api_key`], waiting at most `timeout` (`hedy doctor`
+    /// keeps short).
+    pub(super) fn check_api_key_within(&self, id: &str, timeout: Duration) -> AppResult<KeyCheck> {
         let account = self.account(id)?;
         if account.is_subscription() {
             return Err(AppError::NotAnApiAccount(account.id));
@@ -223,7 +232,7 @@ impl Hedy {
         let base_url = self.api_url_of(&account)?;
         let balance = BalanceApi::of(account.provider, &base_url);
         let url = KeyCheck::url(balance, &base_url);
-        let (status, body) = match self.usage.api_get(&url, &Secret::new(key), BALANCE_TIMEOUT) {
+        let (status, body) = match self.usage.api_get(&url, &Secret::new(key), timeout) {
             Ok(reply) => reply,
             Err(e) => {
                 return Ok(KeyCheck::Unknown {
@@ -248,6 +257,26 @@ impl Hedy {
             )?;
         }
         Ok(KeyCheck::from_reply(balance, status, &body, now))
+    }
+
+    /// The account a task in `project` would use (`account`, else the
+    /// project's) and how `model` fits it (`hedy do -m`).
+    pub fn task_model_fit(
+        &self,
+        project: &Path,
+        account: Option<&str>,
+        model: &str,
+    ) -> AppResult<(Account, ModelFit)> {
+        let account = match account {
+            Some(id) => self.account(id)?,
+            None => {
+                let project = self.project_at(project)?;
+                let id = project.account.ok_or(AppError::NoAccountResolved)?;
+                self.account(id.as_str())?
+            }
+        };
+        let fit = model_fit(&account, model);
+        Ok((account, fit))
     }
 
     /// Unregisters the account. Its folder (and the login inside) is left untouched.
@@ -506,6 +535,30 @@ mod tests {
             .unwrap();
         f.hedy.remove_account("glm-plan").unwrap();
         assert_eq!(f.hedy.own_api_url(&plan).unwrap(), None, "removed with it");
+    }
+
+    #[test]
+    fn a_model_is_checked_against_the_account_the_task_would_use() {
+        let f = Fixture::new();
+        f.add_claude("Personal");
+        f.add("GLM", Provider::Glm, true);
+        f.hedy
+            .use_account(&f.dir("/code/x"), "personal", None)
+            .unwrap();
+        let fit = |account, model| {
+            f.hedy
+                .task_model_fit(&f.dir("/code/x"), account, model)
+                .unwrap()
+        };
+        assert_eq!(fit(None, "sonnet").1, ModelFit::Known);
+        let (account, wrong) = fit(None, "glm-5.3");
+        assert_eq!(account.id.as_str(), "personal");
+        assert!(matches!(wrong, ModelFit::Wrong { .. }));
+        assert_eq!(fit(Some("glm"), "glm-5.3").1, ModelFit::Known);
+        assert!(matches!(
+            fit(Some("glm"), "glm-9"),
+            (_, ModelFit::Unknown { .. })
+        ));
     }
 
     #[test]

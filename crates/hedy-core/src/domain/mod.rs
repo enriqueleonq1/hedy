@@ -20,6 +20,7 @@ pub mod launch;
 pub mod login;
 pub mod memory;
 pub mod metrics;
+pub mod model_choice;
 pub mod network;
 pub mod permissions;
 pub mod phase;
@@ -60,6 +61,7 @@ pub use error::DomainError;
 pub use launch::{LaunchPurpose, LaunchSpec};
 pub use login::LoginState;
 pub use memory::{Category, Note, NoteStatus};
+pub use model_choice::{ModelFit, model_fit};
 pub use phase::{Assignment, Phase, PhasePlan, Stage};
 pub use plan_usage::{
     LimitAlert, PlanUsage, UsageProblem, UsageSource, UsageWindow, WindowKind, short_names,
