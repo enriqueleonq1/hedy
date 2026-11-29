@@ -15,8 +15,9 @@ use hedy_core::domain::memory::USER_AUTHOR;
 use hedy_core::domain::permissions::BlockedFiles;
 use hedy_core::domain::plan_usage::KeyCheck;
 use hedy_core::domain::{
-    Account, Category, ConfigFolder, Credentials, LoginState, Note, Phase, Project, PromptTemplate,
-    Provider, Skill, SkillStatus, TaskState, UsageProblem, UsageSource, UsageWindow, WindowKind,
+    Account, Category, ConfigFolder, Credentials, Ending, LoginState, Note, Phase, Project,
+    PromptTemplate, Provider, Skill, SkillStatus, TaskState, UsageProblem, UsageSource,
+    UsageWindow, WindowKind,
 };
 use hedy_core::i18n::{self, Language};
 use hedy_core::tr;
@@ -645,6 +646,15 @@ fn state_mark(s: &Style, state: TaskState) -> (String, String) {
     }
 }
 
+fn ending_mark(s: &Style, ending: Ending) -> (String, String) {
+    let label = ending.label();
+    match ending {
+        Ending::Changes => (s.ok("✔"), s.ok(label)),
+        Ending::Unchanged => (s.muted("·"), s.muted(label)),
+        Ending::Stopped { .. } => (s.warn("■"), s.warn(label)),
+    }
+}
+
 const TASK_TITLE_WIDTH: usize = 46;
 
 /// `hedy tasks`: what every project's AIs are doing, what needs the user first.
@@ -681,7 +691,14 @@ pub fn tasks(hedy: &Hedy) -> Result<()> {
     let recent: Vec<&TaskActivity> = board.iter().filter(|a| !a.state.is_active()).collect();
 
     let row = |item: &TaskActivity| {
-        let (mark, label) = state_mark(&s, item.state);
+        // A task in review says how it got there: changes, none, or stopped.
+        let ending = (item.state == TaskState::Review)
+            .then(|| hedy.task_report(&item.task.id).ok()?.ending)
+            .flatten();
+        let (mark, label) = match ending {
+            Some(ending) => ending_mark(&s, ending),
+            None => state_mark(&s, item.state),
+        };
         let title = fit(&item.task.title, TASK_TITLE_WIDTH);
         let title_len = title.chars().count();
         println!(

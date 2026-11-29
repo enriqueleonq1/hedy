@@ -2734,7 +2734,9 @@ fn hedy_do_follows_a_task_with_one_ai_in_the_terminal() {
     env.hedy_in(&repo, &["tasks"])
         .assert()
         .success()
-        .stdout(predicate::str::contains("Explica el saludo"));
+        .stdout(predicate::str::contains("Explica el saludo"))
+        .stdout(predicate::str::contains("sin cambios"))
+        .stdout(predicate::str::contains("cambios por revisar").not());
 }
 
 #[test]
@@ -2758,4 +2760,9 @@ fn hedy_do_without_a_terminal_never_answers_for_you() {
             "pidió correr `rm -rf build` y no hay terminal para preguntarte",
         ))
         .stdout(predicate::str::contains("Listo").not());
+    env.hedy_in(&repo, &["tasks"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Limpia build"))
+        .stdout(predicate::str::contains("detenida"));
 }
