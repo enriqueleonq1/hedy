@@ -105,6 +105,11 @@ Verified facts live in `docs/decisions.md`; read it before touching adapters.
   `hedy-evals --variants base,none,base+read-guard` (judged by cost, use `claude-personal`)
 - Install as a desktop app (Arch/CachyOS): `cd packaging/arch && makepkg -f`, then
   `sudo pacman -U hedy-*.pkg.tar.zst`
+- Docs site (`site/`, Starlight, English at the root and Spanish under `/es/`; Node 22.23+): `npm install`,
+  `npm run dev` / `npm run build`; published to GitHub Pages by `.github/workflows/docs.yml`.
+  The command reference (`site/src/content/docs/[es/]reference/cli/`) is generated from the
+  help: after changing a command, `HEDY_UPDATE_DOCS=1 cargo test -p hedy-cli docs_reference`
+  (the test fails while it differs)
 - Phase 0 prototypes: `cargo run -p hedy-phase0 -- --help`
 
 ## Layout

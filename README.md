@@ -12,6 +12,7 @@ by API key. As many accounts as you have, without mixing them up.
 [![License: MIT](https://img.shields.io/badge/license-MIT-7c5cff)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Linux-555)
 [![Release](https://img.shields.io/github/v/release/enriqueleonq1/hedy?color=7c5cff&label=release)](https://github.com/enriqueleonq1/hedy/releases)
+[![Docs](https://img.shields.io/badge/docs-English%20%C2%B7%20Espa%C3%B1ol-7c5cff)](https://enriqueleonq1.github.io/hedy/)
 
 <a href="docs/media/hedy-intro.mp4">
   <img src="docs/media/hedy-intro.gif" width="860" alt="Hedy in a minute: every AI in one app, a limit handed to another AI, tasks in parallel, review and merge">
@@ -198,6 +199,10 @@ cd app && npm install
 npm run dev          # the UI in a browser, with sample data
 npm run tauri dev    # the real app
 ```
+
+The documentation site lives in [`site/`](site/) (Starlight, English and Spanish):
+`cd site && npm install && npm run dev`. Its command reference is generated from `hedy --help`;
+after changing a command, run `HEDY_UPDATE_DOCS=1 cargo test -p hedy-cli docs_reference`.
 
 [`CLAUDE.md`](CLAUDE.md) has the conventions. The video and the screenshots are rebuilt from the
 app's sample data with [`docs/media/source`](docs/media/source/README.md). Issues and pull requests
