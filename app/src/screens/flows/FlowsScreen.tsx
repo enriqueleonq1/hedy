@@ -668,12 +668,13 @@ function RunDialog({
       title={t("flows.run.title", { name: flowName })}
       onClose={onClose}
       footer={
+        // [Cancelar] [Empezar], as every dialog: the main action last, on the right.
         <>
-          <Button variant="primary" disabled={!ready} onClick={() => void go()}>
-            {t("flows.run.start")}
-          </Button>
           <Button variant="ghost" onClick={onClose}>
             {t("common.cancel")}
+          </Button>
+          <Button variant="primary" disabled={!ready} onClick={() => void go()}>
+            {t("flows.run.start")}
           </Button>
         </>
       }
