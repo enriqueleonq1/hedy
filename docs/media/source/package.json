@@ -7,8 +7,9 @@
     "serve": "../../../app/node_modules/.bin/vite --config capture/vite.config.mjs",
     "capture": "node capture/capture.mjs",
     "stills": "node capture/stills.mjs",
+    "terminal": "sh terminal/record.sh",
     "render": "node render.mjs",
-    "poster": "node render.mjs --poster 10.6",
+    "poster": "node render.mjs --poster 5.9",
     "gif": "node gif.mjs"
   },
   "devDependencies": {

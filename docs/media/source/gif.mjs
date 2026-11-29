@@ -11,13 +11,15 @@ const output = resolve(here, "../hedy-intro.gif");
 const WIDTH = Number(process.env.WIDTH ?? 800);
 const FPS = Number(process.env.FPS ?? 12);
 
-// [from, to] in seconds: title, parallel tasks, review, ship, outro.
+// [from, to] in seconds: the hook and the title, every AI, a limit, tasks in
+// parallel, review and merge (beats 1-4 of the video, about 18 s).
 const CUTS = [
-  [9.4, 11.3],
-  [19.6, 24.9],
-  [27.4, 33.35],
-  [42.1, 48.6],
-  [49.0, 54.6],
+  [0.1, 6.5],
+  [7.0, 9.1],
+  [13.2, 16.9],
+  [17.1, 21.2],
+  [22.7, 24.9],
+  [28.0, 29.9],
 ];
 
 const parts = CUTS.map(([a, b], i) => `[0:v]trim=${a}:${b},setpts=PTS-STARTPTS[c${i}]`);

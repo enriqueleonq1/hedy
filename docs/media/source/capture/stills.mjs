@@ -10,11 +10,16 @@ const shots = resolve(here, "../build/shots");
 const media = resolve(here, "../..");
 
 // [output, capture, crop in CSS px of the 1600x1000 capture, output scale]
+// Light theme, except the flow task (dark, as the app opens by default).
 const STILLS = [
-  ["home.png", "home", { x: 0, y: 0, w: 1600, h: 578 }, 1.5],
-  ["review.png", "review-comment", { x: 740, y: 62, w: 860, h: 912 }, 2],
-  ["explorer.png", "blame", { x: 701, y: 62, w: 899, h: 640 }, 2],
-  ["ship.png", "ship-pr", { x: 496, y: 166, w: 608, h: 676 }, 2],
+  ["home.png", "home-light", { x: 0, y: 0, w: 1600, h: 620 }, 1.25],
+  ["plan.png", "plan-light", { x: 448, y: 8, w: 940, h: 590 }, 1.5],
+  ["review.png", "rules-light", { x: 240, y: 0, w: 1360, h: 1000 }, 1.25],
+  ["memory.png", "memory-light", { x: 340, y: 8, w: 1160, h: 820 }, 1.25],
+  ["flows.png", "flows-light", { x: 262, y: 104, w: 1318, h: 640 }, 1.25],
+  ["accounts.png", "accounts-add-light", { x: 494, y: 226, w: 612, h: 549 }, 1.5],
+  ["terminal.png", "terminal-light", { x: 240, y: 520, w: 1360, h: 480 }, 1.25],
+  ["flow-dark.png", "flow", { x: 448, y: 0, w: 940, h: 1000 }, 1.25],
 ];
 
 for (const [name, shot, c, scale] of STILLS) {

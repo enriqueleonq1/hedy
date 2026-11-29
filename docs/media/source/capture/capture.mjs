@@ -1,7 +1,8 @@
 // Captures the app screens the intro video and the README stills are made of.
 // Needs the dev server from `vite.config.mjs` running (port 5237 by default).
 //   node capture/capture.mjs            -> build/shots/*.png + build/shots/boxes.json
-// Every screen is 1600x1000 CSS px at 2x, dark theme, English UI.
+// Every screen is 1600x1000 CSS px at 2x, English UI: the video's in the dark
+// theme (with the boxes), the README stills' in the light one (`*-light.png`).
 import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -20,7 +21,7 @@ const browser = await launch();
 const boxes = {};
 
 /** A fresh page (fresh sample data) at `hash`, optionally in another theme. */
-async function open(hash, { theme = "dark", panel = null } = {}) {
+async function open(hash, { theme = "dark", panel = null, query = "" } = {}) {
   const context = await browser.newContext({
     viewport: { width: W, height: H },
     deviceScaleFactor: 2,
@@ -43,7 +44,7 @@ async function open(hash, { theme = "dark", panel = null } = {}) {
   }, panel);
   const page = await context.newPage();
   page.on("pageerror", (e) => console.warn("page error:", e.message));
-  await page.goto(`${base}?lang=en&theme=${theme}${hash}`);
+  await page.goto(`${base}?lang=en&theme=${theme}${query}${hash}`);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(1200);
   return page;
@@ -96,120 +97,124 @@ async function boxUp(page, name, t, minHeight) {
   else console.warn(`no box for ${name}`);
 }
 
-// Home: plans, the sidebar's projects and accounts.
-{
-  const page = await open("");
-  await box(page, "home.plans", page.locator(".plan-card, [class*=plan]").first().locator("xpath=.."));
-  await box(page, "home.projects", text(page, "tienda"));
-  await box(page, "home.accounts", text(page, "Claude work"));
-  await shot(page, "home");
-  await page.context().close();
-}
-{
-  const page = await open("", { theme: "light" });
-  await shot(page, "home-light");
-  await page.context().close();
-}
+/** Each screen, in both themes; boxes only from the dark pass (the video's). */
+for (const theme of ["dark", "light"]) {
+  const dark = theme === "dark";
+  const name = (n) => (dark ? n : `${n}-light`);
+  const mark = dark ? box : async () => {};
 
-// The task board.
-{
-  const page = await open("#activity");
-  await box(page, "activity.limit", text(page, "Blocked by a limit"));
-  await box(page, "activity.running", text(page, "Check the cart tests"));
-  await boxUp(page, "activity.limitRow", "Translate the confirmation emails", 60);
-  await shot(page, "activity");
-  await page.context().close();
-}
+  // Home: what needs you across projects, and the plans of every account.
+  {
+    const page = await open("", { theme });
+    await mark(page, "home.plans", page.getByText("Your plans").locator("xpath=../.."));
+    await mark(page, "home.list", page.getByText("Send WhatsApp reminders before each appointment").first().locator("xpath=../../.."));
+    await shot(page, name("home"));
+    await page.context().close();
+  }
 
-// The running task with its queue.
-{
-  const page = await open("#p=%2Fcode%2Ftienda&t=s4");
-  await shot(page, "running");
-  await page.context().close();
-}
+  // Accounts: several accounts per provider, and adding one by API key.
+  {
+    const page = await open("#accounts", { theme });
+    if (dark) {
+      await shot(page, "accounts");
+    }
+    await page.getByRole("button", { name: "+ Add account" }).click();
+    await page.waitForTimeout(500);
+    await page.getByText("With an API key", { exact: true }).click();
+    await page.waitForTimeout(600);
+    await mark(page, "accounts.dialog", page.locator("[role=dialog]").first());
+    await shot(page, name("accounts-add"));
+    await page.context().close();
+  }
 
-// Review: comment on a line and send it back.
-const COMMENT = "Also test an invoice with three lines.";
-{
-  const page = await open("#p=%2Fcode%2Fhedy&t=s5", { panel: 860 });
-  await box(page, "review.tasks", page.getByRole("button", { name: /Tasks \(5\)|^5$/ }));
-  await box(page, "review.diff", page.locator(".rv-filehead, .rd-gap__btn").first());
-  const add = page.locator('button[aria-label="Comment on line 18"]');
-  await box(page, "review.plus", add);
-  await shot(page, "review");
-  await add.click();
-  await page.waitForTimeout(300);
-  await box(page, "review.composer", page.locator("textarea").filter({ hasNot: page.locator(".composer__input") }).last());
-  await shot(page, "review-compose-empty");
-  await page.keyboard.type(COMMENT);
-  await box(page, "review.add", page.getByRole("button", { name: "Add comment" }));
-  await shot(page, "review-compose");
-  await page.keyboard.press("Control+Enter");
-  await page.waitForTimeout(300);
-  await box(page, "review.send", page.getByRole("button", { name: "Send to the AI", exact: true }));
-  await shot(page, "review-comment");
-  await page.getByRole("button", { name: "Send to the AI", exact: true }).click();
-  await page.waitForTimeout(2500);
-  await shot(page, "review-sent");
-  await page.context().close();
-}
+  // A limit: Hedy waits with that account, or you hand the task to another one.
+  if (dark) {
+    const page = await open("#p=%2Fcode%2Fhedy&t=s3", { theme });
+    await box(page, "limit.card", page.getByText("Claude personal hit its limit").first().locator("xpath=../.."));
+    await box(page, "limit.hand", page.getByRole("button", { name: "Hand the task to Kimi" }));
+    await shot(page, "limit");
+    await page.context().close();
+  }
 
-// Explorer, Ctrl+P and blame.
-{
-  const page = await open("#p=%2Fcode%2Fhedy&t=s5", { panel: 900 });
-  await page.keyboard.press("Control+Shift+E");
-  await page.locator('button[aria-label="Changed only"]').click();
-  await page.waitForTimeout(400);
-  await box(page, "explorer.panel", page.locator(".vtree__row").first());
-  await shot(page, "explorer-tree");
-  await page.keyboard.press("Control+p");
-  await page.waitForTimeout(300);
-  await shot(page, "palette-empty");
-  await page.keyboard.type("tax");
-  await page.waitForTimeout(300);
-  await box(page, "palette.input", page.locator("[role=dialog] input, .palette input").first());
-  await shot(page, "palette");
-  await page.keyboard.press("Enter");
-  await page.waitForTimeout(600);
-  await shot(page, "explorer-file");
-  const blame = page.locator('button[aria-label="Blame: who changed each line"]');
-  await box(page, "explorer.blame", blame);
-  await blame.click();
-  await page.waitForTimeout(700);
-  await box(page, "blame.uncommitted", text(page, "Not committed"));
-  await shot(page, "blame");
-  await page.context().close();
-}
+  // A task that plans first: the plan card (a README still).
+  if (!dark) {
+    const page = await open("#p=%2Fcode%2Fhedy&t=s1", { theme });
+    const approve = page.locator(".btn--primary", { hasText: "Approve plan" });
+    await mark(page, "plan.card", approve.locator("xpath=ancestor::*[contains(@class,'card')][1]"));
+    await mark(page, "plan.approve", approve);
+    await shot(page, name("plan"));
+    await page.context().close();
+  }
 
-// Ship: commit on the branch, publish, pull request.
-{
-  const page = await open("#p=%2Fcode%2Fhedy&t=s5", { panel: 860 });
-  const accept = page.getByRole("button", { name: "Accept changes", exact: true });
-  await box(page, "ship.accept", accept);
-  await accept.click();
-  await page.waitForTimeout(400);
-  const keep = page.getByText("Keep on its branch (PR)", { exact: true });
-  await box(page, "ship.keep", keep);
-  await shot(page, "ship-merge");
-  await keep.click();
-  const commit = page.getByRole("button", { name: "Commit on the branch" });
-  await box(page, "ship.commit", commit);
-  await shot(page, "ship-branch");
-  await commit.click();
-  await page.waitForTimeout(900);
-  const publish = page.locator("[role=dialog] .btn--primary");
-  await box(page, "ship.publish", publish);
-  await shot(page, "ship-publish");
-  await publish.click();
-  await page.waitForTimeout(2500);
-  const create = page.getByRole("button", { name: "Create PR", exact: true });
-  await box(page, "ship.create", create);
-  await shot(page, "ship-pr");
-  await create.click();
-  await page.waitForTimeout(2500);
-  await box(page, "ship.openpr", page.getByText(/Open PR #/));
-  await shot(page, "ship-done");
-  await page.context().close();
+  // Review: the changes, checked against the written rules, accepted and merged.
+  {
+    const page = await open("#p=%2Fcode%2Fhedy&t=s5", { theme, panel: 860 });
+    const rules = page.getByRole("button", { name: "Check against your rules" });
+    await mark(page, "review.rules", rules);
+    if (dark) await shot(page, "changes");
+    await rules.click();
+    await page.waitForTimeout(2500);
+    await mark(page, "review.verdict", page.getByText(/goes against your rules/).first().locator("xpath=../.."));
+    await mark(page, "review.accept", page.getByRole("button", { name: /Accept changes/ }));
+    await shot(page, name("rules"));
+    if (dark) {
+      await page.getByRole("button", { name: /Accept changes/ }).click();
+      await page.waitForTimeout(700);
+      const merge = page.getByRole("button", { name: "Accept and merge" });
+      await box(page, "review.merge", merge);
+      await box(page, "review.message", page.locator("[role=dialog] textarea").first());
+      await shot(page, "accept");
+      await merge.click();
+      await page.waitForTimeout(2500);
+      await box(page, "review.merged", page.getByText("Merged into main").first());
+      await shot(page, "merged");
+    }
+    await page.context().close();
+  }
+
+  // Memory: the project's notes (with a contradiction to settle) and its skills.
+  {
+    const page = await open("#m=%2Fcode%2Fhedy", { theme });
+    await mark(page, "memory.conflict", page.getByText("These two notes contradict each other").locator("xpath=.."));
+    await shot(page, name("memory"));
+    await page.context().close();
+  }
+  if (dark) {
+    const page = await open("#m=%2Fcode%2Fhedy&skills", { theme });
+    await box(page, "skills.approve", page.getByRole("button", { name: "Approve", exact: true }).first());
+    await box(page, "skills.card", page.getByText("add-endpoint", { exact: true }).first().locator("xpath=../.."));
+    await shot(page, "skills");
+    await page.context().close();
+  }
+
+  // A flow: a task several roles take in turn, waiting for your approval, and the flow itself.
+  {
+    const page = await open("#p=%2Fcode%2Ftienda&t=f1", { theme });
+    await mark(page, "flow.strip", page.getByText("Payments with review").first().locator("xpath=../.."));
+    await mark(page, "flow.approval", page.getByText("Your approval", { exact: true }).locator("xpath=.."));
+    await mark(page, "flow.approve", page.getByRole("button", { name: /^Approve/ }).first());
+    await shot(page, name("flow"));
+    await page.context().close();
+  }
+  {
+    const page = await open("#pf=%2Fcode%2Ftienda", { theme });
+    await shot(page, name("flows"));
+    await page.context().close();
+  }
+
+  // The terminal panel (Ctrl+J), searching its output (Ctrl+F).
+  if (!dark) {
+    const page = await open("#p=%2Fcode%2Fhedy&t=s5", { theme });
+    await page.keyboard.press("Control+j");
+    await page.waitForTimeout(1200);
+    await page.locator(".xterm, [class*=terminal] canvas, [class*=terminal]").last().click({ position: { x: 300, y: 120 } }).catch(() => {});
+    await page.keyboard.press("Control+f");
+    await page.waitForTimeout(300);
+    await page.keyboard.type("warning");
+    await page.waitForTimeout(600);
+    await shot(page, name("terminal"));
+    await page.context().close();
+  }
 }
 
 writeFileSync(`${out}/boxes.json`, JSON.stringify(boxes, null, 1));
