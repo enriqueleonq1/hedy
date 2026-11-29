@@ -94,6 +94,21 @@ describe("Memory", () => {
     expect(await within(readers).findByText("apagada")).toBeInTheDocument();
   });
 
+  it("drops the kind under its heading, and keeps a note to review that still holds", async () => {
+    const { api, user } = await setup();
+    // "DECISIONES" says it already: no "Decisión" on each card.
+    const decisions = screen.getByRole("region", { name: "Decisiones" });
+    expect(within(decisions).queryByText("Decisión")).toBeNull();
+
+    const stale = screen.getByRole("region", { name: "Para revisar" });
+    const confirm = vi.spyOn(api, "confirmNote");
+    await user.click(within(stale).getByRole("button", { name: "Sigue vigente" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Para revisar" })).toBeNull());
+    expect(confirm).toHaveBeenCalledTimes(1);
+    // Still a note, in its group.
+    expect(within(screen.getByRole("region", { name: "Convenciones" })).getByText("El deploy se hace los viernes")).toBeInTheDocument();
+  });
+
   it("puts the contradiction first and resolves it by keeping one note", async () => {
     const { user } = await setup();
     const contradiction = screen.getByRole("region", { name: "Estas dos notas se contradicen" });
@@ -408,7 +423,7 @@ describe("Memoria's hub", () => {
     const memory = api.memory.bind(api);
     const graph = api.memoryGraph.bind(api);
     vi.spyOn(api, "memory").mockImplementation((path) => (failing ? Promise.reject("disco lleno") : memory(path)));
-    vi.spyOn(api, "memoryGraph").mockImplementation(() => (failing ? Promise.reject("disco lleno") : graph()));
+    vi.spyOn(api, "memoryGraph").mockImplementation((project) => (failing ? Promise.reject("disco lleno") : graph(project)));
     const { user } = renderAt(HEDY, api);
     const notes = (await screen.findByText("No se pudo leer la memoria.")).closest("[role=alert]") as HTMLElement;
     expect(notes).toHaveTextContent("disco lleno");

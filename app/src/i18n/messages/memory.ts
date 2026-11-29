@@ -1,6 +1,7 @@
 // A project's memory: notes, proposals, contradictions and who reads it.
 
 const es = {
+  "memory.staleKeep": "Sigue vigente",
   "memory.hub.seeNotes": "Ver las notas",
   "memory.hub.searchPlaceholder": "Busca en las notas o pregúntale algo a tu memoria",
   "memory.hub.title": "Memoria",
@@ -95,6 +96,7 @@ const es = {
 };
 
 const en: Record<keyof typeof es, string> = {
+  "memory.staleKeep": "Still true",
   "memory.hub.seeNotes": "See the notes",
   "memory.hub.searchPlaceholder": "Search the notes or ask your memory something",
   "memory.hub.title": "Memory",

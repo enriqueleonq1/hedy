@@ -9,6 +9,8 @@
 /* Why Importar or Exportar is off: under the buttons, never a silent gray. */
 .skill-lib__blocked { flex-basis: 100%; margin: 0; text-align: right; }
 .skill-lib__toolbar { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+/* Inside Memoria's tab (not a .screen): the same rhythm between its parts. */
+.skill-lib--embedded { display: grid; gap: var(--space-4); }
 .skill-lib__search { flex: 1; min-width: 220px; }
 .skill-lib__filters { display: flex; flex-wrap: wrap; gap: 6px; }
 .skill-lib__filter {
@@ -79,6 +81,8 @@
 .verdict--doubtful { background: var(--warn-bg); color: var(--warn-ink); }
 .verdict--harmful { background: var(--diff-del-bg); color: var(--diff-del-ink); }
 .verdict--untested { background: var(--panel-2); color: var(--muted); }
+/* A proposal, or a change waiting on an approved skill: the accent, as elsewhere for what waits on you. */
+.verdict--proposed { background: var(--selection); color: var(--action-text); }
 
 .skill-detail { padding: var(--space-4) 0 var(--space-4) var(--space-5); display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
 .skill-detail__head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -127,6 +131,13 @@
   overflow-wrap: anywhere;
   max-height: 420px;
   overflow: auto;
+}
+
+/* A skill's steps read as Markdown: text in the UI font, code as code. */
+.skill__body.skill__body--md,
+.skill-detail__body.skill__body--md {
+  font: var(--text-callout) / 1.55 var(--font-ui);
+  white-space: normal;
 }
 
 .findings { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }

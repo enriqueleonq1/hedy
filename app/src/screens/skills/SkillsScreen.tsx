@@ -2,12 +2,10 @@ import { useMemo, useState } from "react";
 
 import { errorMessage } from "../../api/context";
 import type { Overview, Project, SkillOverview, SkillVerdict } from "../../api/types";
-import { Mascot } from "../../components/Mascot/Mascot";
 import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { formatTokens } from "../../format";
 import { useT } from "../../i18n";
-import { DEFAULT_ACCOUNT_COLOR } from "../../theme/tokens";
 import { ExportDialog, ImportDialog } from "./SkillDialogs";
 import { SkillDetail } from "./SkillDetail";
 import { TrialDialog } from "./TrialDialog";
@@ -72,7 +70,6 @@ export function SkillsScreen({
     return inFilter && matches;
   });
   const current = shown.find((s) => s.skill.id === selected) ?? shown[0] ?? null;
-  const color = overview.accounts.find((a) => a.id === overview.defaultAccount)?.color ?? DEFAULT_ACCOUNT_COLOR;
   // Why Importar or Exportar can't be used yet, said under them.
   const noProjects = overview.projects.length === 0;
   const noSkills = skills.isSuccess && all.length === 0;
@@ -145,11 +142,17 @@ export function SkillsScreen({
           onRetry={() => void skills.refetch()}
         />
       ) : all.length === 0 ? (
-        <div className="skill-lib__empty">
-          <Mascot color={color} state="sleeping" size={140} />
-          <p className="skills__empty-title">{t("skillLib.empty")}</p>
-          <p className="hint">{t("skillLib.emptyHint")}</p>
-        </div>
+        <EmptyState
+          title={t("skillLib.empty")}
+          text={t("skillLib.emptyHint")}
+          actions={
+            noProjects ? undefined : (
+              <Button variant="primary" onClick={() => setDialog("import")}>
+                {t("skillLib.import")}
+              </Button>
+            )
+          }
+        />
       ) : (
         <div className="skill-lib__body">
           <ul className="skill-lib__list" aria-label={t("skillLib.list")}>
@@ -193,16 +196,30 @@ export function SkillsScreen({
 function SkillRow({ item, selected, onSelect }: { item: SkillOverview; selected: boolean; onSelect: () => void }) {
   const t = useT();
   const verdict = shownVerdict(item);
+  const proposed = item.skill.status === "proposed";
   const meta = [
     item.projectName ?? t("skillLib.meta.global"),
-    item.skill.status === "proposed" ? t("skillLib.meta.proposed") : item.skill.author === "user" ? t("skillLib.meta.you") : item.skill.author,
+    item.skill.author === "user" ? t("skillLib.meta.you") : item.skill.author,
     item.outside ? t("skillLib.meta.outside") : t("skillLib.meta.tokens", { n: formatTokens(item.tokens) }),
   ];
+  // A tag only when it says something: a proposal (or a change to an approved
+  // skill of the same name), or what a trial or the analysis found. "Sin
+  // probar" on every row said nothing.
+  const tag = proposed
+    ? { className: "verdict verdict--proposed", text: t(item.replaces ? "skillLib.meta.change" : "skillLib.meta.proposalTag") }
+    : verdict !== "untested"
+      ? { className: `verdict verdict--${verdict}`, text: t(verdictKey[verdict]) }
+      : null;
   return (
-    <button type="button" className="skill-row" aria-current={selected ? "true" : undefined} onClick={onSelect}>
+    <button
+      type="button"
+      className={`skill-row${proposed ? " skill-row--proposed" : ""}`}
+      aria-current={selected ? "true" : undefined}
+      onClick={onSelect}
+    >
       <span className="skill-row__top">
         <span className="skill-row__name">{item.skill.name}</span>
-        <span className={`verdict verdict--${verdict}`}>{t(verdictKey[verdict])}</span>
+        {tag && <span className={tag.className}>{tag.text}</span>}
       </span>
       <span className="skill-row__description">{item.skill.description}</span>
       <span className="skill-row__meta">{meta.join(" · ")}</span>

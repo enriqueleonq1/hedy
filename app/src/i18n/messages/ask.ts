@@ -1,6 +1,7 @@
 // Asking the memory and its graph (docs/decisions.md §36).
 
 const es = {
+  "ask.graph.people": "Personas del equipo",
   "ask.nav": "Memoria",
   "ask.openProject": "Abrir en su proyecto",
   "ask.title": "Pregunta a tu memoria",
@@ -53,6 +54,7 @@ const es = {
 };
 
 const en: Record<keyof typeof es, string> = {
+  "ask.graph.people": "Team members",
   "ask.nav": "Memory",
   "ask.openProject": "Open in its project",
   "ask.title": "Ask your memory",

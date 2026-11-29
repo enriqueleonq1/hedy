@@ -15,6 +15,29 @@
   background: none;
 }
 
+/* A note's own actions wait until it is pointed at or focused: a list of
+   notes reads as notes, not as rows of buttons. Quitar is red only once it
+   asks to confirm. Always there where nothing hovers (touch). */
+.note__actions { display: inline-flex; align-items: center; gap: var(--space-1); }
+:is(.note, .skill) .note__actions .note__forget:not(.btn--armed) { color: var(--muted); }
+:is(.note, .skill) .note__actions .note__forget:not(.btn--armed):hover { color: var(--danger); }
+@media (hover: hover) {
+  :is(.note, .skill) .note__actions { opacity: 0; transition: opacity 0.12s var(--ease-out); }
+  :is(.note, .skill):hover .note__actions,
+  :is(.note, .skill):focus-within .note__actions,
+  :is(.note, .skill) .note__actions:has(.btn--armed) { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.note, .skill) .note__actions { transition: none; }
+}
+
+/* A note to review: its text, then both answers under it (the side column is narrow). */
+.memory-hub .memory__stale li { flex-wrap: wrap; }
+.memory-hub .memory__stale-text { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
+.memory-hub .memory__stale-actions { display: flex; gap: var(--space-1); margin-left: auto; }
+.memory-hub .memory__stale .note__forget:not(.btn--armed) { color: var(--muted); }
+.memory-hub .memory__stale .note__forget:not(.btn--armed):hover { color: var(--danger); }
+
 /* Kind and author are labels, not states: neutral chips, no status color. */
 .note .category,
 .note .note__author {

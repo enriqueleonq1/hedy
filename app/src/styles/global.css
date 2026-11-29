@@ -2809,7 +2809,10 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
 .memory-hub__map { position: relative; display: grid; height: min(640px, 70vh); min-height: 420px; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
 .memory-hub__map > .ask-graph { height: 100%; }
 .memory-hub__pick { display: grid; gap: var(--space-3); max-width: 560px; }
-.memory-hub__how { margin-top: var(--space-6); }
+.memory-hub__how { display: grid; gap: var(--space-2); margin-top: var(--space-6); }
+.memory-hub__how > p { max-width: 80ch; }
+/* A tab with nothing on the side (skills): the list keeps a readable width. */
+.memory__layout.memory__layout--single { grid-template-columns: minmax(0, 860px); }
 /* Disclosures in Memoria: the same "›" that turns as everywhere else, not the browser's triangle. */
 .memory-hub__how summary,
 .skill__steps summary { display: flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; color: var(--muted); font: 500 var(--text-callout) var(--font-ui); }

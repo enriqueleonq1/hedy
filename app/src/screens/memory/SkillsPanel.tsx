@@ -1,8 +1,9 @@
 import type { UseQueryResult } from "@tanstack/react-query";
+import { useId, useState } from "react";
 
 import { errorMessage } from "../../api/context";
 import type { SkillsView } from "../../api/types";
-import { Mascot } from "../../components/Mascot/Mascot";
+import { Button } from "../../components/ui/Button";
 import { Dialog } from "../../components/ui/Dialog";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useT } from "../../i18n";
@@ -10,15 +11,18 @@ import { SkillCard } from "./SkillCard";
 import { SkillForm } from "./SkillForm";
 import { useFilesNotice, useSkillAction } from "./skills";
 
-/** The "Habilidades" tab of the memory screen: proposals first, then approved skills. */
+/**
+ * The "Habilidades" tab of the memory screen: proposals first, then approved
+ * skills. Where the AIs read them is in Memoria's «Cómo funciona».
+ */
 export function SkillsPanel({
   project,
   skills,
-  color,
+  onAdd,
 }: {
   project: string;
   skills: UseQueryResult<SkillsView>;
-  color: string;
+  onAdd: () => void;
 }) {
   const t = useT();
   if (skills.isPending) return <p className="muted">{t("skills.loading")}</p>;
@@ -40,7 +44,7 @@ export function SkillsPanel({
   return (
     <>
       {view.protected && <p className="hint">{t("skills.protected")}</p>}
-      <div className="memory__layout">
+      <div className="memory__layout memory__layout--single">
         <div className="memory__main">
           {view.proposed.length > 0 && (
             <section aria-labelledby="skills-proposed">
@@ -85,21 +89,17 @@ export function SkillsPanel({
             </section>
           )}
           {empty && (
-            <div className="skills__empty">
-              <Mascot color={color} state="sleeping" size={140} />
-              <p className="skills__empty-title">{t("skills.empty")}</p>
-              <p className="hint">{t("skills.emptyHint")}</p>
-            </div>
+            <EmptyState
+              title={t("skills.empty")}
+              text={t("skills.emptyHint")}
+              actions={
+                <Button variant="primary" onClick={onAdd}>
+                  {t("skills.newButton")}
+                </Button>
+              }
+            />
           )}
         </div>
-        <aside className="memory__side">
-          <section className="card memory__panel" aria-labelledby="skills-where">
-            <h2 id="skills-where">{t("skills.where.title")}</h2>
-            <p className="small">{t("skills.where.native")}</p>
-            <p className="small">{t("skills.where.tools")}</p>
-            <p className="small muted">{t("skills.where.own")}</p>
-          </section>
-        </aside>
       </div>
     </>
   );
@@ -118,9 +118,26 @@ export function NewSkillDialog({
   const t = useT();
   const notice = useFilesNotice();
   const add = useSkillAction(project, (api, draft: Parameters<typeof api.addSkill>[1]) => api.addSkill(project, draft));
+  const formId = useId();
+  const [ready, setReady] = useState(false);
   return (
-    <Dialog title={t("skills.new.title")} onClose={onClose}>
+    <Dialog
+      title={t("skills.new.title")}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            {t("common.cancel")}
+          </Button>
+          <Button type="submit" form={formId} variant="primary" disabled={!ready || add.isPending}>
+            {t("skills.new.save")}
+          </Button>
+        </>
+      }
+    >
       <SkillForm
+        formId={formId}
+        onReady={setReady}
         initial={{ name: "", description: "", body: "", global: false }}
         canBeGlobal={canBeGlobal}
         busy={add.isPending}

@@ -15,7 +15,6 @@ import { rovingKeyDown } from "../../components/ui/roving";
 import { useT, type MessageKey } from "../../i18n";
 import { useInbox, type InboxItem } from "../../tasks/inbox";
 import { useTeams } from "../../team/hooks";
-import { DEFAULT_ACCOUNT_COLOR } from "../../theme/tokens";
 import { AskPanel, MEMORY_GRAPH_KEY, type AskRequest } from "../ask/AskPanel";
 import { revealHidden } from "../ask/citations";
 import { MemoryGraphView } from "../ask/MemoryGraphView";
@@ -82,8 +81,13 @@ export function MemoryHub({
   const [writing, setWriting] = useState<{ project: string; text: string } | null>(null);
   const [addingSkill, setAddingSkill] = useState(false);
   const [node, setNode] = useState<GraphNode | null>(null);
-  const graph = useQuery({ queryKey: MEMORY_GRAPH_KEY, queryFn: () => api.memoryGraph(), enabled: tab === "map" });
   const projectPath = shown.kind === "project" ? shown.path : null;
+  // A project's map holds only what its tasks read (never another project, rule 4).
+  const graph = useQuery({
+    queryKey: [...MEMORY_GRAPH_KEY, projectPath],
+    queryFn: () => api.memoryGraph(projectPath),
+    enabled: tab === "map",
+  });
 
   // A project's own lists (a global proposal shows in every project that sees it); else the inbox's, once each.
   const memory = useQuery({
@@ -103,7 +107,6 @@ export function MemoryHub({
       ]
     : inbox.items.filter((entry): entry is Proposed => entry.kind === "note" || entry.kind === "skill");
   const info = overview.projects.find((p) => p.path === projectPath);
-  const color = overview.accounts.find((a) => a.id === info?.account)?.color ?? DEFAULT_ACCOUNT_COLOR;
 
   const go = (next: { project?: string; tab?: MemoryTab }) => {
     const target = "project" in next ? next.project : project;
@@ -248,7 +251,7 @@ export function MemoryHub({
                       {t("memory.hub.allSkills")}
                     </Button>
                   </div>
-                  <SkillsPanel project={projectPath} skills={projectSkills} color={color} />
+                  <SkillsPanel project={projectPath} skills={projectSkills} onAdd={() => setAddingSkill(true)} />
                 </>
               ) : (
                 <SkillsScreen overview={overview} embedded />
@@ -320,6 +323,14 @@ export function MemoryHub({
       <details className="memory-hub__how">
         <summary>{t("memory.hub.how")}</summary>
         <p className="small muted">{t("memory.hub.howText")}</p>
+        {/* Where the AIs read the skills: detail for whoever wants it, out of the list's way. */}
+        {tab === "skills" && (
+          <>
+            <p className="small muted">{t("skills.where.native")}</p>
+            <p className="small muted">{t("skills.where.tools")}</p>
+            <p className="small muted">{t("skills.where.own")}</p>
+          </>
+        )}
       </details>
 
       {writing && (

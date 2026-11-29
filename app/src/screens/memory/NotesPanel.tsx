@@ -157,7 +157,7 @@ function Groups({ project, view, onAdd }: { project: string; view: MemoryView; o
             <p className="memory__group-hint">{t(hint)}</p>
             <ul className="memory__list">
               {notes.map((n) => (
-                <NoteCard key={n.id} project={project} note={n} />
+                <NoteCard key={n.id} project={project} note={n} kind={false} />
               ))}
             </ul>
           </section>
@@ -241,6 +241,7 @@ function UsedLastTask({ notes }: { notes: Note[] }) {
 
 function Stale({ project, notes }: { project: string; notes: Note[] }) {
   const forget = useMemoryAction(project, (api, id: number) => api.forgetNote(id));
+  const confirm = useMemoryAction(project, (api, id: number) => api.confirmNote(id));
   const t = useT();
   if (notes.length === 0) return null;
   return (
@@ -252,15 +253,21 @@ function Stale({ project, notes }: { project: string; notes: Note[] }) {
       <ul className="memory__stale">
         {notes.map((n) => (
           <li key={n.id}>
-            <span>{n.text}</span>
-            <ConfirmButton
-              small
-              className="note__forget"
-              confirmLabel={t("common.forgetConfirm")}
-              onConfirm={() => forget.mutate(n.id)}
-            >
-              {t("common.forget")}
-            </ConfirmButton>
+            <span className="memory__stale-text">{n.text}</span>
+            {/* Either answer to "¿Siguen siendo ciertas?": it holds, or it goes. */}
+            <span className="memory__stale-actions">
+              <Button small disabled={confirm.isPending} onClick={() => confirm.mutate(n.id)}>
+                {t("memory.staleKeep")}
+              </Button>
+              <ConfirmButton
+                small
+                className="note__forget"
+                confirmLabel={t("common.forgetConfirm")}
+                onConfirm={() => forget.mutate(n.id)}
+              >
+                {t("common.forget")}
+              </ConfirmButton>
+            </span>
           </li>
         ))}
       </ul>

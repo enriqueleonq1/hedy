@@ -475,7 +475,7 @@ describe("English", () => {
 
     // The status screen's own way there, not the sidebar's.
     await user.click(within(screen.getByRole("main")).getByRole("button", { name: "Memory" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "hedy memory" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "hedy" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "For" })).toHaveDisplayValue("hedy");
     expect(await screen.findByRole("region", { name: "Decisions" })).toBeInTheDocument();
     expect(screen.getByRole("searchbox", { name: "Ask or search your memory" })).toBeInTheDocument();
@@ -508,13 +508,13 @@ describe("English", () => {
     expect(within(proposed).getByRole("button", { name: "Approve change" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "In this project" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Yours · in every project" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Where your AIs read them" })).toBeInTheDocument();
+    expect(screen.getByText("How it works").closest("details")).toHaveTextContent(".agents/skills");
     expect(spanishLeftovers()).toEqual([]);
 
     const endpoint = within(proposed).getByRole("listitem", { name: "agregar-endpoint" });
     await user.click(within(endpoint).getByRole("button", { name: "Edit" }));
     expect(screen.getByRole("button", { name: "Save and approve" })).toBeInTheDocument();
-    expect(screen.getByRole("radiogroup", { name: "Where" })).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "For" })).toBeInTheDocument();
     expect(spanishLeftovers()).toEqual([]);
 
     await user.click(screen.getByRole("button", { name: "Save and approve" }));
