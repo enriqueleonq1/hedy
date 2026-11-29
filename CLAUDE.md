@@ -29,7 +29,8 @@ Verified facts live in `docs/decisions.md`; read it before touching adapters.
   note. In a pre-commit hook: `hedy review --staged || true`. In the app, Cambios → "Revisar con
   tus reglas". Real eval (spends tokens; use claude-personal):
   `scripts/rules-eval.py <claude-account-folder> [model] [runs]`
-- Health check (CLIs and their versions, accounts, Hedy, environment): `hedy doctor`
+- Health check (CLIs and their versions, accounts, Hedy, environment): `hedy doctor` (tries
+  each API key for free unless `--offline`; `--json`); `hedy status --json`
 - API-key accounts (Kimi, Gemini, DeepSeek, GLM): `hedy account add <name> --api <provider>
   [--api-url <url>]`; how one pays (GLM Coding Plan, Kimi Code, a proxy):
   `hedy account url <id> <url|--clear>`; saving its key tries it for free (docs/decisions.md §62)
@@ -43,7 +44,11 @@ Verified facts live in `docs/decisions.md`; read it before touching adapters.
   `[d] diff [a] aceptar [c] seguir [q] salir`
 - A task with one AI and the project's way of working (docs/decisions.md §60), followed in the
   terminal: `hedy do "<request>" [--plan|--direct] [--model M]` (Enter approves its plan, text
-  corrects it); in the app, a project's settings → «Cómo trabaja en este proyecto»
+  corrects it); in the app, a project's settings → «Cómo trabaja en este proyecto». For scripts
+  (also `flow run`, `task say`): `--json` (NDJSON: `started`, the task's events, `ended`),
+  `--yes` (plan, permissions, approvals; Hedy's own denials stay), `--permissions
+  manual|edits|auto` and `-a <account>` for this task only; no request or `-`: stdin, or the
+  editor in a terminal
 - Personal sync (docs/sync.md): `hedy sync` (`setup <url>`, `join <url>`, `now`, `conflicts`,
   `resolve`, `owner`, `project`, `remove <pc>`, `leave`). End to end against an empty repo:
   `scripts/sync-e2e.sh <url>` (real binary) and
