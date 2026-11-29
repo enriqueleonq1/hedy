@@ -155,7 +155,56 @@ fn print_tip(s: &Style) {
     println!("\n  {} {}\n", s.warn("✦"), hint(s, tip));
 }
 
-pub fn status(hedy: &Hedy, dir: &Path) -> Result<()> {
+/// `hedy status --json`: the project, the default account and each account
+/// with its login, as seen from `dir`. It starts only the login checks.
+fn status_json(hedy: &Hedy, dir: &Path) -> Result<()> {
+    let status = hedy.status(dir)?;
+    let accounts: Vec<serde_json::Value> = status
+        .accounts
+        .iter()
+        .map(|a| {
+            let account = &a.account;
+            let (login, plan) = match &a.login {
+                LoginState::LoggedIn { plan } => ("loggedIn", plan.clone()),
+                LoginState::LoggedOut => ("loggedOut", None),
+                LoginState::Unknown => ("unknown", None),
+            };
+            serde_json::json!({
+                "id": account.id.as_str(),
+                "name": account.name,
+                "provider": account.provider.as_str(),
+                "kind": if account.is_subscription() { "subscription" } else { "apiKey" },
+                "login": login,
+                "plan": plan,
+                "default": status.default_account.as_ref() == Some(&account.id),
+                "available": a.available,
+                "vpn": hedy.account_needs_vpn(account).unwrap_or(false),
+                "projects": a.projects.iter().map(|p| p.path.display().to_string()).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    let project = status.current_project.as_ref().map(|p| {
+        serde_json::json!({
+            "name": p.name,
+            "path": p.path.display().to_string(),
+            "account": p.account.as_ref().map(|a| a.as_str()),
+            "protected": p.protected,
+            "permissions": p.permission_mode.as_str(),
+        })
+    });
+    let json = serde_json::json!({
+        "project": project,
+        "defaultAccount": status.default_account.as_ref().map(|a| a.as_str()),
+        "accounts": accounts,
+    });
+    println!("{}", serde_json::to_string_pretty(&json)?);
+    Ok(())
+}
+
+pub fn status(hedy: &Hedy, dir: &Path, json: bool) -> Result<()> {
+    if json {
+        return status_json(hedy, dir);
+    }
     let s = Style::for_stdout();
     let ids: Vec<String> = hedy
         .accounts()?
@@ -277,6 +326,15 @@ pub fn status(hedy: &Hedy, dir: &Path) -> Result<()> {
     Ok(())
 }
 
+/// A mode in the words of `hedy permissions` (`manual`, `edits`, `auto`).
+pub(crate) fn permission_mode(word: &str) -> PermissionMode {
+    match word {
+        "auto" => PermissionMode::Auto,
+        "edits" => PermissionMode::AcceptEdits,
+        _ => PermissionMode::Manual,
+    }
+}
+
 /// `hedy permissions`: what the current project's new tasks do without asking.
 pub fn permissions(hedy: &Hedy, dir: &Path, mode: Option<&str>) -> Result<()> {
     let s = Style::for_stdout();
@@ -290,11 +348,7 @@ pub fn permissions(hedy: &Hedy, dir: &Path, mode: Option<&str>) -> Result<()> {
         );
     };
     if let Some(mode) = mode {
-        let mode = match mode {
-            "auto" => PermissionMode::Auto,
-            "edits" => PermissionMode::AcceptEdits,
-            _ => PermissionMode::Manual,
-        };
+        let mode = permission_mode(mode);
         project = hedy.set_project_permission_mode(&project.path, mode)?;
     }
     let name = s.bold(&project.name);
@@ -667,7 +721,7 @@ pub struct TasksOptions<'a> {
     pub all: bool,
 }
 
-fn ending_key(ending: Ending) -> &'static str {
+pub(crate) fn ending_key(ending: Ending) -> &'static str {
     match ending {
         Ending::Changes => "changes",
         Ending::Unchanged => "unchanged",
@@ -2064,14 +2118,39 @@ fn doctor_summary(report: &DoctorReport) -> Option<String> {
 const SUBJECT_WIDTH: usize = 28;
 
 /// Prints the report. Returns `false` when something is broken (an error).
-pub fn doctor(hedy: &Hedy) -> Result<bool> {
+/// With `offline`, no API key is tried (no call leaves this PC).
+pub fn doctor(hedy: &Hedy, json: bool, offline: bool) -> Result<bool> {
+    if json {
+        let report = hedy.doctor_with(!offline)?;
+        let checks: Vec<serde_json::Value> = report
+            .checks
+            .iter()
+            .map(|c| {
+                serde_json::json!({
+                    "area": c.area.as_str(),
+                    "subject": c.subject,
+                    "level": c.level.as_str(),
+                    "message": c.message,
+                    "fix": c.fix,
+                })
+            })
+            .collect();
+        let json = serde_json::json!({
+            "healthy": !report.has_errors(),
+            "warnings": report.count(CheckLevel::Warning),
+            "errors": report.count(CheckLevel::Error),
+            "checks": checks,
+        });
+        println!("{}", serde_json::to_string_pretty(&json)?);
+        return Ok(!report.has_errors());
+    }
     let s = Style::for_stdout();
     let report = spinner::while_running(
         &tr!(
             "Revisando las CLIs, las cuentas y Hedy…",
             "Checking the CLIs, the accounts and Hedy…"
         ),
-        || hedy.doctor(),
+        || hedy.doctor_with(!offline),
     )?;
 
     let width = report

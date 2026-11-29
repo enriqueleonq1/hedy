@@ -12,11 +12,18 @@
 //! nothing is answered for the user: a plan or an approval waits for the app,
 //! a permission request stops the task, and the exit code says so. A closed
 //! input (Ctrl+D, a closed terminal) stops the task like Ctrl+C.
+//!
+//! With `--json` stdout carries only NDJSON, one object per line: `started`,
+//! each of the task's events as Hedy stores them (tagged by `kind`, plus
+//! `task`), and `ended`. Questions still go to the terminal (`/dev/tty`) and
+//! notices to stderr. With `--yes` the plan, the permission requests and a
+//! flow's approvals are answered yes; what Hedy denies by itself (blocked
+//! files, outside the copy, a protected project) stays denied.
 
 use std::collections::VecDeque;
 use std::fmt::Display;
 use std::fs::File;
-use std::io::{BufRead, BufReader, IsTerminal, Write};
+use std::io::{BufRead, BufReader, IsTerminal, Read, Write};
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -26,10 +33,12 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use hedy_core::application::ports::TaskEvents;
 use hedy_core::application::{Hedy, NewTask, TaskReport};
-use hedy_core::domain::{AgentEvent, Decision, Ending, Task, TaskId, TaskMode, TaskStatus};
+use hedy_core::domain::{
+    AgentEvent, Decision, Ending, ModelFit, PermissionMode, Task, TaskId, TaskMode, TaskStatus,
+};
 use hedy_core::tr;
 
-use crate::commands::{project_here, refuse_in_agent_session, tokens, usd};
+use crate::commands::{ending_key, project_here, refuse_in_agent_session, tokens, usd};
 use crate::style::Style;
 use crate::task::{self as task_cmd, AcceptEnd};
 use crate::team::clean;
@@ -78,6 +87,181 @@ impl Outcome {
     }
 }
 
+/// How a followed task is shown and answered (`--json`, `--yes`).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Follow {
+    /// NDJSON on stdout; notices on stderr, questions on the terminal.
+    pub json: bool,
+    /// Yes to the plan, to each permission request and to a flow's approvals.
+    pub yes: bool,
+}
+
+/// What `hedy do` changes of the project's way of working, for this task only.
+#[derive(Debug, Clone, Default)]
+pub struct TaskOptions {
+    pub plan: Option<bool>,
+    pub model: Option<String>,
+    pub account: Option<String>,
+    pub permissions: Option<PermissionMode>,
+}
+
+/// How [`follow`] works: with one AI (whose plan Enter approves), and as asked.
+#[derive(Debug, Clone, Copy)]
+struct How {
+    one_ai: bool,
+    follow: Follow,
+}
+
+/// One NDJSON line on stdout. A closed pipe is not an error: the task goes on.
+fn emit(value: &serde_json::Value) {
+    let mut out = std::io::stdout().lock();
+    let _ = writeln!(out, "{value}");
+    let _ = out.flush();
+}
+
+/// A task's event as an NDJSON object: its stored shape plus `task`.
+fn event_line(id: &TaskId, event: &AgentEvent) -> serde_json::Value {
+    let mut value = serde_json::to_value(event).unwrap_or_default();
+    if let Some(object) = value.as_object_mut() {
+        object.insert("task".into(), id.as_str().into());
+    }
+    value
+}
+
+/// The first line of `--json`: the task, and who works on it.
+fn emit_started(hedy: &Hedy, task: &Task) {
+    emit(&serde_json::json!({
+        "kind": "started",
+        "task": task.id.as_str(),
+        "short": hedy.short_task_id(&task.id),
+        "title": task.title,
+        "account": task.account.as_str(),
+        "model": task.model,
+    }));
+}
+
+/// The last line of `--json`: how it ended, its exit code and what it cost.
+fn emit_ended(hedy: &Hedy, id: &TaskId, outcome: Outcome) {
+    let task = hedy.task(id).ok();
+    let report = hedy.task_report(id).ok();
+    emit(&serde_json::json!({
+        "kind": "ended",
+        "task": id.as_str(),
+        "short": hedy.short_task_id(id),
+        "status": task.map(|t| t.status),
+        "ending": report.as_ref().and_then(|r| r.ending).map(ending_key),
+        "exitCode": outcome.number(),
+        "files": report.as_ref().and_then(|r| r.files_changed),
+        "tokens": report.as_ref().map(|r| r.usage.total_tokens()),
+        "costUsd": report.as_ref().and_then(|r| r.usage.cost_usd),
+    }));
+}
+
+/// The request: as given, from stdin (`-`, or none with a pipe), or written
+/// in the editor (none, in a terminal), where lines starting with `#` are
+/// left out. An empty one runs nothing.
+pub fn read_request(given: Option<&str>) -> Result<String> {
+    let stdin = std::io::stdin();
+    let text = match given {
+        Some(text) if text != "-" => text.to_owned(),
+        Some(_) => read_all(stdin)?,
+        None if !stdin.is_terminal() => read_all(stdin)?,
+        None => {
+            let hint = tr!(
+                "\n# Escribe qué tiene que hacer la IA. Las líneas que empiezan con # no se envían.\n# Guarda y cierra el editor para empezar; vacío, no se hace nada.\n",
+                "\n# Write what the AI has to do. Lines starting with # are not sent.\n# Save and close the editor to start; left empty, nothing is done.\n"
+            );
+            let written = crate::editor::edit(&hint, "md")?;
+            written
+                .lines()
+                .filter(|line| !line.starts_with('#'))
+                .collect::<Vec<_>>()
+                .join("\n")
+        }
+    };
+    let text = text.trim();
+    if text.is_empty() {
+        bail!(
+            "{}",
+            tr!(
+                "la petición está vacía: no se ejecutó nada",
+                "the request is empty: nothing was run"
+            )
+        );
+    }
+    Ok(text.to_owned())
+}
+
+fn read_all(stdin: std::io::Stdin) -> Result<String> {
+    let mut text = String::new();
+    stdin.lock().read_to_string(&mut text)?;
+    Ok(text)
+}
+
+/// Stops a model that is clearly not for the account the task uses, and
+/// warns about one Hedy does not know (an API's newer model may be fine).
+fn check_model(hedy: &Hedy, project: &Path, account: Option<&str>, model: &str) -> Result<()> {
+    let (account, fit) = hedy.task_model_fit(project, account, model)?;
+    let shown = clean(model);
+    let name = clean(&account.name);
+    let cli = account.provider.cli_name();
+    let s = Style::for_stderr();
+    match fit {
+        ModelFit::Known => {}
+        ModelFit::Unknown { suggestions } => {
+            let list = suggestions.join(", ");
+            let tail = if list.is_empty() {
+                String::new()
+            } else {
+                tr!(" (conocidos: {list})", " (known ones: {list})")
+            };
+            eprintln!(
+                "{} {}",
+                s.warn("!"),
+                tr!(
+                    "Hedy no conoce el modelo «{shown}» en {name}: lo uso igual{tail}.",
+                    "Hedy does not know the model «{shown}» on {name}: using it anyway{tail}."
+                )
+            );
+        }
+        ModelFit::Wrong { suggestions } if suggestions.is_empty() => bail!(
+            "{}",
+            tr!(
+                "«{shown}» es un modelo de otro proveedor: {name} usa {cli}, que no lo tiene",
+                "«{shown}» is another provider's model: {name} uses {cli}, which does not have it"
+            )
+        ),
+        ModelFit::Wrong { suggestions } => {
+            let list = suggestions.join(", ");
+            bail!(
+                "{}",
+                tr!(
+                    "{cli} no conoce el modelo «{shown}»: usa {list}, o un id completo (claude-…)",
+                    "{cli} does not know the model «{shown}»: use {list}, or a full id (claude-…)"
+                )
+            )
+        }
+        ModelFit::Ignored => eprintln!(
+            "{} {}",
+            s.warn("!"),
+            tr!(
+                "{cli} elige su propio modelo: -m no cambia nada en {name}.",
+                "{cli} picks its own model: -m changes nothing on {name}."
+            )
+        ),
+    }
+    Ok(())
+}
+
+/// What `--permissions` sets for one task, in the words of `hedy permissions`.
+fn permissions_word(mode: PermissionMode) -> &'static str {
+    match mode {
+        PermissionMode::Manual => "manual",
+        PermissionMode::AcceptEdits => "edits",
+        PermissionMode::Auto => "auto",
+    }
+}
+
 pub(crate) enum Signal {
     Event(TaskId, AgentEvent),
     Updated(TaskId, TaskStatus),
@@ -119,19 +303,20 @@ impl Terminal {
     /// typing: a script (`< /dev/null`, a test) is never kept waiting.
     pub(crate) fn interactive() -> Option<Self> {
         if std::io::stdin().is_terminal() {
-            Self::open()
+            Self::open(false)
         } else {
             None
         }
     }
 
     /// `None`: there is no terminal to ask (CI, a service, `setsid`).
-    fn open() -> Option<Self> {
+    /// With `json`, questions never go to stdout, which carries only NDJSON.
+    fn open(json: bool) -> Option<Self> {
         let (stdin_tty, stdout_tty) = (
             std::io::stdin().is_terminal(),
             std::io::stdout().is_terminal(),
         );
-        if stdin_tty && stdout_tty {
+        if stdin_tty && stdout_tty && !json {
             return Some(Self {
                 input: Some(Box::new(BufReader::new(std::io::stdin()))),
                 tty: None,
@@ -149,7 +334,7 @@ impl Terminal {
         };
         Some(Self {
             input: Some(input),
-            tty: (!stdout_tty).then_some(tty),
+            tty: (!stdout_tty || json).then_some(tty),
         })
     }
 
@@ -306,14 +491,21 @@ struct Screen {
     /// The last message shown, not repeated as the agent's last words.
     shown_message: Option<String>,
     width: usize,
+    /// `--json`: nothing for people on stdout; notices go to stderr.
+    json: bool,
 }
 
 impl Screen {
-    fn new() -> Self {
-        let s = Style::for_stdout();
+    fn new(json: bool) -> Self {
+        let s = if json {
+            Style::for_stderr()
+        } else {
+            Style::for_stdout()
+        };
         Self {
+            json,
             s,
-            spin: s.enabled(),
+            spin: s.enabled() && !json,
             shown: false,
             frame: 0,
             quiet_since: Instant::now(),
@@ -336,9 +528,22 @@ impl Screen {
     }
 
     fn print(&mut self, text: impl Display) {
+        self.quiet_since = Instant::now();
+        if self.json {
+            return;
+        }
         self.clear();
         println!("{text}");
-        self.quiet_since = Instant::now();
+    }
+
+    /// Something the user must know (nobody to ask, a stop): a step on the
+    /// screen, or a line on stderr with `--json`.
+    fn notice(&mut self, text: impl Display) {
+        if self.json {
+            eprintln!("{text}");
+        } else {
+            self.line(text);
+        }
     }
 
     /// What was pending (counted reads, a message) goes out first.
@@ -585,28 +790,36 @@ impl<'a> Prompt<'a> {
     }
 }
 
-/// `hedy do`: a task with one AI and the project's way of working; `plan`
-/// overrides its plan for this task.
+/// `hedy do`: a task with one AI and the project's way of working; the
+/// options change it for this task only.
 pub fn run_do(
     hedy: &Hedy,
     dir: &Path,
     request: &str,
-    plan: Option<bool>,
-    model: Option<String>,
+    options: TaskOptions,
+    follow: Follow,
 ) -> Result<Outcome> {
     refuse_in_agent_session()?;
     let project = project_here(hedy, dir)?;
-    let terminal = Terminal::open();
+    if let Some(model) = &options.model {
+        check_model(hedy, &project.path, options.account.as_deref(), model)?;
+    }
+    let terminal = Terminal::open(follow.json);
     let (hedy, tx, rx) = listen(hedy)?;
-    let task = hedy.start_task(NewTask {
+    let plan = options.plan;
+    let request = NewTask {
         images: Vec::new(),
         project: project.path.clone(),
         prompt: request.to_owned(),
         mode: TaskMode::Project,
-        model,
+        model: options.model,
         plan_first: plan.unwrap_or(project.working.plan),
-        permissions: None,
-    })?;
+        permissions: options.permissions,
+    };
+    let task = match options.account.as_deref() {
+        Some(account) => hedy.start_task_as(request, account)?,
+        None => hedy.start_task(request)?,
+    };
     // The project's way of working, and what this task changes of it.
     let mut name = project.working.name();
     match plan {
@@ -618,26 +831,71 @@ pub fn run_do(
         }
         _ => {}
     }
+    if options.account.is_some()
+        && let Ok(account) = hedy.account(task.account.as_str())
+    {
+        let account = clean(&account.name);
+        name.push_str(&tr!(" · con {account}", " · with {account}"));
+    }
+    if let Some(mode) = options
+        .permissions
+        .filter(|m| *m != project.permission_mode)
+    {
+        let word = permissions_word(mode);
+        name.push_str(&tr!(" · permisos: {word}", " · permissions: {word}"));
+    }
     let id = task.id.clone();
     let mut terminal = terminal;
-    let outcome = follow(&hedy, task, &name, &mut terminal, true, &tx, &rx)?;
-    after_task(&hedy, &id, outcome, &mut terminal, &tx, &rx)
+    let how = How {
+        one_ai: true,
+        follow,
+    };
+    let outcome = follow_task(&hedy, task, &name, &mut terminal, how, &tx, &rx)?;
+    finish_command(&hedy, &id, outcome, &mut terminal, how, &tx, &rx)
 }
 
 /// `hedy task say` and `hedy do -c`: a follow-up to a task, followed here
 /// like `hedy do` (its session goes on where the CLI can resume it).
-pub fn run_say(hedy: &Hedy, dir: &Path, reference: Option<&str>, text: &str) -> Result<Outcome> {
+pub fn run_say(
+    hedy: &Hedy,
+    dir: &Path,
+    reference: Option<&str>,
+    text: &str,
+    follow: Follow,
+) -> Result<Outcome> {
     refuse_in_agent_session()?;
     let task = task_cmd::resolve(hedy, dir, reference)?;
-    let mut terminal = Terminal::open();
+    let mut terminal = Terminal::open(follow.json);
     let (hedy, tx, rx) = listen(hedy)?;
     hedy.send_message(&task.id, text)?;
     let task = hedy.task(&task.id)?;
     let short = hedy.short_task_id(&task.id);
     let name = tr!("Sigue la tarea {short}", "Going on with task {short}");
     let id = task.id.clone();
-    let outcome = follow(&hedy, task, &name, &mut terminal, true, &tx, &rx)?;
-    after_task(&hedy, &id, outcome, &mut terminal, &tx, &rx)
+    let how = How {
+        one_ai: true,
+        follow,
+    };
+    let outcome = follow_task(&hedy, task, &name, &mut terminal, how, &tx, &rx)?;
+    finish_command(&hedy, &id, outcome, &mut terminal, how, &tx, &rx)
+}
+
+/// After a followed task with one AI: its last NDJSON line, or what to do
+/// next ([`after_task`]).
+fn finish_command(
+    hedy: &Hedy,
+    id: &TaskId,
+    outcome: Outcome,
+    terminal: &mut Option<Terminal>,
+    how: How,
+    tx: &mpsc::Sender<Signal>,
+    rx: &mpsc::Receiver<Signal>,
+) -> Result<Outcome> {
+    if how.follow.json {
+        emit_ended(hedy, id, outcome);
+        return Ok(outcome);
+    }
+    after_task(hedy, id, outcome, terminal, how, tx, rx)
 }
 
 /// After a followed task: in a terminal, one line of keys to look at its
@@ -648,6 +906,7 @@ fn after_task(
     id: &TaskId,
     mut outcome: Outcome,
     terminal: &mut Option<Terminal>,
+    how: How,
     tx: &mpsc::Sender<Signal>,
     rx: &mpsc::Receiver<Signal>,
 ) -> Result<Outcome> {
@@ -703,7 +962,7 @@ fn after_task(
                 hedy.send_message(id, &text)?;
                 let task = hedy.task(id)?;
                 let name = tr!("Sigue la tarea {short}", "Going on with task {short}");
-                outcome = follow(hedy, task, &name, terminal, true, tx, rx)?;
+                outcome = follow_task(hedy, task, &name, terminal, how, tx, rx)?;
             }
             Some("") | Some("q") | None => {
                 if answer.is_none() {
@@ -722,10 +981,12 @@ pub fn run(
     flow: &str,
     request: &str,
     model: Option<String>,
+    permissions: Option<PermissionMode>,
+    follow: Follow,
 ) -> Result<Outcome> {
     refuse_in_agent_session()?;
     let project = project_here(hedy, dir)?;
-    let mut terminal = Terminal::open();
+    let mut terminal = Terminal::open(follow.json);
     let (hedy, tx, rx) = listen(hedy)?;
     // A team's test command runs here only once the user allows it.
     let entry = hedy.flow(Some(&project.path), flow)?;
@@ -757,7 +1018,7 @@ pub fn run(
             mode: TaskMode::Project,
             model,
             plan_first: false,
-            permissions: None,
+            permissions,
         },
         flow,
     )?;
@@ -768,7 +1029,15 @@ pub fn run(
         .unwrap_or_default();
     let id = task.id.clone();
     let mut terminal = terminal;
-    let outcome = follow(&hedy, task, &name, &mut terminal, false, &tx, &rx)?;
+    let how = How {
+        one_ai: false,
+        follow,
+    };
+    let outcome = follow_task(&hedy, task, &name, &mut terminal, how, &tx, &rx)?;
+    if follow.json {
+        emit_ended(&hedy, &id, outcome);
+        return Ok(outcome);
+    }
     let s = Style::for_stdout();
     if let Ok(task) = hedy.task(&id) {
         let ending = hedy.task_report(&id).ok().and_then(|r| r.ending);
@@ -778,18 +1047,22 @@ pub fn run(
 }
 
 /// Prints the task as it goes and asks its questions here until it ends.
-/// `one_ai`: a task with one AI, whose plan Enter approves.
-fn follow(
+/// `how.one_ai`: a task with one AI, whose plan Enter approves.
+fn follow_task(
     hedy: &Hedy,
     task: Task,
     name: &str,
     terminal: &mut Option<Terminal>,
-    one_ai: bool,
+    how: How,
     tx: &mpsc::Sender<Signal>,
     rx: &mpsc::Receiver<Signal>,
 ) -> Result<Outcome> {
-    let mut screen = Screen::new();
+    let (one_ai, json, auto_yes) = (how.one_ai, how.follow.json, how.follow.yes);
+    let mut screen = Screen::new(json);
     let s = screen.s;
+    if json {
+        emit_started(hedy, &task);
+    }
     screen.print(format!(
         "{} {}",
         s.bold(clean(name)),
@@ -898,6 +1171,13 @@ fn follow(
         }
         let wait = if screen.spin { TICK } else { POLL };
         let signal = rx.recv_timeout(wait);
+        // With `--json`, each of the task's events as it comes.
+        if json
+            && let Ok(Signal::Event(event_id, event)) = &signal
+            && *event_id == id
+        {
+            emit(&event_line(&id, event));
+        }
         let poll = last_poll.elapsed() >= POLL;
         if poll {
             last_poll = Instant::now();
@@ -1035,16 +1315,27 @@ fn follow(
                     screen.line(format!("{}\n", clean_lines(&text)));
                 }
                 AgentEvent::FlowApproval { .. } => {
+                    let mut shown = String::new();
                     if let Some(last) = hedy.task_board(&id).ok().and_then(|b| b.last().cloned()) {
                         let text: String = last.text.chars().take(SHOWN).collect();
-                        screen.line(format!(
-                            "\n{}\n{}\n",
-                            s.bold(clean(&last.role)),
-                            clean_lines(&text)
-                        ));
+                        shown =
+                            format!("\n{}\n{}\n", s.bold(clean(&last.role)), clean_lines(&text));
+                        screen.line(&shown);
+                    }
+                    if auto_yes {
+                        if let Err(e) = hedy.answer_flow_approval(&id, true, None) {
+                            screen.notice(format!("{} {e}", s.warn("!")));
+                        } else {
+                            screen.line(format!(
+                                "{} {}",
+                                s.ok("✓"),
+                                tr!("aprobado (--yes)", "approved (--yes)")
+                            ));
+                        }
+                        continue;
                     }
                     if terminal.is_none() {
-                        screen.line(format!(
+                        screen.notice(format!(
                             "{} {}",
                             s.warn("!"),
                             tr!(
@@ -1054,22 +1345,36 @@ fn follow(
                         ));
                         return Ok(Outcome::Waiting);
                     }
-                    waiting.push_back((
-                        Question::Approval,
-                        tr!(
-                            "¿Lo apruebas? [s / escribe qué cambiar]",
-                            "Do you approve it? [y / write what to change]"
-                        ),
-                    ));
+                    let question = tr!(
+                        "¿Lo apruebas? [s / escribe qué cambiar]",
+                        "Do you approve it? [y / write what to change]"
+                    );
+                    // With `--json` the work is not on the screen: it comes with the question.
+                    let question = if json {
+                        format!("{shown}\n{question}")
+                    } else {
+                        question
+                    };
+                    waiting.push_back((Question::Approval, question));
                 }
                 AgentEvent::Plan {
                     text,
                     request_id: Some(request_id),
                 } => {
-                    screen.line(format!("\n{}\n", clean_lines(&text)));
+                    let plan = format!("\n{}\n", clean_lines(&text));
+                    screen.line(&plan);
+                    if auto_yes {
+                        let _ = hedy.answer_plan(&id, &request_id, true, None);
+                        screen.line(format!(
+                            "{} {}",
+                            s.ok("✓"),
+                            tr!("plan aprobado (--yes)", "plan approved (--yes)")
+                        ));
+                        continue;
+                    }
                     if terminal.is_none() {
                         // With no one to ask here, the plan waits: never turned down for you.
-                        screen.line(format!(
+                        screen.notice(format!(
                             "{} {}",
                             s.warn("!"),
                             tr!(
@@ -1090,6 +1395,11 @@ fn follow(
                             "Approve the plan? [y / write what to change]"
                         )
                     };
+                    let question = if json {
+                        format!("{plan}\n{question}")
+                    } else {
+                        question
+                    };
                     waiting.push_back((Question::Plan(request_id), question));
                 }
                 AgentEvent::PermissionRequest {
@@ -1104,10 +1414,22 @@ fn follow(
                         agent.clone()
                     };
                     let what = asked(&tool, &summary);
+                    if auto_yes {
+                        let _ = hedy.answer_permission(&id, &request_id, Decision::Allow);
+                        screen.line(format!(
+                            "{} {}",
+                            s.ok("✓"),
+                            tr!(
+                                "{who} pidió {what}: permitido (--yes)",
+                                "{who} asked {what}: allowed (--yes)"
+                            )
+                        ));
+                        continue;
+                    }
                     if terminal.is_none() {
                         // Never denied for the user: the task stops unanswered.
                         let _ = hedy.stop_task(&id);
-                        screen.line(format!(
+                        screen.notice(format!(
                             "{} {}",
                             s.warn("!"),
                             tr!(

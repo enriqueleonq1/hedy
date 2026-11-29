@@ -93,15 +93,15 @@ impl Cli {
 /// and the exit codes a script can rely on.
 fn follow_notes() -> String {
     tr!(
-        "Pregunta en la terminal aunque la salida vaya a otro lado (`| tee log`). \
-Sin terminal no responde nada por ti: un plan queda esperando en la app y un permiso detiene la tarea.\n\n\
+        "Pregunta en la terminal aunque la salida vaya a otro lado (`| tee log`, `--json | jq`). \
+Sin terminal no responde nada por ti: un plan queda esperando en la app y un permiso detiene la tarea (con --yes, se responden sí).\n\n\
 Códigos de salida:\n  \
 0    terminó: lista para revisar, o sin cambios\n  \
 1    falló, o se detuvo por un error\n  \
 2    espera tu respuesta (plan, permiso o aprobación), o no había terminal para preguntarte\n  \
 130  la detuviste (Ctrl+C, Ctrl+D o cerrando la terminal)",
-        "It asks in the terminal even when the output goes elsewhere (`| tee log`). \
-Without a terminal nothing is answered for you: a plan waits in the app and a permission stops the task.\n\n\
+        "It asks in the terminal even when the output goes elsewhere (`| tee log`, `--json | jq`). \
+Without a terminal nothing is answered for you: a plan waits in the app and a permission stops the task (with --yes, they are answered yes).\n\n\
 Exit codes:\n  \
 0    finished: ready for review, or no changes\n  \
 1    failed, or stopped on an error\n  \
@@ -180,6 +180,14 @@ fn help_texts() -> Vec<(&'static str, &'static str, String)> {
             tr!(
                 "Cuentas, su sesión y el proyecto actual",
                 "Show the accounts, their login and the current project"
+            ),
+        ),
+        (
+            "status",
+            "json",
+            tr!(
+                "Imprime el proyecto y las cuentas como JSON",
+                "Print the project and the accounts as JSON"
             ),
         ),
         (
@@ -389,6 +397,22 @@ fn help_texts() -> Vec<(&'static str, &'static str, String)> {
             ),
         ),
         (
+            "task say",
+            "yes",
+            tr!(
+                "Responde sí al plan, a cada permiso y a las aprobaciones de un flujo; lo que Hedy niega solo (archivos bloqueados, fuera de la copia, un proyecto protegido) sigue negado",
+                "Answer yes to the plan, to each permission and to a flow's approvals; what Hedy denies by itself (blocked files, outside the copy, a protected project) stays denied"
+            ),
+        ),
+        (
+            "task say",
+            "json",
+            tr!(
+                "Imprime NDJSON: una línea JSON por evento (started, los de la tarea con su kind, ended); las preguntas van a la terminal y los avisos a stderr",
+                "Print NDJSON: one JSON line per event (started, the task's own by kind, ended); questions go to the terminal and notices to stderr"
+            ),
+        ),
+        (
             "do",
             "",
             tr!(
@@ -400,8 +424,8 @@ fn help_texts() -> Vec<(&'static str, &'static str, String)> {
             "do",
             "request",
             tr!(
-                "Qué tiene que hacer; con -c, antes la tarea a seguir (por defecto, last)",
-                "What it has to do; with -c, the task to continue before it (by default, last)"
+                "Qué tiene que hacer (- o nada con una tubería: de stdin; nada en una terminal: en tu editor); con -c, antes la tarea a seguir (por defecto, last)",
+                "What it has to do (- or none with a pipe: from stdin; none in a terminal: in your editor); with -c, the task to continue before it (by default, last)"
             ),
         ),
         (
@@ -432,6 +456,38 @@ fn help_texts() -> Vec<(&'static str, &'static str, String)> {
             "do",
             "model",
             tr!("Modelo para esta tarea", "Model for this task"),
+        ),
+        (
+            "do",
+            "account",
+            tr!(
+                "Cuenta para esta tarea, en todas sus fases (un proyecto protegido solo usa la suya)",
+                "Account for this task, in all its phases (a protected project only uses its own)"
+            ),
+        ),
+        (
+            "do",
+            "permissions",
+            tr!(
+                "Qué hace sin preguntar, solo para esta tarea (como hedy permissions)",
+                "What it does without asking, for this task only (as hedy permissions)"
+            ),
+        ),
+        (
+            "do",
+            "yes",
+            tr!(
+                "Responde sí al plan, a cada permiso y a las aprobaciones de un flujo; lo que Hedy niega solo (archivos bloqueados, fuera de la copia, un proyecto protegido) sigue negado",
+                "Answer yes to the plan, to each permission and to a flow's approvals; what Hedy denies by itself (blocked files, outside the copy, a protected project) stays denied"
+            ),
+        ),
+        (
+            "do",
+            "json",
+            tr!(
+                "Imprime NDJSON: una línea JSON por evento (started, los de la tarea con su kind, ended); las preguntas van a la terminal y los avisos a stderr",
+                "Print NDJSON: one JSON line per event (started, the task's own by kind, ended); questions go to the terminal and notices to stderr"
+            ),
         ),
         (
             "summary",
@@ -757,6 +813,22 @@ fn help_texts() -> Vec<(&'static str, &'static str, String)> {
             tr!(
                 "Revisa las CLIs, las cuentas y Hedy, y avisa si una CLI cambió de versión",
                 "Check the CLIs, the accounts and Hedy, and warn when a CLI changed version"
+            ),
+        ),
+        (
+            "doctor",
+            "json",
+            tr!(
+                "Imprime el informe como JSON (cada revisión: area, subject, level, message, fix)",
+                "Print the report as JSON (each check: area, subject, level, message, fix)"
+            ),
+        ),
+        (
+            "doctor",
+            "offline",
+            tr!(
+                "Sin red: no prueba las API keys con su proveedor",
+                "Offline: do not try the API keys with their provider"
             ),
         ),
         ("account", "", tr!("Gestiona cuentas", "Manage accounts")),
@@ -1334,7 +1406,34 @@ fn help_texts() -> Vec<(&'static str, &'static str, String)> {
         (
             "flow run",
             "request",
-            tr!("Qué tiene que hacer el equipo", "What the team has to do"),
+            tr!(
+                "Qué tiene que hacer el equipo (- o nada: de stdin o de tu editor, como hedy do)",
+                "What the team has to do (- or none: from stdin or your editor, as hedy do)"
+            ),
+        ),
+        (
+            "flow run",
+            "permissions",
+            tr!(
+                "Qué hace sin preguntar, solo para esta tarea (como hedy permissions)",
+                "What it does without asking, for this task only (as hedy permissions)"
+            ),
+        ),
+        (
+            "flow run",
+            "yes",
+            tr!(
+                "Responde sí al plan, a cada permiso y a las aprobaciones de un flujo; lo que Hedy niega solo (archivos bloqueados, fuera de la copia, un proyecto protegido) sigue negado",
+                "Answer yes to the plan, to each permission and to a flow's approvals; what Hedy denies by itself (blocked files, outside the copy, a protected project) stays denied"
+            ),
+        ),
+        (
+            "flow run",
+            "json",
+            tr!(
+                "Imprime NDJSON: una línea JSON por evento (started, los de la tarea con su kind, ended); las preguntas van a la terminal y los avisos a stderr",
+                "Print NDJSON: one JSON line per event (started, the task's own by kind, ended); questions go to the terminal and notices to stderr"
+            ),
         ),
         (
             "flow new",
@@ -2175,6 +2274,7 @@ fn value_names() -> Vec<(&'static str, String)> {
         ("to", tr!("CARPETA", "FOLDER")),
         ("cancel", tr!("NÚMERO", "NUMBER")),
         ("category", tr!("CATEGORÍA", "CATEGORY")),
+        ("permissions", tr!("MODO", "MODE")),
         // `hedy sync project --shared <DUEÑO>` (a flag elsewhere, without one).
         ("shared", tr!("DUEÑO", "OWNER")),
         ("from", tr!("ORIGEN", "SOURCE")),
@@ -2272,7 +2372,10 @@ fn translate_builtins(mut command: ClapCommand) -> ClapCommand {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    Status,
+    Status {
+        #[arg(long)]
+        json: bool,
+    },
 
     Use {
         account: String,
@@ -2305,12 +2408,12 @@ pub enum Command {
     Task(TaskCommand),
 
     Do {
-        #[arg(required = true, num_args = 1..=2)]
+        #[arg(num_args = 0..=2)]
         request: Vec<String>,
         #[arg(
             long = "continue",
             short = 'c',
-            conflicts_with_all = ["plan", "direct", "model"]
+            conflicts_with_all = ["plan", "direct", "model", "account", "permissions"]
         )]
         continue_task: bool,
         #[arg(long, conflicts_with = "direct")]
@@ -2319,6 +2422,14 @@ pub enum Command {
         direct: bool,
         #[arg(long, short)]
         model: Option<String>,
+        #[arg(long, short)]
+        account: Option<String>,
+        #[arg(long, value_parser = ["manual", "edits", "auto"])]
+        permissions: Option<String>,
+        #[arg(long, short)]
+        yes: bool,
+        #[arg(long)]
+        json: bool,
     },
 
     Summary {
@@ -2361,7 +2472,12 @@ pub enum Command {
 
     Ask(AskArgs),
 
-    Doctor,
+    Doctor {
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        offline: bool,
+    },
 
     Usage {
         #[arg(long, conflicts_with = "refresh")]
@@ -2489,8 +2605,12 @@ pub enum TaskCommand {
         yes: bool,
     },
     Say {
-        #[arg(required = true, num_args = 1..=2)]
+        #[arg(num_args = 0..=2)]
         text: Vec<String>,
+        #[arg(long, short)]
+        yes: bool,
+        #[arg(long)]
+        json: bool,
     },
 }
 
@@ -2625,9 +2745,15 @@ pub enum FlowCommand {
 
     Run {
         name: String,
-        request: String,
+        request: Option<String>,
         #[arg(long, short)]
         model: Option<String>,
+        #[arg(long, value_parser = ["manual", "edits", "auto"])]
+        permissions: Option<String>,
+        #[arg(long, short)]
+        yes: bool,
+        #[arg(long)]
+        json: bool,
     },
 
     New {
@@ -3057,8 +3183,28 @@ mod tests {
         assert!(parse(&["hedy", "flow", "run", "focused-review", "Arregla el login"]).is_ok());
         assert!(parse(&["hedy", "do", "Arregla el login", "--plan"]).is_ok());
         assert!(parse(&["hedy", "do", "Arregla el login", "--plan", "--direct"]).is_err());
-        assert!(parse(&["hedy", "do"]).is_err());
-        assert!(parse(&["hedy", "flow", "run", "focused-review"]).is_err());
+        // The request can come from stdin or the editor.
+        assert!(parse(&["hedy", "do"]).is_ok());
+        assert!(parse(&["hedy", "flow", "run", "focused-review"]).is_ok());
+        assert!(
+            parse(&[
+                "hedy",
+                "do",
+                "x",
+                "--permissions",
+                "edits",
+                "-a",
+                "p",
+                "-y",
+                "--json"
+            ])
+            .is_ok()
+        );
+        assert!(parse(&["hedy", "do", "x", "--permissions", "todo"]).is_err());
+        assert!(parse(&["hedy", "do", "-c", "x", "-a", "p"]).is_err());
+        assert!(parse(&["hedy", "do", "-c", "x", "--json", "--yes"]).is_ok());
+        assert!(parse(&["hedy", "doctor", "--json", "--offline"]).is_ok());
+        assert!(parse(&["hedy", "status", "--json"]).is_ok());
         assert!(matches!(
             Cli::try_parse_from(["hedy", "flow", "default", "essential"]).map(|c| c.command),
             Ok(Some(Command::Flow {
@@ -3104,7 +3250,7 @@ mod tests {
         ));
         assert!(matches!(
             Cli::try_parse_from(["hedy", "doctor"]).unwrap().command,
-            Some(Command::Doctor)
+            Some(Command::Doctor { .. })
         ));
     }
 

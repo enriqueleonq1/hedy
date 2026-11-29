@@ -65,7 +65,7 @@ fn main() -> ExitCode {
 }
 
 fn run(cli: Cli) -> Result<ExitCode> {
-    let command = cli.command.unwrap_or(Command::Status);
+    let command = cli.command.unwrap_or(Command::Status { json: false });
     if let Command::Completions { shell } = command {
         let mut script = Vec::new();
         clap_complete::generate(shell, &mut Cli::full_command(), "hedy", &mut script);
@@ -86,8 +86,8 @@ fn run(cli: Cli) -> Result<ExitCode> {
     }
 
     // The only command whose findings (not a failure) set the exit code.
-    if let Command::Doctor = command {
-        let healthy = commands::doctor(&hedy)?;
+    if let Command::Doctor { json, offline } = command {
+        let healthy = commands::doctor(&hedy, json, offline)?;
         return Ok(if healthy {
             ExitCode::SUCCESS
         } else {
@@ -96,7 +96,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
     }
 
     match command {
-        Command::Status => commands::status(&hedy, &dir),
+        Command::Status { json } => commands::status(&hedy, &dir, json),
         Command::Use {
             account,
             protect,
@@ -131,18 +131,30 @@ fn run(cli: Cli) -> Result<ExitCode> {
             plan,
             direct,
             model,
+            account,
+            permissions,
+            yes,
+            json,
         } => {
+            let follow = flow_run::Follow { json, yes };
+            let read = flow_run::read_request;
             // How the task ended is the exit code (`hedy do --help`).
             let outcome = match (continue_task, request.as_slice()) {
-                (true, [text]) => flow_run::run_say(&hedy, &dir, None, text)?,
-                (true, [task, text]) => flow_run::run_say(&hedy, &dir, Some(task), text)?,
-                (false, [request]) => flow_run::run_do(
-                    &hedy,
-                    &dir,
-                    request,
-                    (plan || direct).then_some(plan),
-                    model,
-                )?,
+                (true, []) => flow_run::run_say(&hedy, &dir, None, &read(None)?, follow)?,
+                (true, [text]) => flow_run::run_say(&hedy, &dir, None, &read(Some(text))?, follow)?,
+                (true, [task, text]) => {
+                    flow_run::run_say(&hedy, &dir, Some(task), &read(Some(text))?, follow)?
+                }
+                (false, [] | [_]) => {
+                    let request = read(request.first().map(String::as_str))?;
+                    let options = flow_run::TaskOptions {
+                        plan: (plan || direct).then_some(plan),
+                        model,
+                        account,
+                        permissions: permissions.as_deref().map(commands::permission_mode),
+                    };
+                    flow_run::run_do(&hedy, &dir, &request, options, follow)?
+                }
                 _ => anyhow::bail!(
                     "{}",
                     hedy_core::tr!(
@@ -317,7 +329,17 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 name,
                 request,
                 model,
-            } => return Ok(flow_run::run(&hedy, &dir, &name, &request, model)?.code()),
+                permissions,
+                yes,
+                json,
+            } => {
+                let request = flow_run::read_request(request.as_deref())?;
+                let permissions = permissions.as_deref().map(commands::permission_mode);
+                let follow = flow_run::Follow { json, yes };
+                let outcome =
+                    flow_run::run(&hedy, &dir, &name, &request, model, permissions, follow)?;
+                return Ok(outcome.code());
+            }
             FlowCommand::New { name, from, global } => {
                 flow_edit::new_flow(&hedy, &dir, &name, from.as_deref(), global)
             }
@@ -481,7 +503,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 commands::config_set(&hedy, &key, None)
             }
         },
-        Command::Completions { .. } | Command::Doctor | Command::Ask(_) => {
+        Command::Completions { .. } | Command::Doctor { .. } | Command::Ask(_) => {
             unreachable!("handled above")
         }
     }?;
@@ -518,11 +540,16 @@ fn task_command(
         }
         TaskCommand::Stop { task } => task::stop(hedy, dir, task.as_deref())?,
         TaskCommand::Prune { yes } => return task::prune(hedy, yes),
-        TaskCommand::Say { text } => {
+        TaskCommand::Say { text, yes, json } => {
+            let follow = flow_run::Follow { json, yes };
+            let read = flow_run::read_request;
             let outcome = match text.as_slice() {
-                [text] => flow_run::run_say(hedy, dir, None, text)?,
-                [task, text] => flow_run::run_say(hedy, dir, Some(task), text)?,
-                _ => unreachable!("clap takes one or two"),
+                [] => flow_run::run_say(hedy, dir, None, &read(None)?, follow)?,
+                [text] => flow_run::run_say(hedy, dir, None, &read(Some(text))?, follow)?,
+                [task, text] => {
+                    flow_run::run_say(hedy, dir, Some(task), &read(Some(text))?, follow)?
+                }
+                _ => unreachable!("clap takes up to two"),
             };
             return Ok(outcome.code());
         }
