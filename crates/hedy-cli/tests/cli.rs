@@ -1491,7 +1491,8 @@ fn tasks_lists_what_needs_you_first() {
     position("en su límite");
     position("tienda-online · ● Personal · Claude Opus · plan · 10 min en marcha");
     position("falló");
-    position("→ Respóndeles desde la app de Hedy");
+    position("→ Respóndeles en la app de Hedy");
+    position("o detén una con `hedy task stop ");
     // Nothing from the plan or the history, and nothing older than a day.
     assert!(!out.contains(".env") && !out.contains("boom"));
     assert!(!out.contains("semana pasada"));
@@ -2765,4 +2766,226 @@ fn hedy_do_without_a_terminal_never_answers_for_you() {
         .success()
         .stdout(predicate::str::contains("Limpia build"))
         .stdout(predicate::str::contains("detenida"));
+}
+
+/// The task `hedy tasks --json` lists first: its full and short id.
+fn first_task(env: &Env, repo: &Path) -> (String, String) {
+    let out = env
+        .hedy_in(repo, &["tasks", "--json"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let json: serde_json::Value = serde_json::from_slice(&out).unwrap();
+    let first = &json[0];
+    (
+        first["id"].as_str().unwrap().to_owned(),
+        first["short"].as_str().unwrap().to_owned(),
+    )
+}
+
+/// A project with a Claude account and one finished `hedy do` task, plus
+/// a file its copy changed (as the AI would).
+fn finished_task(env: &Env) -> (PathBuf, String, String) {
+    let repo = commit_repo(env);
+    env.hedy(&["account", "add", "Claude", "--claude", "--no-login"])
+        .assert()
+        .success();
+    env.hedy_in(&repo, &["use", "claude"]).assert().success();
+    env.hedy_in(&repo, &["do", "Explica el saludo", "--direct"])
+        .timeout(std::time::Duration::from_secs(60))
+        .assert()
+        .code(0)
+        // Without a terminal, the commands that go on from here.
+        .stdout(predicate::str::contains("Siguiente:"))
+        .stdout(predicate::str::contains("hedy task say "))
+        .stdout(predicate::str::contains("revisa los cambios en la app").not());
+    let (id, short) = first_task(env, &repo);
+    fs::write(
+        repo.join(".hedy/worktrees").join(&id).join("nuevo.txt"),
+        "hola\n",
+    )
+    .unwrap();
+    (repo, id, short)
+}
+
+#[test]
+fn tasks_have_short_ids_that_every_task_command_takes() {
+    let env = Env::new();
+    let (repo, id, short) = finished_task(&env);
+    // The end of its id, as in its branch.
+    assert_eq!(short.len(), 6);
+    assert!(id.ends_with(&short));
+    env.hedy_in(&repo, &["tasks"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(format!(
+            "{short}  Explica el saludo"
+        )))
+        .stdout(predicate::str::contains(format!(
+            "`hedy task show {short}`"
+        )));
+    for reference in [&short, &id, &"last".to_owned()] {
+        env.hedy_in(&repo, &["task", "show", reference])
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("Explica el saludo"))
+            .stdout(predicate::str::contains("1 archivo cambiado"))
+            .stdout(predicate::str::contains(format!(
+                "hedy task accept {short}"
+            )));
+    }
+    env.hedy_in(&repo, &["task", "show", "zzzzzz"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("no existe la tarea zzzzzz"));
+    // Piped: plain, as git prints it.
+    env.hedy_in(&repo, &["task", "diff"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "diff --git a/nuevo.txt b/nuevo.txt\nnew file\n--- /dev/null\n+++ b/nuevo.txt\n",
+        ))
+        .stdout(predicate::str::contains("\n+hola\n"));
+    env.hedy_in(&repo, &["task", "diff", &short, "--stat"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(" nuevo.txt |     1 +"));
+    env.hedy_lang("en", &["-C", repo.to_str().unwrap(), "task", "show"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Next:"))
+        .stdout(predicate::str::contains("Siguiente").not());
+
+    // Discarding asks; without a terminal it says how, and exits 2.
+    env.hedy_in(&repo, &["task", "discard", &short])
+        .assert()
+        .code(2)
+        .stdout(predicate::str::contains(format!(
+            "hedy task discard {short} --yes"
+        )));
+    let copy = repo.join(".hedy/worktrees").join(&id);
+    assert!(copy.exists());
+    env.hedy_in(&repo, &["task", "discard", &short, "--yes"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Descartada"));
+    assert!(!copy.exists());
+    assert!(
+        git(&repo, &["branch", "--list", "hedy/*"])
+            .trim()
+            .is_empty()
+    );
+    env.hedy_in(&repo, &["task", "discard", &short, "--yes"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("ya está cerrada"));
+    // `hedy review --task` takes the same names.
+    env.hedy_in(&repo, &["review", "--task", "zzzzzz"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("no existe la tarea zzzzzz"));
+}
+
+#[test]
+fn a_task_is_accepted_from_the_terminal_and_its_leftovers_pruned() {
+    let env = Env::new();
+    let (repo, id, short) = finished_task(&env);
+    let base = git(&repo, &["branch", "--show-current"]).trim().to_owned();
+    // Confirming needs a terminal: 2, with the command that does it.
+    env.hedy_in(&repo, &["task", "accept"])
+        .assert()
+        .code(2)
+        .stdout(predicate::str::contains(format!(
+            "1 archivo · +1 −0 → {base}"
+        )))
+        .stdout(predicate::str::contains(format!(
+            "hedy task accept {short} --yes"
+        )));
+    // The main folder on another branch: 2, and what to do.
+    git(&repo, &["switch", "-q", "-c", "otra"]);
+    env.hedy_in(&repo, &["task", "accept", "--yes"])
+        .assert()
+        .code(2)
+        .stdout(predicate::str::contains(format!("switch {base}")));
+    git(&repo, &["switch", "-q", &base]);
+    env.hedy_in(
+        &repo,
+        &["task", "accept", &short, "-m", "feat: add nuevo", "--yes"],
+    )
+    .assert()
+    .code(0)
+    .stdout(predicate::str::contains(format!(
+        "Aceptada: «feat: add nuevo» está en {base}"
+    )));
+    assert_eq!(
+        git(&repo, &["log", "-1", "--format=%s"]).trim(),
+        "feat: add nuevo"
+    );
+    assert!(repo.join("nuevo.txt").exists());
+    assert!(!repo.join(".hedy/worktrees").join(&id).exists());
+    assert!(
+        git(&repo, &["branch", "--list", "hedy/*"])
+            .trim()
+            .is_empty()
+    );
+
+    // What a task no Hedy knows left: its copy goes; unmerged work stays.
+    git(
+        &repo,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            ".hedy/worktrees/tgone",
+            "-b",
+            "hedy/huerfana-gone99",
+        ],
+    );
+    let wip = git(
+        &repo,
+        &["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "wip"],
+    );
+    git(&repo, &["branch", "hedy/sin-integrar-abc999", wip.trim()]);
+    env.hedy_in(&repo, &["task", "prune"])
+        .assert()
+        .code(2)
+        .stdout(predicate::str::contains("copia .hedy/worktrees/tgone"))
+        .stdout(predicate::str::contains("hedy/sin-integrar-abc999"));
+    env.hedy_in(&repo, &["task", "prune", "--yes"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("1 copia(s) y 1 rama(s) borradas"));
+    assert!(!repo.join(".hedy/worktrees/tgone").exists());
+    assert_eq!(
+        git(&repo, &["branch", "--list", "hedy/*"]).trim(),
+        "hedy/sin-integrar-abc999"
+    );
+    env.hedy_in(&repo, &["task", "prune", "--yes"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Nada que limpiar"));
+}
+
+#[test]
+fn hedy_do_c_goes_on_with_the_same_task_and_session() {
+    let env = Env::new();
+    let (repo, id, short) = finished_task(&env);
+    env.hedy_in(&repo, &["do", "-c", &short, "¿y en Python?"])
+        .timeout(std::time::Duration::from_secs(60))
+        .assert()
+        .code(0)
+        .stdout(predicate::str::contains(format!("Sigue la tarea {short}")))
+        // The CLI resumed its session.
+        .stdout(predicate::str::contains("Sigo en la misma sesión."));
+    env.hedy_in(&repo, &["task", "say", "¿y en Rust?"])
+        .timeout(std::time::Duration::from_secs(60))
+        .assert()
+        .code(0)
+        .stdout(predicate::str::contains("Sigo en la misma sesión."));
+    // Still one task, the same one.
+    let (first, _) = first_task(&env, &repo);
+    assert_eq!(first, id);
+    env.hedy_in(&repo, &["do", "uno", "dos"]).assert().code(1);
 }
