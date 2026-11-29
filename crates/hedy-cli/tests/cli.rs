@@ -2989,3 +2989,194 @@ fn hedy_do_c_goes_on_with_the_same_task_and_session() {
     assert_eq!(first, id);
     env.hedy_in(&repo, &["do", "uno", "dos"]).assert().code(1);
 }
+
+/// Each line of `--json` output, parsed (a line that is not JSON fails).
+fn ndjson(out: &[u8]) -> Vec<serde_json::Value> {
+    String::from_utf8_lossy(out)
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap_or_else(|e| panic!("{e}: {line}")))
+        .collect()
+}
+
+fn claude_project(env: &Env) -> PathBuf {
+    let repo = commit_repo(env);
+    env.hedy(&["account", "add", "Claude", "--claude", "--no-login"])
+        .assert()
+        .success();
+    env.hedy_in(&repo, &["use", "claude"]).assert().success();
+    repo
+}
+
+#[test]
+fn hedy_do_json_prints_only_ndjson_with_the_request_from_stdin() {
+    let env = Env::new();
+    let repo = claude_project(&env);
+    let out = env
+        .hedy_in(&repo, &["do", "--json", "--direct"])
+        .write_stdin("Explica el saludo\n")
+        .timeout(std::time::Duration::from_secs(60))
+        .assert()
+        .code(0)
+        .get_output()
+        .stdout
+        .clone();
+    let lines = ndjson(&out);
+    let first = &lines[0];
+    assert_eq!(first["kind"], "started");
+    assert_eq!(first["account"], "claude");
+    assert_eq!(first["title"], "Explica el saludo");
+    let task = first["task"].as_str().unwrap();
+    assert!(task.ends_with(first["short"].as_str().unwrap()));
+    // The task's own events, as stored, each with the task.
+    assert!(lines.iter().all(|l| l["task"] == task));
+    let kinds: Vec<&str> = lines.iter().map(|l| l["kind"].as_str().unwrap()).collect();
+    assert!(kinds.contains(&"userMessage"), "{kinds:?}");
+    assert!(
+        lines
+            .iter()
+            .any(|l| l["kind"] == "message" && l["text"] == "Un monad es un patrón.")
+    );
+    let last = lines.last().unwrap();
+    assert_eq!(last["kind"], "ended");
+    assert_eq!(last["exitCode"], 0);
+    assert_eq!(last["ending"], "unchanged");
+    assert_eq!(last["status"], "review");
+    assert_eq!(last["files"], 0);
+    assert_eq!(last["tokens"], 10);
+
+    // `-` reads stdin too; an empty request runs nothing.
+    env.hedy_in(&repo, &["do", "-"])
+        .write_stdin("  \n")
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("la petición está vacía"));
+}
+
+#[test]
+fn hedy_do_json_without_a_terminal_stops_at_a_permission_and_yes_answers_it() {
+    let env = Env::new();
+    let repo = claude_project(&env);
+    let answers = env.path("answers.txt");
+    let run = |args: &[&str]| {
+        let mut cmd = env.hedy_detached(&repo, args)?;
+        let out = cmd
+            .env("FAKE_CLAUDE_MODE", "edit")
+            .env("FAKE_ANSWERS", &answers)
+            .timeout(std::time::Duration::from_secs(60))
+            .output()
+            .unwrap();
+        Some(out)
+    };
+    // Edits go through for this task only; the command asks, and nobody can answer.
+    let Some(out) = run(&[
+        "do",
+        "Cambia x",
+        "--direct",
+        "--json",
+        "--permissions",
+        "edits",
+    ]) else {
+        return;
+    };
+    assert_eq!(out.status.code(), Some(2));
+    let lines = ndjson(&out.stdout);
+    assert!(lines.iter().any(|l| l["kind"] == "permissionResolved"
+        && l["requestId"] == "req-e"
+        && l["decision"] == "allow"
+        && l["automatic"] == true));
+    assert_eq!(lines.last().unwrap()["kind"], "ended");
+    assert_eq!(lines.last().unwrap()["exitCode"], 2);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("no hay terminal para preguntarte"),
+        "{stderr}"
+    );
+    // The project keeps its own mode.
+    env.hedy_in(&repo, &["permissions"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("manual"));
+
+    // `--yes` answers what asks, never what Hedy denies by itself.
+    fs::remove_file(&answers).unwrap();
+    let out = run(&["do", "Cambia x", "--direct", "--yes"]).unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("permitido (--yes)"), "{stdout}");
+    let answered = fs::read_to_string(&answers).unwrap();
+    let line = |name: &str| {
+        answered
+            .lines()
+            .find(|l| l.starts_with(name))
+            .unwrap_or_else(|| panic!("{name}: {answered}"))
+            .to_owned()
+    };
+    assert!(line("Edit").contains("allow"), "{answered}");
+    assert!(line("Bash").contains("allow"), "{answered}");
+    assert!(line("Git").contains("deny"), "{answered}");
+}
+
+#[test]
+fn hedy_do_checks_the_model_and_the_account_before_starting() {
+    let env = Env::new();
+    let repo = claude_project(&env);
+    env.hedy_in(&repo, &["do", "-m", "sonet", "Explica"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains(
+            "Claude Code no conoce el modelo «sonet»: usa fable, opus, sonnet, haiku",
+        ));
+    env.hedy_in(&repo, &["do", "-a", "nadie", "Explica"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("nadie"));
+    env.hedy_in(&repo, &["tasks", "--json"])
+        .assert()
+        .success()
+        .stdout("[]\n");
+}
+
+#[test]
+fn status_and_doctor_speak_json() {
+    let env = Env::new();
+    let repo = claude_project(&env);
+    let out = env
+        .hedy_in(&repo, &["status", "--json"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let status: serde_json::Value = serde_json::from_slice(&out).unwrap();
+    assert_eq!(status["project"]["account"], "claude");
+    assert_eq!(status["project"]["permissions"], "manual");
+    assert_eq!(status["accounts"][0]["id"], "claude");
+    assert_eq!(status["accounts"][0]["login"], "loggedIn");
+    assert_eq!(status["accounts"][0]["kind"], "subscription");
+
+    for args in [
+        &["doctor", "--json"][..],
+        &["doctor", "--json", "--offline"],
+    ] {
+        let out = env
+            .doctor("es", args)
+            .assert()
+            .success()
+            .get_output()
+            .stdout
+            .clone();
+        let report: serde_json::Value = serde_json::from_slice(&out).unwrap();
+        assert_eq!(report["healthy"], true);
+        let checks = report["checks"].as_array().unwrap();
+        assert!(checks.iter().all(|c| {
+            ["area", "subject", "level", "message", "fix"]
+                .iter()
+                .all(|k| c.get(k).is_some())
+        }));
+        assert!(
+            checks
+                .iter()
+                .any(|c| c["area"] == "cli" && c["subject"] == "Claude Code" && c["level"] == "ok")
+        );
+    }
+}
