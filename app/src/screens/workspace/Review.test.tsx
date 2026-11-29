@@ -4,6 +4,7 @@ import { QueryClient } from "@tanstack/react-query";
 
 import { App } from "../../App";
 import { MockApi } from "../../api/MockApi";
+import { fileVersion } from "./reviewed";
 
 vi.mock("../../components/Terminal/TerminalView", () => ({ TerminalView: () => null }));
 
@@ -117,10 +118,14 @@ describe("Review before accepting", () => {
     expect(screen.getByText(/ya se aceptó/)).toBeInTheDocument();
   });
 
-  it("moves through files with j / k and counts the ones marked reviewed", async () => {
+  it("shows every file one after another and moves through them with j / k", async () => {
     const { user } = setup();
     const files = await openReviewTask(user, /^Inicio/);
-    expect(screen.getByText("0 de 3 vistos")).toBeInTheDocument();
+    // Every diff on one page, no checkbox to tick.
+    for (const path of ["facturas/impuestos.py", "facturas/totales.py", "tests/test_facturas.py"]) {
+      expect(screen.getByRole("table", { name: `Cambios en ${path}` })).toBeInTheDocument();
+    }
+    expect(within(files).queryByRole("checkbox")).toBeNull();
 
     const first = within(files).getByRole("button", { name: /^facturas\/impuestos\.py/ });
     expect(first).toHaveAttribute("aria-current", "true");
@@ -129,76 +134,54 @@ describe("Review before accepting", () => {
     const second = within(files).getByRole("button", { name: /^facturas\/totales\.py/ });
     expect(second).toHaveAttribute("aria-current", "true");
     expect(second).toHaveFocus();
-    expect(screen.getByRole("table", { name: "Cambios en facturas/totales.py" })).toBeInTheDocument();
     await user.keyboard("j");
     await user.keyboard("j");
     expect(within(files).getByRole("button", { name: /^tests\/test_facturas\.py/ })).toHaveAttribute("aria-current", "true");
     await user.keyboard("k");
     expect(second).toHaveAttribute("aria-current", "true");
 
-    await user.click(within(files).getByRole("checkbox", { name: "Marcar facturas/impuestos.py como visto" }));
-    expect(screen.getByText("1 de 3 vistos")).toBeInTheDocument();
-    expect(within(files).getByRole("button", { name: /^facturas\/impuestos\.py.*, visto/ })).toBeInTheDocument();
-
     // Typing in a field never moves the selection.
     await user.click(screen.getByLabelText("Responde o pide algo más"));
     await user.keyboard("j");
-    await user.keyboard("v");
     expect(second).toHaveAttribute("aria-current", "true");
-    expect(screen.getByText("1 de 3 vistos")).toBeInTheDocument();
+
+    // A file folds to one line and opens again.
+    await user.click(screen.getByRole("button", { name: "Plegar facturas/totales.py" }));
+    expect(screen.queryByRole("table", { name: "Cambios en facturas/totales.py" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Mostrar los cambios/ }));
+    expect(screen.getByRole("table", { name: "Cambios en facturas/totales.py" })).toBeInTheDocument();
   });
 
-  it("marks a file seen and goes to the next one not seen, with the button or V, and undoes it", async () => {
-    const { user } = setup();
+  it("undoes one change and reverts a whole file in the task's copy, after asking", async () => {
+    const { user, api } = setup();
     const files = await openReviewTask(user, /^Inicio/);
-    const first = within(files).getByRole("button", { name: /^facturas\/impuestos\.py/ });
-    const second = within(files).getByRole("button", { name: /^facturas\/totales\.py/ });
-    const third = within(files).getByRole("button", { name: /^tests\/test_facturas\.py/ });
-    // The second file was seen already: "Visto y siguiente" skips it.
-    await user.click(within(files).getByRole("checkbox", { name: "Marcar facturas/totales.py como visto" }));
-    expect(first).toHaveAttribute("aria-current", "true");
+    const tax = screen.getByRole("region", { name: "facturas/impuestos.py" });
+    await user.click(within(tax).getByRole("button", { name: "Deshacer" }));
+    await user.click(within(tax).getByRole("button", { name: "¿Deshacer este cambio?" }));
+    expect(await screen.findByText("Cambio deshecho en la copia de la tarea.")).toBeInTheDocument();
+    await waitFor(() => expect(within(files).queryByRole("button", { name: /^facturas\/impuestos\.py/ })).toBeNull());
 
-    const next = screen.getByRole("button", { name: "Visto y siguiente" });
-    expect(next).toHaveAttribute("aria-keyshortcuts", "V");
-    await user.click(next);
-    expect(screen.getByText("2 de 3 vistos")).toBeInTheDocument();
-    expect(third).toHaveAttribute("aria-current", "true");
+    const tests = screen.getByRole("region", { name: "tests/test_facturas.py" });
+    await user.click(within(tests).getByRole("button", { name: "Revertir archivo" }));
+    await user.click(within(tests).getByRole("button", { name: "¿Revertir el archivo?" }));
+    expect(await screen.findByText("«tests/test_facturas.py» volvió a como estaba.")).toBeInTheDocument();
+    expect((await api.taskDiff("s5")).map((f) => f.path)).toEqual(["facturas/totales.py"]);
+  });
+
+  it("after you answered the AI, shows only what it changed since, or all", async () => {
+    const { user, api } = setup();
+    const [tax, totals] = await api.taskDiff("s5");
+    localStorage.setItem("hedy.lastLook.s5", JSON.stringify([tax, totals].map((f) => fileVersion(f!))));
+    const files = await openReviewTask(user, /^Inicio/);
+    expect(screen.getByText("La IA cambió 1 archivo desde tu última revisión.")).toBeInTheDocument();
+    expect(within(files).getAllByRole("button", { name: /^(facturas|tests)\// })).toHaveLength(1);
     expect(screen.getByRole("table", { name: "Cambios en tests/test_facturas.py" })).toBeInTheDocument();
 
-    // The v key does the same; with every file seen, the selection stays.
-    third.focus();
-    await user.keyboard("v");
-    expect(screen.getByText("Todo visto")).toBeInTheDocument();
-    expect(third).toHaveAttribute("aria-current", "true");
-    expect(within(files).getByRole("button", { name: /^tests\/test_facturas\.py.*, visto/ })).toBeInTheDocument();
-
-    // Once seen, the header offers to unmark it.
-    expect(screen.queryByRole("button", { name: "Visto y siguiente" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Visto · quitar" }));
-    expect(screen.getByText("2 de 3 vistos")).toBeInTheDocument();
-    expect(within(files).getByRole("checkbox", { name: "Marcar tests/test_facturas.py como visto" })).not.toBeChecked();
-    expect(screen.getByRole("button", { name: "Visto y siguiente" })).toBeInTheDocument();
-    expect(second).not.toHaveAttribute("aria-current", "true");
-  });
-
-  it("leaves v alone on a file's checkbox, and takes V too elsewhere", async () => {
-    const { user } = setup();
-    const files = await openReviewTask(user, /^Inicio/);
-    const first = within(files).getByRole("button", { name: /^facturas\/impuestos\.py/ });
-    expect(first).toHaveAttribute("aria-current", "true");
-    // On another file's checkbox, v does not mark the file on screen.
-    within(files).getByRole("checkbox", { name: "Marcar facturas/totales.py como visto" }).focus();
-    await user.keyboard("v");
-    expect(screen.getByText("0 de 3 vistos")).toBeInTheDocument();
-    expect(first).toHaveAttribute("aria-current", "true");
-    expect(within(files).getByRole("checkbox", { name: "Marcar facturas/impuestos.py como visto" })).not.toBeChecked();
-
-    // Elsewhere, with Shift (or Caps Lock), it does.
-    first.focus();
-    await user.keyboard("V");
-    expect(screen.getByText("1 de 3 vistos")).toBeInTheDocument();
-    expect(within(files).getByRole("checkbox", { name: "Marcar facturas/impuestos.py como visto" })).toBeChecked();
-    expect(within(files).getByRole("button", { name: /^facturas\/totales\.py/ })).toHaveAttribute("aria-current", "true");
+    await user.click(screen.getByRole("button", { name: "Todo (3)" }));
+    expect(within(files).getAllByRole("button", { name: /^(facturas|tests)\// })).toHaveLength(3);
+    // What did not change since is folded and says so.
+    expect(screen.getAllByText("sin cambios desde tu revisión")).toHaveLength(2);
+    expect(screen.queryByRole("table", { name: "Cambios en facturas/totales.py" })).toBeNull();
   });
 
   it("asks the AI to fix the failing tests from the accept sheet", async () => {
@@ -233,7 +216,7 @@ describe("Review before accepting", () => {
   it("works in English", async () => {
     const { user } = setup("en");
     await openReviewTask(user, /^Home/);
-    expect(screen.getByText("0 of 3 viewed")).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Changes in facturas/totales.py" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Accept changes…" }));
     const sheet = await screen.findByRole("dialog", { name: "Accept changes" });
     expect(await within(sheet).findByText("Files: 3")).toBeInTheDocument();

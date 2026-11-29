@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { errorMessage, useAction, useApi, useOverview } from "../api/context";
 import type { CodeCopy } from "../api/codeTypes";
@@ -12,11 +12,11 @@ import { useProjectActions } from "../components/projects";
 import { useToast } from "../components/ui/Toast";
 import { codeKeys, useFileNavigator } from "../files/navigator";
 import { useT, type MessageKey } from "../i18n";
-import { useTaskDiff, useTaskEvents } from "../tasks/hooks";
+import { diffKey, useTaskDiff, useTaskEvents } from "../tasks/hooks";
 import { isOpen, pendingCard } from "../tasks/timeline";
 import { AcceptSheet, useAcceptedToast } from "../screens/workspace/AcceptSheet";
 import { DiffView, type DiffLayout } from "../screens/workspace/DiffView";
-import { useReviewed } from "../screens/workspace/reviewed";
+import { useLastLook } from "../screens/workspace/reviewed";
 import { ShipPanel } from "../screens/workspace/ship/ShipPanel";
 import { useFolderStatus } from "../screens/workspace/ship/useShip";
 import { useSuggestions } from "../screens/workspace/Suggestions";
@@ -26,7 +26,7 @@ import { useReviewComments } from "./comments";
 import { forgetDismissed, LineWarnings, RulesBar, useRuleCheck } from "./rules";
 import { HistoryDialog } from "./HistoryDialog";
 import { PencilIcon } from "../code/icons";
-import { CheckIcon, CommentIcon, DisclosureIcon, ExternalIcon, FileIcon, SplitIcon, UnifiedIcon } from "./icons";
+import { CommentIcon, DisclosureIcon, ExternalIcon, FileIcon, SplitIcon, UnifiedIcon } from "./icons";
 import "../styles/reviewer.css";
 
 const NO_FILES: FileDiff[] = [];
@@ -120,11 +120,12 @@ function FolderChanges({ project }: { project: string }) {
 }
 
 /** `facturas/` muted, `impuestos.py` in full: the name is what you scan for. */
-function PathLabel({ path }: { path: string }) {
+function PathLabel({ path, nameOnly = false }: { path: string; nameOnly?: boolean }) {
   const cut = path.lastIndexOf("/") + 1;
   return (
     <span className="rv-path" title={path}>
-      {cut > 0 && <span className="rv-path__dir">{path.slice(0, cut)}</span>}
+      {cut > 0 && !nameOnly && <span className="rv-path__dir">{path.slice(0, cut)}</span>}
+      {cut > 0 && nameOnly && <span className="sr-only">{path.slice(0, cut)}</span>}
       <span className="rv-path__name">{path.slice(cut)}</span>
     </span>
   );
@@ -140,11 +141,16 @@ function StatusLetter({ status }: { status: FileDiff["status"] }) {
   );
 }
 
+/** Generated or very big files start folded: their diff is rarely read. */
+const GENERATED = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Cargo\.lock|bun\.lockb?|poetry\.lock|composer\.lock|go\.sum)$|\.min\.(js|css)$|\.snap$/;
+const BIG_FILE = 400;
+
 /**
  * The Revisión tab: a task's changes reviewed like a pull request with the AI
- * on the other side. The changed files (marked reviewed one by one), one file's
- * diff with comments on its lines, and the decision: send the comments to the
- * AI, or accept (or discard) the changes.
+ * on the other side. Every changed file one after another (the list beside
+ * them jumps to one), each change with its own "Deshacer", comments on lines,
+ * what changed since you last answered the AI, and the decision in a bar
+ * always in reach: send the comments, or accept (or discard) what is left.
  */
 export function Changes({ project, task }: { project: string; task: Task | null }) {
   const api = useApi();
@@ -161,12 +167,14 @@ export function Changes({ project, task }: { project: string; task: Task | null 
   const [preview, setPreview] = useState(false);
   const [history, setHistory] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ at: MenuPoint; file: FileDiff } | null>(null);
-  const commits = useQuery({ queryKey: ["commits", project], queryFn: () => api.recentCommits(project) });
+  const [onlyNew, setOnlyNew] = useState(true);
+  // Folds the user chose, by file; the rest follow `foldedAtFirst`.
+  const [folds, setFolds] = useState<{ task: string; paths: Map<string, boolean> }>({ task: "", paths: new Map() });
   const accepted = useAcceptedToast(task);
-  const reviewed = useReviewed(task?.id ?? "");
+  const look = useLastLook(task?.id ?? "");
   const fileButtons = useRef(new Map<string, HTMLButtonElement>());
+  const fileBlocks = useRef(new Map<string, HTMLElement>());
   const root = useRef<HTMLDivElement>(null);
-  const fileHead = useRef<HTMLDivElement>(null);
   const width = useWidth(root);
   const [layoutChoice, setLayout] = useLayoutChoice();
   const splitFits = width === null || width >= SPLIT_MIN_WIDTH;
@@ -178,7 +186,6 @@ export function Changes({ project, task }: { project: string; task: Task | null 
   useEffect(() => {
     if (closedTask) forgetDismissed(closedTask);
   }, [closedTask]);
-
   // The agent changed files: what the code views cached for this copy is stale.
   const updatedAt = diff.dataUpdatedAt;
   const seen = useRef(updatedAt);
@@ -187,7 +194,6 @@ export function Changes({ project, task }: { project: string; task: Task | null 
     seen.current = updatedAt;
     void client.invalidateQueries({ queryKey: codeKeys.copy(copy) });
   }, [updatedAt, client, copy]);
-
   // `selectFile` from elsewhere (the explorer's "Ver cambios", a diff link): show it.
   const selectSeq = review.selectSeq;
   useEffect(() => {
@@ -195,17 +201,26 @@ export function Changes({ project, task }: { project: string; task: Task | null 
     const path = review.selectedFile;
     if (!path) return;
     fileButtons.current.get(path)?.scrollIntoView?.({ block: "nearest" });
-    if (review.selectedLine === null) fileHead.current?.scrollIntoView?.({ block: "nearest" });
+    if (review.selectedLine === null) fileBlocks.current.get(path)?.scrollIntoView?.({ block: "start" });
     // Only a new request scrolls; the rest of the store changes often.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectSeq]);
-
   // Both change the project's branch: its commits and uncommitted files.
   const changed = [
     ["commits", project],
     ["status", project],
   ];
   const discard = useAction((a, id: string) => a.discardTask(id), { invalidate: changed });
+  const revert = useAction(
+    (a, change: { path: string; hunk: string | null }) => a.revertTaskChange(taskId, change.path, change.hunk),
+    {
+      invalidate: [],
+      onSuccess: (files, change) => {
+        client.setQueryData(diffKey(taskId), files);
+        toast.info(change.hunk ? t("reviewer.reverted") : t("reviewer.fileReverted", { path: change.path }));
+      },
+    },
+  );
 
   if (!task) return <FolderChanges project={project} />;
   if (!task.workspace) return <NoWorktree task={task} />;
@@ -231,48 +246,51 @@ export function Changes({ project, task }: { project: string; task: Task | null 
     );
   }
 
-  const files = diff.data ?? [];
+  const all = diff.data ?? [];
+  const newSince = all.filter((f) => look.changedSince(f) === true);
+  // After you answered the AI: what it changed since, unless you ask for all.
+  const sinceFilter = look.hasLook && newSince.length > 0 && newSince.length < all.length;
+  const files = sinceFilter && onlyNew ? newSince : all;
   const selected = review.selectedFile ?? localSelected;
   const current = files.find((f) => f.path === selected) ?? files[0];
-  const reviewedCount = files.filter((f) => reviewed.isReviewed(f)).length;
-  const additions = files.reduce((n, f) => n + f.additions, 0);
-  const deletions = files.reduce((n, f) => n + f.deletions, 0);
-  const allReviewed = files.length > 0 && reviewedCount === files.length;
+  const additions = all.reduce((n, f) => n + f.additions, 0);
+  const deletions = all.reduce((n, f) => n + f.deletions, 0);
   const pending = review.pending;
   const sentCount = review.comments.length - pending.length;
   const running = task.status === "running";
+  const userFolds = folds.task === taskId ? folds.paths : new Map<string, boolean>();
+  const isFolded = (f: FileDiff) =>
+    userFolds.get(f.path) ??
+    (GENERATED.test(f.path) || f.additions + f.deletions > BIG_FILE || (sinceFilter && !onlyNew && look.changedSince(f) === false));
+  const setFolded = (f: FileDiff, value: boolean) =>
+    setFolds({ task: taskId, paths: new Map(userFolds).set(f.path, value) });
 
-  function select(path: string) {
+  function select(path: string, scroll = true) {
     setLocalSelected(path);
     review.selectFile(path);
+    const file = files.find((f) => f.path === path);
+    if (file && isFolded(file)) setFolded(file, false);
+    if (scroll) fileBlocks.current.get(path)?.scrollIntoView?.({ block: "start" });
   }
 
-  /** "Visto y siguiente": marks the file on screen and shows the next one not seen yet. */
-  function markAndNext() {
-    if (!current) return;
-    if (!reviewed.isReviewed(current)) reviewed.toggle(current);
-    const from = files.indexOf(current);
-    const next = [...files.slice(from + 1), ...files.slice(0, from)].find((f) => !reviewed.isReviewed(f));
-    if (next) select(next.path);
-    fileHead.current?.scrollIntoView?.({ block: "nearest" });
+  async function sendComments() {
+    const ok = await review.sendToAi();
+    if (!ok) return;
+    setPreview(false);
+    // The next round shows what the AI changes from here.
+    look.remember(all);
+    setOnlyNew(true);
   }
 
-  // j / k move through the files, like in a code review; v marks one seen and goes on.
+  // j / k move through the files, like in a code review.
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    const key = e.key === "V" ? "v" : e.key;
-    if (key !== "j" && key !== "k" && key !== "v") return;
+    if (e.key !== "j" && e.key !== "k") return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const target = e.target as HTMLElement;
     // Nor from a dialog opened from here (its events bubble through the portal).
-    if (target.closest("input:not([type=checkbox]), textarea, select, [contenteditable='true'], [role='dialog']")) return;
+    if (target.closest("input, textarea, select, [contenteditable='true'], [role='dialog']")) return;
     if (files.length === 0) return;
     e.preventDefault();
-    if (key === "v") {
-      // On a file's own checkbox or menu, "v" would mark another file: not there.
-      if (target.closest("input, [role='menu']")) return;
-      markAndNext();
-      return;
-    }
     const index = current ? files.indexOf(current) : -1;
     const next = files[Math.min(files.length - 1, Math.max(0, index + (e.key === "j" ? 1 : -1)))];
     if (!next) return;
@@ -281,7 +299,6 @@ export function Changes({ project, task }: { project: string; task: Task | null 
   }
 
   const firstLine = (f: FileDiff) => f.hunks.flatMap((h) => h.lines).find((l) => l.kind !== "context")?.newLine ?? undefined;
-
   const fileMenu = (f: FileDiff): MenuItem[] => [
     {
       label: t("reviewer.file.open"),
@@ -310,16 +327,20 @@ export function Changes({ project, task }: { project: string; task: Task | null 
           .then(() => toast.info(t("reviewer.file.pathCopied")))
           .catch(() => {}),
     },
-    {
-      label: reviewed.isReviewed(f) ? t("reviewer.file.unmark") : t("reviewer.file.mark"),
-      separatorBefore: true,
-      onSelect: () => reviewed.toggle(f),
-    },
     { label: t("reviewer.file.history"), onSelect: () => setHistory(f.path) },
+    {
+      label: t("reviewer.revertFile"),
+      separatorBefore: true,
+      disabled: running,
+      onSelect: () => revert.mutate({ path: f.path, hunk: null }),
+    },
   ];
 
   const pendingLabel = (n: number) => (n === 1 ? t("reviewer.pendingCountOne") : t("reviewer.pendingCount", { n }));
   const commentCount = (path: string) => pending.filter((c) => c.path === path).length;
+  // Folders as headings in the list, files under them by name.
+  const dirOf = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
+  const sorted = [...files].sort((a, b) => a.path.localeCompare(b.path));
 
   return (
     <div className="review-host" ref={root}>
@@ -332,7 +353,7 @@ export function Changes({ project, task }: { project: string; task: Task | null 
             onRetry={() => void diff.refetch()}
           />
         )}
-        {files.length === 0 ? (
+        {all.length === 0 ? (
           // Changes that did not load are not "no changes".
           !diff.isError && (
             <p className="empty">{diff.isPending ? t("workspace.changes.loading") : t("workspace.changes.none")}</p>
@@ -341,11 +362,13 @@ export function Changes({ project, task }: { project: string; task: Task | null 
           <>
             <header className="rv-summary">
               <p className="rv-summary__counts">
-                <span>{files.length === 1 ? t("reviewer.filesOne") : t("reviewer.files", { n: files.length })}</span>
+                <span>{all.length === 1 ? t("reviewer.filesOne") : t("reviewer.files", { n: all.length })}</span>
                 <span className="rv-summary__lines">
                   <span className="plus">+{additions}</span> <span className="minus">−{deletions}</span>
                 </span>
-                <span className="rv-summary__progress">{t("review.progress", { n: reviewedCount, total: files.length })}</span>
+                <span className="rv-summary__branch mono" title={t("reviewer.branchHint")}>
+                  {task.workspace.branch} → {task.workspace.baseBranch}
+                </span>
               </p>
               <div className="rv-summary__tools" role="toolbar" aria-label={t("reviewer.tools")}>
                 <div className="rv-toggle" role="group" aria-label={t("reviewer.layout")}>
@@ -381,30 +404,36 @@ export function Changes({ project, task }: { project: string; task: Task | null 
                   <ExternalIcon />
                 </button>
               </div>
-              <div
-                className="rv-progress"
-                role="progressbar"
-                aria-label={t("reviewer.progressLabel")}
-                aria-valuemin={0}
-                aria-valuemax={files.length}
-                aria-valuenow={reviewedCount}
-              >
-                <span className="rv-progress__fill" style={{ transform: `scaleX(${reviewedCount / files.length})` }} />
-              </div>
             </header>
-
+            {sinceFilter && (
+              <div className="rv-since" role="status">
+                <span>
+                  {newSince.length === 1
+                    ? t("reviewer.since.changedOne")
+                    : t("reviewer.since.changed", { n: newSince.length })}
+                </span>
+                <div className="rv-since__toggle" role="group" aria-label={t("reviewer.since.label")}>
+                  <button type="button" aria-pressed={onlyNew} onClick={() => setOnlyNew(true)}>
+                    {t("reviewer.since.onlyNew")}
+                  </button>
+                  <button type="button" aria-pressed={!onlyNew} onClick={() => setOnlyNew(false)}>
+                    {t("reviewer.since.all", { n: all.length })}
+                  </button>
+                </div>
+              </div>
+            )}
             <RulesBar task={task} copy={copy} project={project} rules={rules} onAddedAll={() => setPreview(true)} />
-
             <ul className="rv-files" aria-label={t("workspace.changes.files")} title={t("review.keys")}>
-              {files.map((f) => {
-                const done = reviewed.isReviewed(f);
+              {sorted.map((f, i) => {
                 const notes = commentCount(f.path);
                 const warned = rules.countFor(f.path);
                 const warnedLabel = warned === 1 ? t("rules.badgeOne") : t("rules.badge", { n: warned });
+                const dir = dirOf(f.path);
+                const heading = dir && dir !== dirOf(sorted[i - 1]?.path ?? "") ? dir : null;
                 return (
                   <li
                     key={f.path}
-                    className={`rv-file${f === current ? " rv-file--current" : ""}${done ? " rv-file--reviewed" : ""}`}
+                    className={`rv-file${f === current ? " rv-file--current" : ""}`}
                     onContextMenu={(e) => {
                       e.preventDefault();
                       // From the keyboard (the menu key) there is no pointer: open by the row.
@@ -412,13 +441,11 @@ export function Changes({ project, task }: { project: string; task: Task | null 
                       setMenu({ at: keyboard ? pointFor(e.currentTarget) : { x: e.clientX, y: e.clientY }, file: f });
                     }}
                   >
-                    <input
-                      type="checkbox"
-                      className="rv-file__check"
-                      checked={done}
-                      aria-label={t("review.markNamed", { path: f.path })}
-                      onChange={() => reviewed.toggle(f)}
-                    />
+                    {heading && (
+                      <span className="rv-file__dir" aria-hidden>
+                        {heading}
+                      </span>
+                    )}
                     <button
                       ref={(el) => {
                         if (el) fileButtons.current.set(f.path, el);
@@ -429,9 +456,8 @@ export function Changes({ project, task }: { project: string; task: Task | null 
                       onClick={() => select(f.path)}
                     >
                       <StatusLetter status={f.status} />
-                      <PathLabel path={f.path} />
+                      <PathLabel path={f.path} nameOnly />
                       <span className="sr-only">, {t(STATUS[f.status].label)}</span>
-                      {done && <span className="sr-only">, {t("review.reviewed")}</span>}
                       {notes > 0 && (
                         <span className="rv-file__notes" title={pendingLabel(notes)}>
                           <CommentIcon />
@@ -463,76 +489,115 @@ export function Changes({ project, task }: { project: string; task: Task | null 
               })}
             </ul>
 
-            {current && (
-              <section className="rv-file-view" aria-label={current.path}>
-                <div className="rv-filehead" ref={fileHead}>
-                  <StatusLetter status={current.status} />
-                  <PathLabel path={current.path} />
-                  <span className="rv-filehead__stats">
-                    <span className="plus">+{current.additions}</span> <span className="minus">−{current.deletions}</span>
-                  </span>
-                  <span className="rv-filehead__tools">
-                    <button
-                      type="button"
-                      className="rv-icon-btn"
-                      aria-label={t("reviewer.file.open")}
-                      title={t("reviewer.file.open")}
-                      onClick={() => fileMenu(current)[0]?.onSelect()}
-                    >
-                      <FileIcon />
-                    </button>
-                    <button
-                      type="button"
-                      className="rv-icon-btn"
-                      aria-label={t("edit.here")}
-                      title={t("edit.here")}
-                      disabled={current.status === "deleted"}
-                      onClick={() => nav.open({ copy, path: current.path, line: firstLine(current), view: "file", edit: true })}
-                    >
-                      <PencilIcon />
-                    </button>
-                    {reviewed.isReviewed(current) ? (
-                      <button type="button" className="rv-viewed" onClick={() => reviewed.toggle(current)}>
-                        <CheckIcon />
-                        {t("review.unmark")}
+            <div className="rv-stream">
+              {files.map((f) => {
+                const folded = isFolded(f);
+                const same = look.changedSince(f) === false && sinceFilter;
+                return (
+                  <section
+                    key={f.path}
+                    ref={(el) => {
+                      if (el) fileBlocks.current.set(f.path, el);
+                      else fileBlocks.current.delete(f.path);
+                    }}
+                    className={`rv-file-view${f === current ? " rv-file-view--current" : ""}`}
+                    aria-label={f.path}
+                    onFocus={() => f !== current && select(f.path, false)}
+                  >
+                    <div className={`rv-filehead${folded ? " rv-filehead--folded" : ""}`}>
+                      <button
+                        type="button"
+                        className="rv-icon-btn rv-fold"
+                        aria-expanded={!folded}
+                        aria-label={folded ? t("reviewer.unfold", { path: f.path }) : t("reviewer.fold", { path: f.path })}
+                        onClick={() => setFolded(f, !folded)}
+                      >
+                        <DisclosureIcon open={!folded} />
+                      </button>
+                      <StatusLetter status={f.status} />
+                      <PathLabel path={f.path} />
+                      <span className="rv-filehead__stats">
+                        <span className="plus">+{f.additions}</span> <span className="minus">−{f.deletions}</span>
+                      </span>
+                      {same && <span className="rv-filehead__same">{t("reviewer.since.same")}</span>}
+                      <span className="rv-filehead__tools">
+                        <button
+                          type="button"
+                          className="rv-icon-btn"
+                          aria-label={t("reviewer.file.open")}
+                          title={t("reviewer.file.open")}
+                          onClick={() => fileMenu(f)[0]?.onSelect()}
+                        >
+                          <FileIcon />
+                        </button>
+                        <button
+                          type="button"
+                          className="rv-icon-btn"
+                          aria-label={t("edit.here")}
+                          title={t("edit.here")}
+                          disabled={f.status === "deleted"}
+                          onClick={() => nav.open({ copy, path: f.path, line: firstLine(f), view: "file", edit: true })}
+                        >
+                          <PencilIcon />
+                        </button>
+                        <ConfirmButton
+                          small
+                          quiet
+                          className="rv-revert"
+                          disabled={running || revert.isPending}
+                          title={running ? t("workspace.changes.waitForAgent") : t("reviewer.revertFileHint")}
+                          confirmLabel={t("reviewer.revertFileConfirm")}
+                          onConfirm={() => revert.mutate({ path: f.path, hunk: null })}
+                        >
+                          <svg className="rv-revert__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                            <path d="M3.5 6.5h6a3 3 0 0 1 0 6H6" />
+                            <path d="M6 3.5 3 6.5l3 3" />
+                          </svg>
+                          <span className="rv-revert__label">{t("reviewer.revertFile")}</span>
+                        </ConfirmButton>
+                      </span>
+                    </div>
+                    {folded ? (
+                      <button type="button" className="rv-folded" onClick={() => setFolded(f, false)}>
+                        {t("reviewer.showDiff", { n: f.additions + f.deletions })}
                       </button>
                     ) : (
-                      <button type="button" className="rv-viewed rv-viewed--next" aria-keyshortcuts="V" onClick={markAndNext}>
-                        {t("review.markNext")}
-                        <kbd className="kbd" aria-hidden>
-                          V
-                        </kbd>
-                      </button>
+                      <DiffView
+                        copy={copy}
+                        file={f}
+                        layout={layout}
+                        focusLine={review.selectedFile === f.path ? review.selectedLine : null}
+                        focusSeq={review.selectedFile === f.path ? review.selectSeq : 0}
+                        annotated={rules.linesOf(f.path)}
+                        annotate={(line) => (
+                          <LineWarnings warnings={rules.linesOf(f.path).get(line) ?? []} copy={copy} rules={rules} />
+                        )}
+                        hunkAction={
+                          // A new, deleted or renamed file is taken back whole, from its header.
+                          f.status === "modified" && !f.binary
+                            ? (hunk) => (
+                                <ConfirmButton
+                                  small
+                                  quiet
+                                  className="rv-undo"
+                                  disabled={running || revert.isPending}
+                                  title={running ? t("workspace.changes.waitForAgent") : t("reviewer.undoHunkHint")}
+                                  confirmLabel={t("reviewer.undoHunkConfirm")}
+                                  onConfirm={() => revert.mutate({ path: f.path, hunk: hunk.header })}
+                                >
+                                  {t("reviewer.undoHunk")}
+                                </ConfirmButton>
+                              )
+                            : undefined
+                        }
+                      />
                     )}
-                  </span>
-                </div>
-                <DiffView
-                  key={current.path}
-                  copy={copy}
-                  file={current}
-                  layout={layout}
-                  focusLine={review.selectedFile === current.path ? review.selectedLine : null}
-                  focusSeq={review.selectedFile === current.path ? review.selectSeq : 0}
-                  annotated={rules.linesOf(current.path)}
-                  annotate={(line) => (
-                    <LineWarnings warnings={rules.linesOf(current.path).get(line) ?? []} copy={copy} rules={rules} />
-                  )}
-                />
-              </section>
-            )}
+                  </section>
+                );
+              })}
+            </div>
           </>
         )}
-
-        <p className="muted small rv-branch">
-          {t("workspace.changes.branch")} <span className="mono">{task.workspace.branch}</span> {t("workspace.changes.from")}{" "}
-          <span className="mono">{task.workspace.baseBranch}</span>
-          {commits.data && commits.data.length > 0 && (
-            <>
-              {" · "}
-              {t("common.recentCommits")} · {commits.data.map((c) => `${c.hash} ${c.subject}`).join(" · ")}
-            </>
-          )}
-        </p>
 
         {/* Always in reach, however long the diff: the decision on these changes. */}
         <div className="changes__footer rv-bar">
@@ -565,7 +630,7 @@ export function Changes({ project, task }: { project: string; task: Task | null 
                   variant="primary"
                   disabled={review.sending || !review.canSend}
                   title={running ? t("reviewer.bar.queued") : t("reviewer.bar.requestChanges")}
-                  onClick={() => void review.sendToAi().then((ok) => ok && setPreview(false))}
+                  onClick={() => void sendComments()}
                 >
                   {pending.length === 1 ? t("reviewer.bar.sendOne") : t("reviewer.bar.sendMany", { n: pending.length })}
                 </Button>
@@ -580,18 +645,13 @@ export function Changes({ project, task }: { project: string; task: Task | null 
               </>
             ) : (
               <>
-                {allReviewed ? (
-                  <span className="rv-bar__done">
-                    <CheckIcon />
-                    {t("reviewer.bar.allReviewed")}
-                  </span>
-                ) : (
-                  sentCount > 0 && <span className="muted small">{sentCount === 1 ? t("reviewer.bar.sentOne") : t("reviewer.bar.sent", { n: sentCount })}</span>
+                {sentCount > 0 && (
+                  <span className="muted small">{sentCount === 1 ? t("reviewer.bar.sentOne") : t("reviewer.bar.sent", { n: sentCount })}</span>
                 )}
                 <Button
                   small
                   variant="primary"
-                  disabled={files.length === 0 || running}
+                  disabled={all.length === 0 || running}
                   title={running ? t("workspace.changes.waitForAgent") : undefined}
                   onClick={() => setReviewing(true)}
                 >

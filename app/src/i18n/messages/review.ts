@@ -26,11 +26,6 @@ const es = {
   "review.undone": "Integración deshecha: la tarea vuelve a revisión con su rama.",
   "review.undoMerge": "Deshacer la integración",
   "review.undoHint": "Solo es posible si nada más cambió en {branch} y no se subió a un remoto.",
-  "review.progress": "{n} de {total} vistos",
-  "review.markNext": "Visto y siguiente",
-  "review.unmark": "Visto · quitar",
-  "review.markNamed": "Marcar {path} como visto",
-  "review.reviewed": "visto",
   "review.keys": "j / k: archivo siguiente o anterior",
 };
 
@@ -59,11 +54,6 @@ const en: Record<keyof typeof es, string> = {
   "review.undone": "Merge undone: the task is back in review with its branch.",
   "review.undoMerge": "Undo the merge",
   "review.undoHint": "Only possible if nothing else changed on {branch} and it was not pushed.",
-  "review.progress": "{n} of {total} viewed",
-  "review.markNext": "Viewed, next",
-  "review.unmark": "Viewed · undo",
-  "review.markNamed": "Mark {path} as viewed",
-  "review.reviewed": "viewed",
   "review.keys": "j / k: next or previous file",
 };
 

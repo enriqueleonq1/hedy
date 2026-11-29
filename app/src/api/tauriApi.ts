@@ -213,6 +213,7 @@ export const tauriApi: HedyApi = {
   restoreBuiltinTemplates: () => invoke("restore_builtin_templates"),
   stopTask: (id) => invoke("stop_task", { id }),
   taskDiff: (id) => invoke("task_diff", { id }),
+  revertTaskChange: (id, path, hunk) => invoke("revert_task_change", { id, path, hunk }),
   taskOutputs: (id) => invoke("task_outputs", { id }),
   openOutput: (id, path) => invoke("open_output", { id, path }),
   saveOutput: (id, path, folder) => invoke("save_output", { id, path, folder }),

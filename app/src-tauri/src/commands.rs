@@ -791,6 +791,20 @@ pub async fn task_diff(state: State<'_, AppState>, id: String) -> CommandResult<
     blocking(&state, move |h| h.task_diff(&task_id(id))).await
 }
 
+/// Takes back one hunk (`hunk`: its header) or a whole file of a task's change.
+#[tauri::command]
+pub async fn revert_task_change(
+    state: State<'_, AppState>,
+    id: String,
+    path: String,
+    hunk: Option<String>,
+) -> CommandResult<Vec<FileDiff>> {
+    blocking(&state, move |h| {
+        h.revert_task_change(&task_id(id), &path, hunk.as_deref())
+    })
+    .await
+}
+
 /// What a question wrote in its own folder (documents, pages).
 #[tauri::command]
 pub async fn task_outputs(

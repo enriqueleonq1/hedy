@@ -132,6 +132,7 @@ pub fn run() {
             commands::restore_builtin_templates,
             commands::stop_task,
             commands::task_diff,
+            commands::revert_task_change,
             commands::flows,
             commands::flow_defaults,
             commands::set_default_flow,

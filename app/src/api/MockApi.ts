@@ -3046,6 +3046,31 @@ export class MockApi implements HedyApi {
     return [...(this.diffs.get(id) ?? [])];
   }
 
+  async revertTaskChange(id: string, path: string, hunk: string | null): Promise<FileDiff[]> {
+    const task = this.tasksById.get(id);
+    if (!task) throw `no existe la tarea ${id}`;
+    if (task.status === "running") throw `la IA está trabajando en la copia de la tarea ${id}; podrás editar cuando termine`;
+    const files = this.diffs.get(id) ?? [];
+    const file = files.find((f) => f.path === path);
+    if (!file || (hunk !== null && !file.hunks.some((h) => h.header === hunk))) {
+      throw `ese cambio de «${path}» ya no está: la tarea cambió, vuelve a mirar sus cambios`;
+    }
+    const whole = hunk === null || file.status !== "modified";
+    const next = whole
+      ? files.filter((f) => f !== file)
+      : files
+          .map((f) => {
+            if (f !== file) return f;
+            const kept = f.hunks.filter((h) => h.header !== hunk);
+            const count = (kind: string) => kept.flatMap((h) => h.lines).filter((l) => l.kind === kind).length;
+            return { ...f, hunks: kept, additions: count("added"), deletions: count("removed") };
+          })
+          .filter((f) => f.hunks.length > 0);
+    this.diffs.set(id, next);
+    this.notifyTask(task);
+    return [...next];
+  }
+
   async taskOutputs(id: string): Promise<OutputFile[]> {
     if (!this.tasksById.has(id)) throw `no existe la tarea ${id}`;
     return [...(this.outputs.get(id) ?? [])];

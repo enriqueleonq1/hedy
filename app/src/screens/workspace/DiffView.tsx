@@ -166,6 +166,7 @@ export function DiffView({
   focusSeq = 0,
   annotated,
   annotate,
+  hunkAction,
 }: {
   copy: CodeCopy;
   file: FileDiff;
@@ -180,6 +181,8 @@ export function DiffView({
   annotated?: ReadonlyMap<number, unknown>;
   /** What goes under such a line. */
   annotate?: (line: number) => ReactNode;
+  /** A bar above each hunk's first change (its own actions: take it back). */
+  hunkAction?: (hunk: FileDiff["hunks"][number]) => ReactNode;
 }) {
   const t = useT();
   const api = useApi();
@@ -237,6 +240,33 @@ export function DiffView({
   );
   const expand = (gap: Gap, mode: "up" | "down" | "all") =>
     setRevealed({ lines, set: revealGap(extra ?? new Set(), gap, mode) });
+
+  // Where each hunk starts among the lines shown: its first added or removed line.
+  const hunkAt = useMemo(() => {
+    const map = new Map<number, FileDiff["hunks"][number]>();
+    if (!hunkAction) return map;
+    for (const hunk of file.hunks) {
+      const first = hunk.lines.find((l) => l.kind !== "context");
+      if (!first) continue;
+      const index = lines.findIndex(
+        (l) =>
+          l.kind === first.kind &&
+          (first.kind === "added" ? l.newLine === first.newLine : l.oldLine === first.oldLine),
+      );
+      if (index >= 0 && !map.has(index)) map.set(index, hunk);
+    }
+    return map;
+  }, [hunkAction, file.hunks, lines]);
+  const hunkBar = (index: number | null) => {
+    const hunk = index === null ? undefined : hunkAt.get(index);
+    return hunk && hunkAction ? (
+      <div role="row" className="rd-hunkbar">
+        <span role="cell" className="rd-hunkbar__cell">
+          {hunkAction(hunk)}
+        </span>
+      </div>
+    ) : null;
+  };
 
   // Rows in display order: one per line (unified) or per pair of lines (split).
   const split = layout === "split";
@@ -603,6 +633,7 @@ export function DiffView({
     const isSelected = selected(index, side);
     return (
       <Fragment key={index}>
+        {hunkBar(index)}
         <div
           role="row"
           data-row={index}
@@ -660,6 +691,7 @@ export function DiffView({
     const composeNew = composing?.side === "new" && composing.at === row.right;
     return (
       <Fragment key={key}>
+        {hunkBar(hunkAt.has(row.left ?? -1) ? row.left : row.right)}
         <div className="rd-pair" role="presentation">
           {half(row.left, "old")}
           {half(row.right, "new")}

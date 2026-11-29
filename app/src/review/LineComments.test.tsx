@@ -226,15 +226,11 @@ describe("Line comments in the review", () => {
       "Editar aquí",
       "Abrir en VS Code",
       "Copiar ruta",
-      "Marcar como visto",
       "Historial",
+      "Revertir archivo",
     ]);
     await user.click(within(menu).getByRole("menuitem", { name: "Abrir en VS Code" }));
     await waitFor(() => expect(api.code.opened.at(-1)?.path).toMatch(/facturas\/totales\.py$/));
-
-    fireEvent.contextMenu(item, { clientX: 100, clientY: 100 });
-    await user.click(screen.getByRole("menuitem", { name: "Marcar como visto" }));
-    expect(screen.getByText("1 de 3 vistos")).toBeInTheDocument();
 
     // The same actions behind the row's "⋯" button.
     await user.click(within(files).getByRole("button", { name: "Acciones de facturas/totales.py" }));
@@ -242,12 +238,8 @@ describe("Line comments in the review", () => {
     expect(await screen.findByRole("dialog", { name: "Historial de facturas/totales.py" })).toBeInTheDocument();
   });
 
-  it("turns the bar into the accept action once every file is reviewed", async () => {
-    const { user } = setup();
-    await openReview(user);
-    const files = screen.getByRole("list", { name: "Archivos cambiados" });
-    for (const box of within(files).getAllByRole("checkbox")) await user.click(box);
-    expect(screen.getByText("Todo visto")).toBeInTheDocument();
+  it("keeps accepting as the bar's main action while no comment waits", async () => {
+    await openReview(setup().user);
     expect(screen.getByRole("button", { name: "Aceptar cambios…" })).toHaveClass("btn--primary");
   });
 });

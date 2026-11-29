@@ -317,6 +317,11 @@ export interface HedyApi {
   restoreBuiltinTemplates(): Promise<void>;
   stopTask(id: string): Promise<void>;
   taskDiff(id: string): Promise<FileDiff[]>;
+  /**
+   * Takes back part of a task's change in its copy: one hunk (its `@@`
+   * header) or, without one, the whole file. Returns the diff as it is now.
+   */
+  revertTaskChange(id: string, path: string, hunk: string | null): Promise<FileDiff[]>;
   /** What a question wrote in its own folder, outside the project. */
   taskOutputs(id: string): Promise<OutputFile[]>;
   /** Opens one of those files with the system's app (a page in the browser). */
