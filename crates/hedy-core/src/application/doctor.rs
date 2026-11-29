@@ -365,8 +365,12 @@ impl Hedy {
         let folder = match &account.credentials {
             Credentials::ApiKey => {
                 // Only whether a key exists: the key itself never reaches the report.
+                // Tried first when asked: an account that needs a VPN is
+                // reported as such before the keyring is even read.
+                if network {
+                    return Ok(vec![self.key_check(account, check)]);
+                }
                 return Ok(vec![match self.secrets.has_api_key(&account.id) {
-                    Ok(true) if network => self.key_check(account, check),
                     Ok(true) => check(
                         CheckLevel::Ok,
                         tr!(
@@ -501,11 +505,14 @@ impl Hedy {
                     "API key in the keyring; the provider did not say whether it works ({detail})"
                 ),
             ),
+            Err(AppError::MissingApiKey(_)) => {
+                check(CheckLevel::Warning, tr!("no tiene API key", "no API key")).fix(login_fix)
+            }
             Err(AppError::VpnRequired { .. }) => check(
                 CheckLevel::Info,
                 tr!(
-                    "API key en el llavero; solo trabaja con VPN y no hay ninguna: no la probé",
-                    "API key in the keyring; it only works through a VPN and there is none: not tried"
+                    "solo trabaja con VPN y no hay ninguna: su API key no se probó",
+                    "it only works through a VPN and there is none: its API key was not tried"
                 ),
             ),
             Err(e) => check(
@@ -933,6 +940,13 @@ mod tests {
         assert_eq!(check.level, CheckLevel::Info);
         assert!(check.message.contains("VPN"), "{check:?}");
         assert_eq!(f.probe.balance_calls().len(), calls, "not called");
+
+        // Without a key there is nothing to try.
+        f.add("DeepSeek", Provider::DeepSeek, true);
+        let missing = f.hedy.doctor_with(true).unwrap();
+        let check = find(&missing, "DeepSeek (deepseek)");
+        assert_eq!(check.level, CheckLevel::Warning);
+        assert_eq!(check.fix.as_deref(), Some("hedy account login deepseek"));
     }
 
     #[test]

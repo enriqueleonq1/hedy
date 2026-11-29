@@ -223,12 +223,13 @@ impl Hedy {
         if account.is_subscription() {
             return Err(AppError::NotAnApiAccount(account.id));
         }
+        // Trying the key is a call to the provider too: nothing, not even the
+        // keyring, is touched for it without the VPN.
+        self.ensure_vpn(&[&account])?;
         let key = self
             .secrets
             .api_key(&account.id)?
             .ok_or_else(|| AppError::MissingApiKey(account.id.clone()))?;
-        // Trying the key is a call to the provider too.
-        self.ensure_vpn(&[&account])?;
         let base_url = self.api_url_of(&account)?;
         let balance = BalanceApi::of(account.provider, &base_url);
         let url = KeyCheck::url(balance, &base_url);
