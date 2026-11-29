@@ -6,18 +6,18 @@
 
 **Your coding AIs and your accounts, in one place.**
 
-Claude Code, Codex, Gemini CLI, Kimi Code and Antigravity, with as many accounts as you have,
-without mixing them up.
+Claude Code, Codex, Gemini CLI, Kimi Code and Antigravity, plus DeepSeek, GLM, Kimi and Gemini
+by API key. As many accounts as you have, without mixing them up.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-7c5cff)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Linux-555)
 [![Release](https://img.shields.io/github/v/release/enriqueleonq1/hedy?color=7c5cff&label=release)](https://github.com/enriqueleonq1/hedy/releases)
 
 <a href="docs/media/hedy-intro.mp4">
-  <img src="docs/media/hedy-intro.gif" width="860" alt="Hedy in 60 seconds: accounts, parallel tasks, review and shipping">
+  <img src="docs/media/hedy-intro.gif" width="860" alt="Hedy in a minute: every AI in one app, a limit handed to another AI, tasks in parallel, review and merge">
 </a>
 
-<sub>Click the preview for the full video.</sub>
+<sub>Click the preview for the full video (68 s).</sub>
 
 </div>
 
@@ -28,146 +28,180 @@ once I asked the wrong account to do the wrong job, or hit a limit halfway throu
 had to work out where I'd left it. Hedy is what I built to stop doing that.
 
 It doesn't replace the CLIs. It runs the official ones, unmodified, each with the account you
-picked for that project, and gives you one window to start tasks, see what they're doing, review
-what they changed and ship it.
+picked for that project, and gives you one place to start tasks, follow them, review what they
+changed and accept it: a desktop app and a `hedy` command that share the same data.
 
 ## What it does
 
-- **Several providers, several accounts.** Claude Code, Codex, Gemini CLI, Kimi Code, Antigravity,
-  plus Kimi, Gemini, DeepSeek and GLM by API key. Each project knows which account it uses. Work
-  stuff stays on the work account.
-- **Plan usage at a glance.** The same numbers `/usage` gives you, for every account, refreshed
-  every few minutes. When you hit a limit, Hedy tells you and lets you wait, switch provider or use
-  an API key. It never moves you to another subscription on its own.
-- **Tasks in parallel, on their own branch.** Each task works in a separate git worktree. Nothing
-  touches your folder until you accept it.
-- **Review it like a pull request.** Diff with context, comments on any line, and one click to
-  send them all back to the AI as a single follow-up.
-- **Find your way around.** File explorer, `Ctrl+P`, text search, history, blame, and "before the
-  AI" to see a file as it was when the task started. Small edits right there; anything bigger opens
-  in VS Code at the same line.
-- **Ship.** Commit with a suggested message, push, open the PR. Your git, your credentials.
-- **Memory that you approve.** Agents can propose notes and procedures for a project. Nothing is
-  used until you say yes.
-- **Quick questions.** Ask something outside any project, and if it turns into work, carry the
-  conversation into a project with its context.
-- **Make it look like your editor.** One Dark Pro, Dracula, Catppuccin, Nord, GitHub,
-  Solarized and Hedy's own. Click one and the whole app previews it before you commit. You can
-  also import a VS Code theme file, or describe what you want and let one of your accounts draft
-  it. Hedy fixes any color that wouldn't be readable.
+**Accounts and providers**
+- Several accounts per provider, each in the CLI's own folder. Each project knows which account
+  it uses; a protected project only ever uses its own.
+- Plan usage for every account, the same numbers `/usage` gives you. When a limit hits, Hedy says
+  so and offers to wait, hand the task to another AI, or use an API key. It never switches
+  accounts on its own.
+- API keys for DeepSeek, GLM (pay as you go or the Coding Plan), Kimi and Gemini, checked when you
+  save them. An account can be limited to working only while a VPN is on.
+
+**Tasks that can't break your folder**
+- Every task works in its own git worktree, so several can run at once. Your folder is untouched
+  until you accept.
+- Each project has a way of working: start right away, or plan first and wait for your OK, then
+  run the tests in a sandbox (bubblewrap) after each turn.
+- Permission modes as in Claude Code: Manual, Accept edits or Automatic. Risky commands and
+  anything outside the task's copy still ask. You choose which files the AI never reads.
+
+**Review, then accept**
+- The changes as a diff with line comments you send back to the AI in one message.
+- "Check against your rules": the lines a change adds are compared with your written rules, and
+  each conflict is flagged with the note it breaks. It only warns.
+- Accept merges into your branch with a commit message already written (or keep it on its branch
+  for a PR). Your git, your hooks, your credentials.
+
+**Memory and skills you approve**
+- Agents propose notes ("prices are stored in USD") and step-by-step skills; nothing is used until
+  you approve it. Hedy points out notes that contradict each other.
+- Ask your memory a question and get an answer that cites each note it used.
+
+**Several AIs on one task**
+- Flows: an architect plans, a programmer implements, the tests gate it, a reviewer gives a
+  verdict, and you approve. Drawn on a canvas, editable, with a cap on how many times a step can
+  send work back.
+
+**The terminal**
+- `hedy do "<request>"` runs a task and follows it live: Enter approves the plan, typing steers it,
+  Shift+Tab changes the permission mode, and each permission shows what it would change.
+- `hedy task show|diff|accept|discard|say|prune` by short id, `--json` (NDJSON events) and real exit
+  codes for scripts. `hedy doctor` checks your CLIs, accounts and keys.
+- The app has a terminal panel too, with search, clickable links and sessions that survive a reload.
+
+**Across computers and people**
+- Personal sync of notes, skills, templates and themes through a private git repo of yours,
+  encrypted on each PC ([docs/sync.md](docs/sync.md)).
+- Team memory: shared decisions and rules every agent in the team's projects follows, with
+  invites and review by admins ([docs/team.md](docs/team.md)).
 
 <table>
   <tr>
-    <td><img src="docs/media/home.png" alt="Home: plan usage per account and what needs you"></td>
-    <td><img src="docs/media/review.png" alt="Review: line comments sent back to the AI"></td>
+    <td><img src="docs/media/home.png" alt="Home: what needs you across projects, and the plans of every account"></td>
+    <td><img src="docs/media/plan.png" alt="A task's plan card: what the AI assumes and what it will change, waiting for your OK"></td>
   </tr>
   <tr>
-    <td><img src="docs/media/explorer.png" alt="Explorer and file viewer with blame"></td>
-    <td><img src="docs/media/ship.png" alt="Shipping: commit, push and pull request"></td>
+    <td><img src="docs/media/review.png" alt="A task's changes, checked against the project's written rules"></td>
+    <td><img src="docs/media/memory.png" alt="Memory: a project's notes, with two that contradict each other"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/flows.png" alt="Flows: architect, programmer, tests, reviewer and your approval on a canvas"></td>
+    <td><img src="docs/media/accounts.png" alt="Adding an account by API key: Gemini, Kimi, DeepSeek or GLM"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/media/terminal.png" alt="The terminal panel, searching its output"></td>
+    <td><img src="docs/media/flow-dark.png" alt="A task following a flow, waiting for your approval (dark theme)"></td>
   </tr>
 </table>
 
-## A few rules it sticks to
+## Privacy and rules
 
 These are enforced in code, not just written down:
 
-1. **Hedy never reads, copies or stores your session tokens.** Each subscription account lives in
-   the CLI's own config folder (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, …) and you log in through the
-   CLI's official flow. Hedy only picks the folder when it launches the CLI.
-2. **Official binaries, unmodified.**
-3. **No silent account switching** when a limit hits.
-4. **API keys go to your system keyring**, never to a file.
-5. **Everything is local.** No server, no telemetry, no account with us.
-
-The details, including what was verified about each CLI and why, are in
-[`docs/decisions.md`](docs/decisions.md).
+1. **Everything is local.** No server, no telemetry, no account with us.
+2. **Hedy never reads, copies or stores your session tokens.** Each subscription account lives in
+   the CLI's own folder (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GEMINI_CLI_HOME`, `KIMI_CODE_HOME`)
+   and you log in through the CLI's official flow. Hedy only picks the folder when it launches it.
+3. **Official binaries, unmodified.**
+4. **No silent account switching** when a limit hits.
+5. **API keys go to your system keyring**, never to a file.
+6. **Memory notes and skills are approved by you.** Agents only read approved ones and only propose.
+7. Files Hedy writes inside a repo are listed in `.git/info/exclude`.
 
 ## Install
 
-Hedy is Linux-only for now. It's built with Tauri, so macOS and Windows are on the table, but I
-haven't tested them.
+Hedy is Linux-only for now. You'll need the CLIs you want to use already installed (`claude`,
+`codex`, `gemini`…) and `git`; `gh` is optional, for pull requests.
 
-You'll need the CLIs you want to use already installed (`claude`, `codex`, `gemini`…), plus `git`.
-`gh` is optional and only used to open pull requests.
+Each [release](https://github.com/enriqueleonq1/hedy/releases) has:
 
-**Download**
+- `Hedy_*_amd64.deb` for Debian, Ubuntu 22.04+ and Linux Mint 21+: `sudo apt install ./Hedy_*_amd64.deb`
+- `Hedy_*.AppImage` for anywhere else: `chmod +x Hedy_*.AppImage` and open it
+- an Arch package (`hedy-*.pkg.tar.zst`): `sudo pacman -U hedy-*.pkg.tar.zst`, app and command
+- `hedy-cli-*-x86_64-linux.tar.gz`, the `hedy` command on its own: put it on your `PATH`
+  (`~/.local/bin` works). The `.deb` and the AppImage include the app only.
 
-Each [release](https://github.com/enriqueleonq1/hedy/releases) has a `.deb`, an AppImage, an Arch
-package and the `hedy` command on its own. No need to clone the repo for any of them.
-
-On Debian, Ubuntu 22.04+ or Linux Mint 21+:
-
-```sh
-sudo apt install ./Hedy_*_amd64.deb
-```
-
-Anywhere else, the AppImage runs as is (`chmod +x Hedy_*.AppImage`, then open it). The `.deb`
-and the AppImage include the app only; for the command, take `hedy-cli-*.tar.gz` and put `hedy`
-somewhere on your `PATH` (`~/.local/bin` works).
-
-**Arch / CachyOS / Manjaro, from source**
+From source (Rust as pinned in `rust-toolchain.toml`, Node 20+ and the
+[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)):
 
 ```sh
-git clone https://github.com/enriqueleonq1/hedy
-cd hedy/packaging/arch
-makepkg -si
+cargo install --path crates/hedy-cli    # the hedy command
+cd app && npm ci && npm run tauri build  # the desktop app
+# or, on Arch: cd packaging/arch && makepkg -si
 ```
 
-That installs the desktop app (`hedy-app`, with a menu entry) and the `hedy` command.
+## Quick start in the terminal
 
-**From source, anywhere else**
+The app walks you through adding accounts the first time. From the terminal:
 
-Requires Rust (the version is pinned in `rust-toolchain.toml`), Node 20+ and the
-[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your distro.
+```console
+$ hedy account add "Claude work" --claude --default-folder   # the login you already have in ~/.claude
+$ hedy account add "Claude personal" --claude                # its own folder; opens the official login
+$ hedy account add GLM --api glm                             # asks for the key, saves it in the keyring
+✔ Account created
+✔ API key saved in the system keyring.
+✔ GLM accepts the key.
 
-```sh
-cargo install --path crates/hedy-cli   # the hedy command
-cd app && npm ci && npm run tauri build # the desktop app
+$ cd ~/code/tienda && hedy use glm
+$ hedy do "Add discount codes to the cart"
+▶ GLM
+  read cart.py
+Plan
+1. Add a CODES table and an optional code to total() in cart.py.
+2. Test a known and an unknown code in test_cart.py.
+  → plan approved
+  ? GLM wants to edit cart.py
+    - def total(items):
+    …
+    + def total(items, code=None):
+    …
+  [y] yes · [N] no · [t] all in this task › Shift+Tab: mode manual
+  …
+✓ tests  python3 -m unittest discover -q
+■ Done: 2 files changed.
+[d] diff · [a] accept · [c] go on · [Q] quit ›
+
+$ hedy task accept
+✔ Accepted: «Add discount codes to the cart» is on main (a3e8af3). Its copy and branch were removed.
 ```
 
-## Quick start
+A few more: `hedy tasks` (what's running and what needs you), `hedy review --staged` (your
+changes against your rules), `hedy flow run <flow> "<request>"`, `hedy memory ask "<question>"`,
+`hedy usage --short` (one line for your prompt), `hedy run` (the plain CLI with the project's
+account) and `hedy doctor`. `hedy --help` lists the rest.
 
-The app walks you through adding your accounts the first time you open it. From the terminal it
-looks like this:
+## How it works
 
-```sh
-# The account you're already logged into at ~/.claude, as is
-hedy account add "Claude work" --claude --default-folder
+- **Official CLIs as engines.** Claude Code over `claude -p` stream-json, Codex over
+  `codex app-server` (JSON-RPC), and Gemini CLI, Kimi Code and Antigravity over ACP. Hedy only
+  chooses the account folder and strips the variables that would change account or billing.
+- **API-key agent.** DeepSeek, GLM, Kimi and Gemini keys drive Hedy's own small agent (read,
+  search, edit, run), with the same permission cards and blocked files as the CLIs.
+- **Hexagonal Rust core.** `domain/` is pure, `application/` holds the use cases behind ports,
+  `adapters/` talk to git, the CLIs, SQLite and the keyring. The Tauri app (React 19) and the
+  `hedy` command are two ways into the same core.
 
-# A second one in its own folder (opens the official login)
-hedy account add "Claude personal" --claude
-
-cd ~/code/shop
-hedy use claude-work    # this project uses the work account
-hedy run                # opens claude with that account
-hedy status             # accounts, logins and the current project
-hedy usage              # how much plan each account has left
-hedy usage --short      # one line for your prompt: CP 83% · CT 34%
-hedy commit             # a commit message for what you staged
-hedy ask "what does this regex do: ^\d{3}$"   # a quick question, also listed in the app
-hedy commands           # the slash commands and skills an account has
-```
-
-`hedy doctor` checks your CLIs, accounts and versions if something looks off. `hedy --help` lists
-the rest.
+The details, including what was verified about each CLI and why, are in
+[`docs/decisions.md`](docs/decisions.md). What changed in each version is in
+[`CHANGELOG.md`](CHANGELOG.md).
 
 ## Development
 
 ```sh
-cargo test                                   # core, CLI and memory server
-cargo clippy --all-targets -- -D warnings
+cargo test && cargo clippy --all-targets -- -D warnings
 cd app && npm install
 npm run dev          # the UI in a browser, with sample data
 npm run tauri dev    # the real app
-npm test
 ```
 
-The Rust core is hexagonal: `domain/` is pure, `application/` holds the use cases behind ports,
-`adapters/` talk to git, the CLIs, SQLite and the keyring. The CLI and the Tauri app are just two
-ways in. [`CLAUDE.md`](CLAUDE.md) has the conventions.
-
-Issues and pull requests are welcome. If you're planning something big, open an issue first so we
-can talk about it.
+[`CLAUDE.md`](CLAUDE.md) has the conventions. The video and the screenshots are rebuilt from the
+app's sample data with [`docs/media/source`](docs/media/source/README.md). Issues and pull requests
+are welcome; for something big, open an issue first.
 
 ## Why "Hedy"
 
