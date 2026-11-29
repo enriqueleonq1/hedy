@@ -188,9 +188,13 @@ fn spanish_error(text: &str) -> String {
         })
 }
 
+/// Tests that switch the process-wide language to render the help hold it.
+#[cfg(test)]
+pub(crate) static HELP_LANGUAGE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// The top-level commands by what they are for, in the order people reach
 /// for them. Every visible command is in one group (a test checks it).
-fn command_groups() -> Vec<(String, &'static [&'static str])> {
+pub(crate) fn command_groups() -> Vec<(String, &'static [&'static str])> {
     vec![
         (
             tr!("Día a día", "Day to day"),
@@ -3505,6 +3509,7 @@ mod tests {
 
     #[test]
     fn help_is_all_in_one_language() {
+        let _language = HELP_LANGUAGE.lock().unwrap_or_else(|e| e.into_inner());
         let spanish = all_help(Language::Spanish);
         let english = all_help(Language::English);
         i18n::set_language(Language::Spanish);

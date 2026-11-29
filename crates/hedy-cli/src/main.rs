@@ -4,6 +4,8 @@ mod ask;
 mod cli;
 mod commands;
 mod commit;
+#[cfg(test)]
+mod docs_reference;
 mod editor;
 mod flow_edit;
 mod flow_run;
