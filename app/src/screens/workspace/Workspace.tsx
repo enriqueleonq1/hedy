@@ -18,6 +18,7 @@ import type {
 import { Mascot } from "../../components/Mascot/Mascot";
 import { accountOption } from "../../components/accounts";
 import { useFocusMode } from "../../components/focusMode";
+import { useTerminals } from "../../components/Terminal/TerminalProvider";
 import type { View } from "../../components/Layout";
 import { shortPath, useProjectActions } from "../../components/projects";
 import { headlineText } from "../../components/planUsage";
@@ -282,6 +283,17 @@ export function Workspace({
   );
   const keys = useKeys();
   const projectActions = useProjectActions();
+  const terminals = useTerminals();
+  /** A shell in the task's copy while it has one, else in the project's folder. */
+  const openTerminal = (project: string) => {
+    const worktree = task && isOpen(task) ? task.workspace?.worktree : undefined;
+    terminals.open(
+      { kind: "shell", path: worktree ?? project },
+      `${t("common.terminal")} · ${worktree && task ? task.title : name}`,
+      undefined,
+      worktree && task ? { kind: "task", task: task.id } : { kind: "folder", project },
+    );
+  };
   /** A new task in this project, its composer started with `prompt` when given. */
   const newTask = (prompt?: string) => {
     if (prompt && task) {
@@ -302,7 +314,8 @@ export function Workspace({
           { label: t("common.openInVsCode"), onSelect: () => projectActions.openEditor({ path: project }) },
         ]
       : []),
-    ...(onOpenStatus ? [{ label: t("workspace.status"), onSelect: onOpenStatus, separatorBefore: !!task && !solo }] : []),
+    ...(!solo && project ? [{ label: t("shell.menu.terminal"), onSelect: () => openTerminal(project) }] : []),
+    ...(onOpenStatus ? [{ label: t("workspace.status"), onSelect: onOpenStatus, separatorBefore: !solo }] : []),
     ...(onOpenMemory ? [{ label: t("common.memory"), onSelect: onOpenMemory }] : []),
     ...(carryable
       ? [

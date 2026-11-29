@@ -61,6 +61,16 @@ pub fn run() {
             });
             Ok(())
         })
+        // A reloading page leaves its terminal tabs running, to attach again.
+        .on_page_load(|webview, payload| {
+            if payload.event() == tauri::webview::PageLoadEvent::Started
+                && let Some(state) = webview.try_state::<AppState>()
+            {
+                let terminals = Arc::clone(&state.terminals);
+                let page = webview.label().to_owned();
+                std::thread::spawn(move || terminals.detach_webview(&page));
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             commands::overview,
             commands::add_account,
@@ -83,6 +93,8 @@ pub fn run() {
             commands::terminal_write,
             commands::terminal_resize,
             commands::terminal_close,
+            commands::terminal_sessions,
+            commands::terminal_attach,
             commands::start_task,
             commands::default_project_parent,
             commands::new_project_path,

@@ -23,6 +23,11 @@ export function useApi(): HedyApi {
   return api;
 }
 
+/** The API, or null outside <ApiProvider> (tests of single components). */
+export function useOptionalApi(): HedyApi | null {
+  return useContext(ApiContext);
+}
+
 export const OVERVIEW_KEY = ["overview"] as const;
 
 export function useOverview() {

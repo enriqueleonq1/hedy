@@ -18,6 +18,10 @@ vi.mock("@xterm/xterm", () => ({
     rows = 24;
     options = {};
     loadAddon() {}
+    attachCustomKeyEventHandler() {}
+    registerLinkProvider() {
+      return { dispose() {} };
+    }
     open() {}
     write() {}
     focus() {}
@@ -35,6 +39,8 @@ vi.mock("@xterm/addon-fit", () => ({
     fit() {}
   },
 }));
+vi.mock("@xterm/addon-search", () => ({ SearchAddon: class { clearDecorations() {} } }));
+vi.mock("@xterm/addon-web-links", () => ({ WebLinksAddon: class { dispose() {} } }));
 
 /** jsdom has no ResizeObserver; the terminal watches its size with one. */
 function stubResizeObserver() {
@@ -550,7 +556,7 @@ describe("Workspace", () => {
     const terminals = await screen.findByRole("tablist", { name: "Terminales" });
     expect(within(terminals).getByRole("tab", { name: "Terminal · npm run dev" })).toHaveAttribute("aria-selected", "true");
     await waitFor(() => expect(write).toHaveBeenCalledWith(expect.any(Number), "npm run dev\r"));
-    expect(open).toHaveBeenCalledWith({ kind: "shell", path: "/code/hedy/.hedy/worktrees/s5" }, expect.anything(), expect.any(Function));
+    expect(open).toHaveBeenCalledWith({ kind: "shell", path: "/code/hedy/.hedy/worktrees/s5" }, expect.anything(), expect.any(Function), expect.any(String));
     expect(write).toHaveBeenCalledTimes(1);
     expect(write).toHaveBeenCalledWith(await open.mock.results[0]?.value, "npm run dev\r");
   });
@@ -601,7 +607,7 @@ describe("Preview's start button", () => {
     await user.click(await screen.findByRole("button", { name: "Arrancar «pnpm dev»" }));
     expect(await screen.findByRole("tab", { name: "Terminal · pnpm dev" })).toBeInTheDocument();
     await waitFor(() => expect(write).toHaveBeenCalledWith(expect.any(Number), "pnpm dev\r"));
-    expect(open).toHaveBeenCalledWith({ kind: "shell", path: PROJECT }, expect.anything(), expect.any(Function));
+    expect(open).toHaveBeenCalledWith({ kind: "shell", path: PROJECT }, expect.anything(), expect.any(Function), expect.any(String));
   });
 
   it("offers nothing without a dev or start script, or without a package.json", async () => {
@@ -802,11 +808,37 @@ describe("Composer", () => {
     ]);
     await user.click(within(head).getByRole("button", { name: "Más acciones" }));
     const menu = screen.getByRole("menu", { name: "Más acciones" });
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Nueva tareaCtrl+N", "Abrir en VS Code", "Estado", "Memoria"]);
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Nueva tareaCtrl+N",
+      "Abrir en VS Code",
+      "Abrir una terminal aquí",
+      "Estado",
+      "Memoria",
+    ]);
     await user.click(within(menu).getByRole("menuitem", { name: "Memoria" }));
     expect(await screen.findByRole("heading", { level: 1, name: "hedy" })).toBeInTheDocument();
     expect(window.location.hash).toBe(`#m=${encodeURIComponent("/code/hedy")}`);
     expect(screen.getByRole("combobox", { name: "Para" })).toHaveTextContent("hedy");
+  });
+
+  it("opens a terminal in the task's copy from the ⋯ menu, its files linked to the code view", async () => {
+    stubResizeObserver();
+    const api = MockApi.withSampleData().withSampleActivity();
+    api.delayMs = 0;
+    const open = vi.spyOn(api, "terminalOpen");
+    render(<App api={api} queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />);
+    const user = userEvent.setup();
+    await openTask(user, /^hedy/, /^Arregla el cálculo de impuestos/);
+    const head = (await screen.findByRole("heading", { level: 1, name: /^Arregla el cálculo/ })).closest("header") as HTMLElement;
+    await user.click(within(head).getByRole("button", { name: "Más acciones" }));
+    await user.click(screen.getByRole("menuitem", { name: "Abrir una terminal aquí" }));
+
+    const tab = await screen.findByRole("tab", { name: /^Terminal · Arregla el cálculo de impuestos/ });
+    expect(tab).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(open).toHaveBeenCalled());
+    const [request, , , meta] = open.mock.calls[0] ?? [];
+    expect(request).toEqual({ kind: "shell", path: "/code/hedy/.hedy/worktrees/s5" });
+    expect(JSON.parse(meta ?? "{}")).toMatchObject({ copy: { kind: "task", task: "s5" } });
   });
 
   it("keeps templates one quiet button away: use one, or save the message as one", async () => {

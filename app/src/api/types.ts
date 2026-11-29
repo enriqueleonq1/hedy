@@ -447,6 +447,13 @@ export type TerminalEvent =
   | { event: "data"; data: string }
   | { event: "exit"; code: number | null };
 
+/** A terminal still running in the app, which a reloaded page shows again. */
+export interface TerminalSessionInfo {
+  id: number;
+  /** What the page stored when it opened it (its tab), as given. */
+  meta: string;
+}
+
 // ---------------------------------------------------------------- usage
 
 export interface Usage {

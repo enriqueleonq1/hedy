@@ -25,7 +25,7 @@ use crate::dto::{
     OverviewDto, PlanDto, ProjectStatusDto, SkillChangeDto, SkillDraftInput, SkillFilesDto,
     SkillsDto, TaskDto, TemplateDto, UsagePointDto, UsageSummaryDto, VpnStatusDto,
 };
-use crate::terminal::{TerminalEvent, TerminalRequest, Terminals};
+use crate::terminal::{TerminalEvent, TerminalRequest, TerminalSessionInfo, Terminals};
 
 pub(crate) type CommandResult<T> = Result<T, String>;
 
@@ -235,16 +235,41 @@ pub async fn open_in_editor(state: State<'_, AppState>, path: PathBuf) -> Comman
     blocking(&state, move |h| h.open_in_editor(&path)).await
 }
 
+/// Opens a terminal. `meta` (the tab, opaque here) lets the page show it again
+/// after a reload; without it the terminal ends with the page.
 #[tauri::command]
 pub async fn terminal_open(
     state: State<'_, AppState>,
+    webview: tauri::Webview,
     request: TerminalRequest,
     cols: u16,
     rows: u16,
+    meta: Option<String>,
     on_event: Channel<TerminalEvent>,
 ) -> CommandResult<u32> {
     let spec = blocking(&state, move |h| request.spec(h)).await?;
-    state.terminals.open(&spec, cols, rows, on_event)
+    let page = webview.label().to_owned();
+    state
+        .terminals
+        .open(&spec, (cols, rows), meta, page, on_event)
+}
+
+/// The terminals still running that the page can show again as tabs.
+#[tauri::command]
+pub fn terminal_sessions(state: State<'_, AppState>) -> Vec<TerminalSessionInfo> {
+    state.terminals.sessions()
+}
+
+/// Sends a running terminal's scrollback and output to this page.
+#[tauri::command]
+pub async fn terminal_attach(
+    state: State<'_, AppState>,
+    webview: tauri::Webview,
+    id: u32,
+    on_event: Channel<TerminalEvent>,
+) -> CommandResult<()> {
+    let page = webview.label().to_owned();
+    on_terminals(&state, move |t| t.attach(id, page, on_event)).await
 }
 
 /// Terminal I/O can block (a busy process that does not read its input), so

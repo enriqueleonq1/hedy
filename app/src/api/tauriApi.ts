@@ -93,10 +93,16 @@ export const tauriApi: HedyApi = {
     return typeof file === "string" ? file : null;
   },
 
-  terminalOpen: (request, { cols, rows }, onEvent) => {
+  terminalOpen: (request, { cols, rows }, onEvent, meta) => {
     const channel = new Channel<TerminalEvent>();
     channel.onmessage = onEvent;
-    return invoke("terminal_open", { request, cols, rows, onEvent: channel });
+    return invoke("terminal_open", { request, cols, rows, meta: meta ?? null, onEvent: channel });
+  },
+  terminalSessions: () => invoke("terminal_sessions"),
+  terminalAttach: (id, onEvent) => {
+    const channel = new Channel<TerminalEvent>();
+    channel.onmessage = onEvent;
+    return invoke("terminal_attach", { id, onEvent: channel });
   },
   terminalWrite: (id, data) => invoke("terminal_write", { id, data }),
   terminalResize: (id, { cols, rows }) => invoke("terminal_resize", { id, cols, rows }),

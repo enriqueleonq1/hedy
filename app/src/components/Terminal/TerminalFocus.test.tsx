@@ -21,6 +21,10 @@ vi.mock("@xterm/xterm", () => ({
     options: Record<string, unknown> = {};
     name = "";
     loadAddon() {}
+    attachCustomKeyEventHandler() {}
+    registerLinkProvider() {
+      return { dispose() {} };
+    }
     open(element: HTMLElement) {
       this.name = `t${++opened}`;
       element.dataset.term = this.name;
@@ -39,6 +43,8 @@ vi.mock("@xterm/xterm", () => ({
   },
 }));
 vi.mock("@xterm/addon-fit", () => ({ FitAddon: class { fit() {} } }));
+vi.mock("@xterm/addon-search", () => ({ SearchAddon: class { clearDecorations() {} } }));
+vi.mock("@xterm/addon-web-links", () => ({ WebLinksAddon: class { dispose() {} } }));
 
 beforeAll(() => {
   globalThis.ResizeObserver ??= class {

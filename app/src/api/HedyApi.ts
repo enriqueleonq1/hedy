@@ -103,6 +103,7 @@ import type {
   Task,
   TerminalEvent,
   TerminalRequest,
+  TerminalSessionInfo,
 } from "./types";
 
 export type Unsubscribe = () => void;
@@ -197,11 +198,21 @@ export interface HedyApi {
   /** A Markdown file (a skill's SKILL.md), or null when cancelled. */
   pickFile(): Promise<string | null>;
 
+  /**
+   * Opens a terminal. With `meta` (its tab), it survives the window reloading:
+   * `terminalSessions` lists it and `terminalAttach` shows it again. Without it,
+   * it ends with the page. Closing it always ends its process.
+   */
   terminalOpen(
     request: TerminalRequest,
     size: { cols: number; rows: number },
     onEvent: (event: TerminalEvent) => void,
+    meta?: string,
   ): Promise<number>;
+  /** The terminals opened with `meta` that are still running, oldest first. */
+  terminalSessions(): Promise<TerminalSessionInfo[]>;
+  /** Sends a running terminal's recent output (bounded), then what comes next, to `onEvent`. */
+  terminalAttach(id: number, onEvent: (event: TerminalEvent) => void): Promise<void>;
   terminalWrite(id: number, data: string): Promise<void>;
   terminalResize(id: number, size: { cols: number; rows: number }): Promise<void>;
   terminalClose(id: number): Promise<void>;

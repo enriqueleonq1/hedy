@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
+import type { CodeCopy } from "../api/codeTypes";
 import type { Account, Overview, UsageWindow } from "../api/types";
 import { useLanguage, useT, type Language, type MessageKey, type Translate } from "../i18n";
 import { useCreate } from "../screens/create/CreateProvider";
@@ -139,7 +140,18 @@ export function Sidebar({
   const shownTask =
     view.screen === "workspace" && view.task ? projectTasks.data?.find((task) => task.id === view.task) : undefined;
   // Accepting or discarding deletes the task's copy: then its project.
-  const here = (shownTask && isOpen(shownTask) ? shownTask.workspace?.worktree : undefined) ?? project?.path ?? null;
+  const taskCopy = shownTask && isOpen(shownTask) ? shownTask.workspace?.worktree : undefined;
+  const here = taskCopy ?? project?.path ?? null;
+  // Its files, so `src/x.rs:12` in the terminal opens in the code view.
+  const hereCopy = useMemo<CodeCopy | undefined>(
+    () =>
+      taskCopy && shownTask
+        ? { kind: "task", task: shownTask.id }
+        : project
+          ? { kind: "folder", project: project.path }
+          : undefined,
+    [taskCopy, shownTask, project],
+  );
 
   // The account of what is on screen (the open task's, else its project's), else the default one.
   const account =
@@ -150,14 +162,19 @@ export function Sidebar({
     const mine = terminals.sessions.find((s) => s.request.kind === "shell" && s.request.path === here);
     if (!mine) {
       const name = shownTask ? shownTask.title : project?.name;
-      terminals.open({ kind: "shell", path: here }, name ? `${t("common.terminal")} · ${name}` : t("common.terminal"));
+      terminals.open(
+        { kind: "shell", path: here },
+        name ? `${t("common.terminal")} · ${name}` : t("common.terminal"),
+        undefined,
+        hereCopy,
+      );
     } else if (terminals.panelOpen && terminals.activeKey === mine.key) {
       terminals.setPanelOpen(false);
     } else {
       terminals.activate(mine.key);
       terminals.setPanelOpen(true);
     }
-  }, [terminals, here, shownTask, project, t]);
+  }, [terminals, here, hereCopy, shownTask, project, t]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;

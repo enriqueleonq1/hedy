@@ -1310,6 +1310,51 @@ input[type="radio"]:disabled { opacity: 0.5; cursor: not-allowed; }
 .terminal-panel__edge { top: -5px; }
 .terminal-panel__body { position: relative; min-height: 0; padding: 6px 8px; }
 .terminal-view { height: 100%; }
+.terminal-host { position: relative; height: 100%; }
+
+/* Find in the terminal (Ctrl/⌘ F), over its top right corner. */
+.terminal-search {
+  position: absolute;
+  top: 4px;
+  right: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  box-shadow: var(--shadow-pop);
+}
+.terminal-search__input {
+  width: 200px;
+  height: var(--control-sm);
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--ink);
+  font: var(--text-callout) var(--font-ui);
+}
+.terminal-search__input[aria-invalid="true"] { border-color: var(--danger); }
+.terminal-search__none { padding: 0 6px; color: var(--muted); font-size: var(--text-caption); white-space: nowrap; }
+.terminal-search__btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--control-sm);
+  height: var(--control-sm);
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font: 600 var(--text-caption) var(--font-ui);
+  cursor: pointer;
+}
+.terminal-search__btn:hover { background: var(--selection); color: var(--ink); }
+.terminal-search__btn[aria-pressed="true"] { background: var(--selection); color: var(--action-text); }
+@media (max-width: 520px) { .terminal-search__input { width: 120px; } }
 
 /* ---------------------------------------------------------------- workspace */
 

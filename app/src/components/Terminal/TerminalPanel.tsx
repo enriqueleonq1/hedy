@@ -8,7 +8,7 @@ import { Button } from "../ui/Button";
 import { CloseIcon } from "../../screens/workspace/icons";
 import { rovingKeyDown } from "../ui/roving";
 import { clampSize, ResizeHandle } from "../ui/ResizeHandle";
-import { useTerminals } from "./TerminalProvider";
+import { terminalMeta, useTerminals } from "./TerminalProvider";
 import { TerminalView } from "./TerminalView";
 
 const HEIGHT_KEY = "hedy.terminal.height";
@@ -153,6 +153,9 @@ export function TerminalPanel() {
             key={s.key}
             request={s.request}
             input={s.input}
+            meta={terminalMeta(s)}
+            attach={s.attach}
+            copy={s.copy}
             active={panelOpen && s.key === activeKey}
             focusToken={focusRequest?.key === s.key ? focusRequest.seq : 0}
             onExit={() => {

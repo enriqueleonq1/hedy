@@ -131,6 +131,7 @@ import type {
   UsageSummary,
   Task,
   TerminalEvent,
+  TerminalSessionInfo,
   Usage,
   PlanState,
   UsageWindow,
@@ -1741,21 +1742,84 @@ export class MockApi implements HedyApi {
   }
 
   private terminals = 0;
+  /** Demo terminals: what they printed (to re-attach), the line being typed, who listens. */
+  private terminalDemos = new Map<
+    number,
+    { meta?: string; output: string; line: string; onEvent: (event: TerminalEvent) => void }
+  >();
+
+  /** Prints in a demo terminal, keeping it for a page that re-attaches. */
+  private terminalPrint(id: number, text: string) {
+    const demo = this.terminalDemos.get(id);
+    if (!demo) return;
+    demo.output += text;
+    demo.onEvent({ event: "data", data: encode(text) });
+  }
 
   async terminalOpen(
     request: Parameters<HedyApi["terminalOpen"]>[0],
     _size: { cols: number; rows: number },
     onEvent: (event: TerminalEvent) => void,
+    meta?: string,
   ): Promise<number> {
     const id = ++this.terminals;
-    const text = `\x1b[38;2;125;207;255mTerminal de demostración\x1b[0m (${request.kind})\r\n`;
-    queueMicrotask(() => onEvent({ event: "data", data: encode(text) }));
+    this.terminalDemos.set(id, { meta, output: "", line: "", onEvent });
+    const where = request.kind === "shell" || request.kind === "run" ? (request.path ?? "~") : request.kind;
+    const dim = (s: string) => `\x1b[2m${s}\x1b[0m`;
+    const text = [
+      `\x1b[38;2;125;207;255mTerminal de demostración\x1b[0m ${dim(`(${request.kind} · ${where})`)}`,
+      dim("Lo que escribas se repite aquí. Ctrl+F busca; los enlaces se abren con un clic."),
+      "",
+      "$ npm run dev",
+      "  \x1b[32mVITE\x1b[0m ready in 312 ms",
+      "  ➜  Local:   http://localhost:5173/",
+      "  ➜  Docs:    https://vite.dev/guide/",
+      "$ cargo check",
+      "\x1b[33mwarning\x1b[0m: unused variable: `total`",
+      "  --> src/billing/taxes.rs:42:9",
+      "$ ",
+    ].join("\r\n");
+    queueMicrotask(() => this.terminalPrint(id, text));
     return id;
   }
 
-  async terminalWrite(): Promise<void> {}
+  async terminalSessions(): Promise<TerminalSessionInfo[]> {
+    return [...this.terminalDemos].flatMap(([id, demo]) => (demo.meta ? [{ id, meta: demo.meta }] : []));
+  }
+
+  async terminalAttach(id: number, onEvent: (event: TerminalEvent) => void): Promise<void> {
+    const demo = this.terminalDemos.get(id);
+    if (!demo) throw new Error(`la terminal ${id} ya no existe`);
+    demo.onEvent = onEvent;
+    if (demo.output) queueMicrotask(() => onEvent({ event: "data", data: encode(demo.output) }));
+  }
+
+  /** Echoes what is typed; Enter answers with the line, as a tiny shell would. */
+  async terminalWrite(id: number, data: string): Promise<void> {
+    const demo = this.terminalDemos.get(id);
+    if (!demo) return;
+    for (const char of data) {
+      if (char === "\r") {
+        const line = demo.line.trim();
+        demo.line = "";
+        this.terminalPrint(id, `\r\n${line ? `demo: ${line}\r\n` : ""}$ `);
+      } else if (char === "\x7f") {
+        if (demo.line) {
+          demo.line = demo.line.slice(0, -1);
+          this.terminalPrint(id, "\b \b");
+        }
+      } else if (char >= " ") {
+        demo.line += char;
+        this.terminalPrint(id, char);
+      }
+    }
+  }
+
   async terminalResize(): Promise<void> {}
-  async terminalClose(): Promise<void> {}
+
+  async terminalClose(id: number): Promise<void> {
+    this.terminalDemos.delete(id);
+  }
 
   // ---------------------------------------------------------------- commands
 
