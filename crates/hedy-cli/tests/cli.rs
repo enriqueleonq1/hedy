@@ -161,6 +161,26 @@ impl Env {
         cmd
     }
 
+    /// `hedy` with no controlling terminal, as in CI or a service (so it
+    /// cannot ask through `/dev/tty` either); `None` without `setsid`.
+    fn hedy_detached(&self, dir: &Path, args: &[&str]) -> Option<Command> {
+        let setsid = std::env::split_paths(&std::env::var_os("PATH")?)
+            .map(|d| d.join("setsid"))
+            .find(|p| p.is_file())?;
+        let mut cmd = std::process::Command::new(setsid);
+        cmd.arg("-w")
+            .arg(assert_cmd::cargo::cargo_bin("hedy"))
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .env("HEDY_DATA_DIR", self.path("data"))
+            .env("NO_COLOR", "1")
+            .env("HEDY_LANGUAGE", "es")
+            .env_remove("CLAUDE_CONFIG_DIR")
+            .env_remove("HEDY_AGENT_SESSION");
+        Some(Command::from_std(cmd))
+    }
+
     fn hedy_in(&self, dir: &Path, args: &[&str]) -> Command {
         let mut cmd = self.hedy(&["-C", dir.to_str().unwrap()]);
         cmd.args(args);
@@ -2704,11 +2724,38 @@ fn hedy_do_follows_a_task_with_one_ai_in_the_terminal() {
     env.hedy_in(&repo, &["do", "Explica el saludo", "--direct"])
         .timeout(std::time::Duration::from_secs(60))
         .assert()
-        .success()
+        .code(0)
         .stdout(predicate::str::contains("Tras tu OK · esta vez sin plan"))
-        .stdout(predicate::str::contains("Listo:"));
+        // What the AI says as it works, its last words and the counts.
+        .stdout(predicate::str::contains("  Un monad es un patrón."))
+        .stdout(predicate::str::contains("\nok\n"))
+        .stdout(predicate::str::contains("Listo, sin cambios"))
+        .stdout(predicate::str::contains("tokens · tarea "));
     env.hedy_in(&repo, &["tasks"])
         .assert()
         .success()
         .stdout(predicate::str::contains("Explica el saludo"));
+}
+
+#[test]
+fn hedy_do_without_a_terminal_never_answers_for_you() {
+    let env = Env::new();
+    let repo = commit_repo(&env);
+    env.hedy(&["account", "add", "Claude", "--claude", "--no-login"])
+        .assert()
+        .success();
+    env.hedy_in(&repo, &["use", "claude"]).assert().success();
+    let Some(mut detached) = env.hedy_detached(&repo, &["do", "Limpia build", "--direct"]) else {
+        return;
+    };
+    // A permission nobody can answer stops the task: never denied for you.
+    detached
+        .env("FAKE_CLAUDE_MODE", "permission")
+        .timeout(std::time::Duration::from_secs(60))
+        .assert()
+        .code(2)
+        .stdout(predicate::str::contains(
+            "pidió correr `rm -rf build` y no hay terminal para preguntarte",
+        ))
+        .stdout(predicate::str::contains("Listo").not());
 }

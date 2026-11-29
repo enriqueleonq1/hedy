@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use crate::style::Style;
 
-const FRAMES: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+pub(crate) const FRAMES: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 /// Quick work finishes before the spinner shows, so nothing flickers.
 const DELAY: Duration = Duration::from_millis(150);
 const TICK: Duration = Duration::from_millis(80);

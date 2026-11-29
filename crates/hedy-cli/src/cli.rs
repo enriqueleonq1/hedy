@@ -44,6 +44,10 @@ impl Cli {
                 "Without a subcommand, shows the status of the current project."
             ))
             .mut_subcommand("ask", |ask| ask.after_help(ask_examples()))
+            .mut_subcommand("do", |task| task.after_help(follow_notes()))
+            .mut_subcommand("flow", |flow| {
+                flow.mut_subcommand("run", |run| run.after_help(follow_notes()))
+            })
             .mut_subcommand("config", |config| {
                 ["get", "set", "unset"]
                     .into_iter()
@@ -79,6 +83,27 @@ impl Cli {
     pub fn parse_args() -> Self {
         Self::from_arg_matches(&Self::full_command().get_matches()).unwrap_or_else(|e| e.exit())
     }
+}
+
+/// The end of `hedy do --help` and `hedy flow run --help`: where it asks,
+/// and the exit codes a script can rely on.
+fn follow_notes() -> String {
+    tr!(
+        "Pregunta en la terminal aunque la salida vaya a otro lado (`| tee log`). \
+Sin terminal no responde nada por ti: un plan queda esperando en la app y un permiso detiene la tarea.\n\n\
+Códigos de salida:\n  \
+0    terminó: lista para revisar, o sin cambios\n  \
+1    falló, o se detuvo por un error\n  \
+2    espera tu respuesta (plan, permiso o aprobación), o no había terminal para preguntarte\n  \
+130  la detuviste (Ctrl+C, Ctrl+D o cerrando la terminal)",
+        "It asks in the terminal even when the output goes elsewhere (`| tee log`). \
+Without a terminal nothing is answered for you: a plan waits in the app and a permission stops the task.\n\n\
+Exit codes:\n  \
+0    finished: ready for review, or no changes\n  \
+1    failed, or stopped on an error\n  \
+2    waits for your answer (plan, permission or approval), or there was no terminal to ask you\n  \
+130  you stopped it (Ctrl+C, Ctrl+D or closing the terminal)"
+    )
 }
 
 /// Examples at the end of `hedy ask --help`.

@@ -119,13 +119,17 @@ fn run(cli: Cli) -> Result<ExitCode> {
             plan,
             direct,
             model,
-        } => flow_run::run_do(
-            &hedy,
-            &dir,
-            &request,
-            (plan || direct).then_some(plan),
-            model,
-        ),
+        } => {
+            // How the task ended is the exit code (`hedy do --help`).
+            let outcome = flow_run::run_do(
+                &hedy,
+                &dir,
+                &request,
+                (plan || direct).then_some(plan),
+                model,
+            )?;
+            return Ok(outcome.code());
+        }
         Command::Summary { week: _, days } => commands::summary(&hedy, days.unwrap_or(7)),
         Command::Client { name, clear } => {
             commands::set_client(&hedy, &dir, if clear { None } else { name.as_deref() })
@@ -290,7 +294,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 name,
                 request,
                 model,
-            } => flow_run::run(&hedy, &dir, &name, &request, model),
+            } => return Ok(flow_run::run(&hedy, &dir, &name, &request, model)?.code()),
             FlowCommand::New { name, from, global } => {
                 flow_edit::new_flow(&hedy, &dir, &name, from.as_deref(), global)
             }

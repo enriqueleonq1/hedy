@@ -426,7 +426,7 @@ fn decimals(number: String) -> String {
 }
 
 /// "182 k" / "1,2 M" tokens.
-fn tokens(n: u64) -> String {
+pub(crate) fn tokens(n: u64) -> String {
     match n {
         0..1_000 => n.to_string(),
         1_000..1_000_000 => format!("{} k", n / 1_000),
@@ -434,7 +434,7 @@ fn tokens(n: u64) -> String {
     }
 }
 
-fn usd(cost: Option<f64>) -> String {
+pub(crate) fn usd(cost: Option<f64>) -> String {
     cost.map_or_else(|| "—".into(), |c| decimals(format!("${c:.2}")))
 }
 

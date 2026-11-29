@@ -1,39 +1,81 @@
 //! `hedy flow run <flow> "<request>"`: a flow started and followed in the
 //! terminal (docs/decisions.md §44). Each role's start, each check and the
 //! end are printed; approvals, plans and permission requests are asked here,
-//! one at a time. Without a terminal, permission requests are declined and an
-//! approval leaves the task waiting for the app.
+//! one at a time.
 //!
 //! `hedy do "<request>"` follows a task with one AI the same way, with the
 //! project's way of working (docs/decisions.md §60): its plan is approved with
 //! Enter or corrected by writing, and Hedy's checks are printed.
+//!
+//! Questions are asked in the terminal even when the output goes elsewhere
+//! (`hedy do … | tee log`), through `/dev/tty`. With no terminal at all
+//! nothing is answered for the user: a plan or an approval waits for the app,
+//! a permission request stops the task, and the exit code says so. A closed
+//! input (Ctrl+D, a closed terminal) stops the task like Ctrl+C.
 
 use std::collections::VecDeque;
-use std::io::{BufRead, Write};
+use std::fmt::Display;
+use std::fs::File;
+use std::io::{BufRead, BufReader, IsTerminal, Write};
 use std::path::Path;
+use std::process::ExitCode;
 use std::sync::{Arc, mpsc};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use hedy_core::application::ports::TaskEvents;
-use hedy_core::application::{Hedy, NewTask};
-use hedy_core::domain::{AgentEvent, Decision, Task, TaskId, TaskMode, TaskStatus};
+use hedy_core::application::{Hedy, NewTask, TaskReport};
+use hedy_core::domain::{AgentEvent, Decision, Ending, Task, TaskId, TaskMode, TaskStatus};
 use hedy_core::tr;
 
-use crate::commands::{project_here, refuse_in_agent_session};
+use crate::commands::{project_here, refuse_in_agent_session, tokens, usd};
 use crate::style::Style;
-use crate::sync::interactive;
 use crate::team::clean;
 
 /// How often the wait looks at the task, in case it ended elsewhere.
 const POLL: Duration = Duration::from_secs(1);
+/// How often the spinner moves.
+const TICK: Duration = Duration::from_millis(100);
+/// Quiet this long before the spinner shows, so quick steps do not flicker.
+const QUIET: Duration = Duration::from_millis(400);
 /// Longest text of a role's work shown before an approval.
 const SHOWN: usize = 2_000;
+/// Lines of an agent's message shown while it works.
+const MESSAGE_LINES: usize = 6;
+/// Lines of the agent's last words shown at the end.
+const SUMMARY_LINES: usize = 24;
+/// Reads in a row shown before the rest are only counted.
+const READS_SHOWN: usize = 3;
+
+/// How a followed task ended, which is the command's exit code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outcome {
+    /// Ready for review, or finished: 0.
+    Done,
+    /// Failed, or stopped on an error: 1.
+    Failed,
+    /// Waits for the user (a plan, a permission, an approval), or a
+    /// permission could not be asked for lack of a terminal: 2.
+    Waiting,
+    /// Stopped by the user (Ctrl+C, Ctrl+D, a closed terminal): 130.
+    Stopped,
+}
+
+impl Outcome {
+    pub fn code(self) -> ExitCode {
+        ExitCode::from(match self {
+            Self::Done => 0,
+            Self::Failed => 1,
+            Self::Waiting => 2,
+            Self::Stopped => 130,
+        })
+    }
+}
 
 enum Signal {
     Event(TaskId, AgentEvent),
     Updated(TaskId, TaskStatus),
-    /// A line typed by the user (`None`: stdin closed).
+    /// A line typed by the user (`None`: the input closed).
     Line(Option<String>),
     Interrupt,
 }
@@ -57,6 +99,99 @@ enum Question {
     Approval,
 }
 
+/// Where questions are asked and answered: the terminal itself, or the
+/// controlling terminal (`/dev/tty`) when stdin or stdout go elsewhere.
+struct Terminal {
+    /// Taken by the thread that reads the answers, once the first is asked.
+    input: Option<Box<dyn BufRead + Send>>,
+    /// Where questions are written when stdout is not the terminal.
+    tty: Option<File>,
+}
+
+impl Terminal {
+    /// `None`: there is no terminal to ask (CI, a service, `setsid`).
+    fn open() -> Option<Self> {
+        let (stdin_tty, stdout_tty) = (
+            std::io::stdin().is_terminal(),
+            std::io::stdout().is_terminal(),
+        );
+        if stdin_tty && stdout_tty {
+            return Some(Self {
+                input: Some(Box::new(BufReader::new(std::io::stdin()))),
+                tty: None,
+            });
+        }
+        let tty = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open("/dev/tty")
+            .ok()?;
+        let input: Box<dyn BufRead + Send> = if stdin_tty {
+            Box::new(BufReader::new(std::io::stdin()))
+        } else {
+            Box::new(BufReader::new(tty.try_clone().ok()?))
+        };
+        Some(Self {
+            input: Some(input),
+            tty: (!stdout_tty).then_some(tty),
+        })
+    }
+
+    /// Writes a question, without a line break: the answer follows it.
+    fn show(&mut self, question: &str) {
+        let mut stdout = std::io::stdout();
+        let _ = stdout.flush();
+        match &mut self.tty {
+            Some(tty) => {
+                let _ = write!(tty, "{question} ");
+                let _ = tty.flush();
+            }
+            None => {
+                let _ = write!(stdout, "{question} ");
+                let _ = stdout.flush();
+            }
+        }
+    }
+
+    /// A question answered before the task starts.
+    fn read_line(&mut self, question: &str) -> Result<String> {
+        self.show(question);
+        let mut line = String::new();
+        let input = self.input.as_mut().context("stdin")?;
+        if input.read_line(&mut line)? == 0 {
+            bail!("{}", tr!("no se ejecutó nada", "nothing was run"));
+        }
+        Ok(line.trim().to_owned())
+    }
+
+    /// Answers come on their own thread from here on, so Ctrl+C works
+    /// mid-question. Only once something is asked: nothing reads the terminal
+    /// of a task that asks nothing.
+    fn listen(&mut self, tx: &mpsc::Sender<Signal>) {
+        let Some(mut input) = self.input.take() else {
+            return;
+        };
+        let tx = tx.clone();
+        std::thread::spawn(move || {
+            loop {
+                let mut line = String::new();
+                let read = input.read_line(&mut line);
+                let signal = match read {
+                    Ok(n) if n > 0 => {
+                        Signal::Line(Some(line.trim_end_matches(['\n', '\r']).into()))
+                    }
+                    // End of input or a broken terminal: never an answer.
+                    _ => Signal::Line(None),
+                };
+                let closed = matches!(signal, Signal::Line(None));
+                if tx.send(signal).is_err() || closed {
+                    return;
+                }
+            }
+        });
+    }
+}
+
 /// Text shown as it was written, line by line, each line cleaned.
 fn clean_lines(text: &str) -> String {
     text.lines().map(clean).collect::<Vec<_>>().join("\n")
@@ -67,6 +202,243 @@ fn yes(line: &str) -> bool {
         line.trim().to_lowercase().as_str(),
         "s" | "si" | "sí" | "y" | "yes"
     )
+}
+
+/// Columns of the terminal, from `COLUMNS` (80 if unknown), kept readable.
+fn width() -> usize {
+    std::env::var("COLUMNS")
+        .ok()
+        .and_then(|c| c.parse::<usize>().ok())
+        .unwrap_or(80)
+        .clamp(40, 120)
+}
+
+/// `text` wrapped to `width` columns, at most `max` lines (the last one
+/// says there is more).
+fn wrap(text: &str, width: usize, max: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    for paragraph in text.lines() {
+        let mut line = String::new();
+        for word in paragraph.split_whitespace() {
+            let mut word: String = clean(word);
+            while word.chars().count() > width {
+                if !line.is_empty() {
+                    lines.push(std::mem::take(&mut line));
+                }
+                let rest = word.chars().skip(width).collect();
+                lines.push(word.chars().take(width).collect());
+                word = rest;
+            }
+            if line.is_empty() {
+                line = word;
+            } else if line.chars().count() + 1 + word.chars().count() <= width {
+                line.push(' ');
+                line.push_str(&word);
+            } else {
+                lines.push(std::mem::replace(&mut line, word));
+            }
+        }
+        lines.push(line);
+    }
+    while lines.last().is_some_and(String::is_empty) {
+        lines.pop();
+    }
+    if lines.len() > max {
+        lines.truncate(max);
+        if let Some(last) = lines.last_mut() {
+            last.push_str(" …");
+        }
+    }
+    lines
+}
+
+/// What an agent asks to do, after its name: "editar hello.py".
+fn asked(tool: &str, summary: &str) -> String {
+    let what = clean(summary);
+    match tool.to_lowercase().as_str() {
+        "write" | "edit" | "multiedit" | "notebookedit" | "apply_patch" | "patch" => {
+            tr!("editar {what}", "to edit {what}")
+        }
+        "bash" | "execute" | "shell" | "exec" | "command" => {
+            tr!("correr `{what}`", "to run `{what}`")
+        }
+        _ => {
+            let tool = clean(tool);
+            tr!("usar {tool}: {what}", "to use {tool}: {what}")
+        }
+    }
+}
+
+/// The lines of a followed task: one per step, the agent's messages dimmed,
+/// and a spinner while nothing happens (only in a terminal with colors).
+struct Screen {
+    s: Style,
+    spin: bool,
+    /// A spinner frame is on the line.
+    shown: bool,
+    frame: usize,
+    quiet_since: Instant,
+    /// What the agent is doing now, for the spinner.
+    doing: Option<String>,
+    reads: usize,
+    hidden_reads: usize,
+    /// The agent's latest message: printed once something follows it, or
+    /// as its last words at the end.
+    held: Option<String>,
+    /// The last error shown, not repeated as the agent's last words.
+    error: Option<String>,
+    width: usize,
+}
+
+impl Screen {
+    fn new() -> Self {
+        let s = Style::for_stdout();
+        Self {
+            s,
+            spin: s.enabled(),
+            shown: false,
+            frame: 0,
+            quiet_since: Instant::now(),
+            doing: None,
+            reads: 0,
+            hidden_reads: 0,
+            held: None,
+            error: None,
+            width: width(),
+        }
+    }
+
+    fn clear(&mut self) {
+        if self.shown {
+            print!("\r\x1b[2K");
+            let _ = std::io::stdout().flush();
+            self.shown = false;
+        }
+    }
+
+    fn print(&mut self, text: impl Display) {
+        self.clear();
+        println!("{text}");
+        self.quiet_since = Instant::now();
+    }
+
+    /// What was pending (counted reads, a message) goes out first.
+    fn settle(&mut self) {
+        if self.hidden_reads > 0 {
+            let n = self.hidden_reads;
+            let more = self.s.muted(tr!("  … y {n} más", "  … and {n} more"));
+            self.print(more);
+        }
+        self.reads = 0;
+        self.hidden_reads = 0;
+        if let Some(text) = self.held.take() {
+            self.message_lines(&text, MESSAGE_LINES);
+        }
+    }
+
+    fn message_lines(&mut self, text: &str, max: usize) {
+        let width = self.width.saturating_sub(2);
+        for line in wrap(text, width, max) {
+            let line = self.s.muted(format!("  {line}"));
+            self.print(line);
+        }
+    }
+
+    /// A step: something the agent did, or a line of Hedy's.
+    fn line(&mut self, text: impl Display) {
+        self.settle();
+        self.print(text);
+        self.doing = None;
+    }
+
+    /// A read (or a search): a few in a row are shown, the rest counted.
+    fn read(&mut self, text: String) {
+        // The message that led to the read goes first (reads were settled
+        // when it came).
+        if let Some(message) = self.held.take() {
+            self.message_lines(&message, MESSAGE_LINES);
+        }
+        if self.reads < READS_SHOWN {
+            self.reads += 1;
+            let text = self.s.muted(format!("  {text}"));
+            self.print(text);
+        } else {
+            self.hidden_reads += 1;
+        }
+        self.doing = None;
+    }
+
+    fn message(&mut self, text: String) {
+        self.settle();
+        self.held = Some(text);
+        self.quiet_since = Instant::now();
+    }
+
+    /// Before a question: everything shown and no spinner.
+    fn before_question(&mut self) {
+        self.settle();
+        self.clear();
+    }
+
+    fn tick(&mut self) {
+        if !self.spin || self.quiet_since.elapsed() < QUIET {
+            return;
+        }
+        let frames = crate::spinner::FRAMES;
+        let frame = frames[self.frame % frames.len()];
+        self.frame += 1;
+        let label = self
+            .doing
+            .clone()
+            .unwrap_or_else(|| tr!("trabajando…", "working…"));
+        let label: String = label.chars().take(self.width.saturating_sub(6)).collect();
+        print!(
+            "\r\x1b[2K  {} {}",
+            self.s.accent(frame),
+            self.s.muted(label)
+        );
+        let _ = std::io::stdout().flush();
+        self.shown = true;
+    }
+
+    /// The end: pending reads, the agent's last words and the counts.
+    fn end(&mut self, report: Option<&TaskReport>) {
+        let held = self.held.take();
+        self.settle();
+        let summary = report
+            .and_then(|r| r.summary.clone())
+            .or(held.clone())
+            .filter(|text| Some(clean_lines(text)) != self.error);
+        if let Some(held) = held.filter(|h| Some(h) != summary.as_ref()) {
+            self.message_lines(&held, MESSAGE_LINES);
+        }
+        if let Some(summary) = summary {
+            self.print("");
+            for line in wrap(&summary, self.width, SUMMARY_LINES) {
+                self.print(line);
+            }
+            self.print("");
+        }
+    }
+
+    /// Tokens, cost (when an API key paid) and the task, under the last line.
+    fn counts(&mut self, report: Option<&TaskReport>, id: &TaskId) {
+        let mut parts = Vec::new();
+        if let Some(report) = report {
+            let total = report.usage.total_tokens();
+            if total > 0 {
+                let total = tokens(total);
+                parts.push(tr!("{total} tokens", "{total} tokens"));
+            }
+            if report.usage.cost_usd.is_some() {
+                let cost = usd(report.usage.cost_usd);
+                parts.push(tr!("~{cost} (API key)", "~{cost} (API key)"));
+            }
+        }
+        parts.push(tr!("tarea {id}", "task {id}"));
+        let text = self.s.muted(format!("  {}", parts.join(" · ")));
+        self.print(text);
+    }
 }
 
 /// Hedy with its task events coming here, and Ctrl+C.
@@ -89,10 +461,10 @@ pub fn run_do(
     request: &str,
     plan: Option<bool>,
     model: Option<String>,
-) -> Result<()> {
+) -> Result<Outcome> {
     refuse_in_agent_session()?;
     let project = project_here(hedy, dir)?;
-    let ask = interactive();
+    let terminal = Terminal::open();
     let (hedy, tx, rx) = listen(hedy)?;
     let task = hedy.start_task(NewTask {
         images: Vec::new(),
@@ -114,7 +486,7 @@ pub fn run_do(
         }
         _ => {}
     }
-    follow(&hedy, task, &name, ask, true, tx, rx)
+    follow(&hedy, task, &name, terminal, true, tx, rx)
 }
 
 pub fn run(
@@ -123,16 +495,16 @@ pub fn run(
     flow: &str,
     request: &str,
     model: Option<String>,
-) -> Result<()> {
+) -> Result<Outcome> {
     refuse_in_agent_session()?;
     let project = project_here(hedy, dir)?;
-    let ask = interactive();
+    let mut terminal = Terminal::open();
     let (hedy, tx, rx) = listen(hedy)?;
     // A team's test command runs here only once the user allows it.
     let entry = hedy.flow(Some(&project.path), flow)?;
     for command in &entry.unapproved {
         let shown = clean(command);
-        if !ask {
+        let Some(terminal) = terminal.as_mut() else {
             bail!(
                 "{}",
                 tr!(
@@ -140,10 +512,10 @@ pub fn run(
                     "this team flow runs «{shown}»: allow it with `hedy flow allow \"{shown}\"`"
                 )
             );
-        }
-        let answer = crate::sync::read_line(&tr!(
-            "Este flujo del equipo corre en tu PC, aislado y sin red: {shown}\n¿Lo permites? [s/N] ",
-            "This team flow runs on your PC, isolated and offline: {shown}\nDo you allow it? [y/N] "
+        };
+        let answer = terminal.read_line(&tr!(
+            "Este flujo del equipo corre en tu PC, aislado y sin red: {shown}\n¿Lo permites? [s/N]",
+            "This team flow runs on your PC, isolated and offline: {shown}\nDo you allow it? [y/N]"
         ))?;
         if !yes(&answer) {
             bail!("{}", tr!("no se ejecutó nada", "nothing was run"));
@@ -167,7 +539,7 @@ pub fn run(
         .as_ref()
         .map(|r| r.flow.name.clone())
         .unwrap_or_default();
-    follow(&hedy, task, &name, ask, false, tx, rx)
+    follow(&hedy, task, &name, terminal, false, tx, rx)
 }
 
 /// Prints the task as it goes and asks its questions here until it ends.
@@ -176,34 +548,27 @@ fn follow(
     hedy: &Hedy,
     task: Task,
     name: &str,
-    ask: bool,
+    mut terminal: Option<Terminal>,
     one_ai: bool,
     tx: mpsc::Sender<Signal>,
     rx: mpsc::Receiver<Signal>,
-) -> Result<()> {
-    let s = Style::for_stdout();
-    if ask {
-        // Answers are read on their own thread, so Ctrl+C works mid-question.
-        std::thread::spawn(move || {
-            for line in std::io::stdin().lock().lines() {
-                if tx.send(Signal::Line(line.ok())).is_err() {
-                    return;
-                }
-            }
-            let _ = tx.send(Signal::Line(None));
-        });
-    }
-    println!(
+) -> Result<Outcome> {
+    let mut screen = Screen::new();
+    let s = screen.s;
+    screen.print(format!(
         "{} {}",
         s.bold(clean(name)),
         s.muted(format!("· {}", clean(&task.title)))
-    );
+    ));
     let id = task.id.clone();
     // One question at a time, in the order they came.
     let mut waiting: VecDeque<(Question, String)> = VecDeque::new();
     let mut asking: Option<Question> = None;
     // Whether the run stopped on something to read (no verdict, out of rounds…).
     let mut trouble = false;
+    // Who works now, to name it in a notice.
+    let mut agent = String::new();
+    let mut last_poll = Instant::now();
     let still_open = |question: &Question| match question {
         Question::Permission(request_id) | Question::Plan(request_id) => {
             hedy.is_permission_pending(&id, request_id) || matches!(question, Question::Plan(_))
@@ -212,21 +577,52 @@ fn follow(
             .task(&id)
             .is_ok_and(|t| t.status == TaskStatus::WaitingApproval),
     };
-    let finish = |status: TaskStatus, trouble: bool| {
-        let (mark, done) = match (status, trouble) {
-            (TaskStatus::Review, false) => (
+    let finish = |screen: &mut Screen, status: TaskStatus, trouble: bool| -> Outcome {
+        let report = hedy.task_report(&id).ok();
+        screen.end(report.as_ref());
+        let changed = report.as_ref().and_then(|r| r.files_changed);
+        let ending = report.as_ref().and_then(|r| r.ending);
+        let (mark, done, outcome) = match (status, trouble, ending) {
+            (TaskStatus::Review, false, Some(Ending::Stopped { .. })) => (
+                s.warn("■"),
+                tr!(
+                    "Detenida antes de terminar: la tarea queda para revisar en la app.",
+                    "Stopped before the end: the task stays for review in the app."
+                ),
+                Outcome::Stopped,
+            ),
+            (TaskStatus::Review, false, Some(Ending::Unchanged)) => (
                 s.ok("■"),
                 tr!(
-                    "Listo: revisa los cambios en la app, o con `hedy tasks`.",
-                    "Done: review the changes in the app, or with `hedy tasks`."
+                    "Listo, sin cambios: no tocó ningún archivo.",
+                    "Done, no changes: it did not touch any file."
                 ),
+                Outcome::Done,
             ),
-            (TaskStatus::Review, true) => (
+            (TaskStatus::Review, false, _) => {
+                let done = match changed {
+                    Some(1) => tr!(
+                        "Listo: 1 archivo cambiado; revísalo en la app o con `hedy tasks`.",
+                        "Done: 1 file changed; review it in the app or with `hedy tasks`."
+                    ),
+                    Some(n) if n > 1 => tr!(
+                        "Listo: {n} archivos cambiados; revísalos en la app o con `hedy tasks`.",
+                        "Done: {n} files changed; review them in the app or with `hedy tasks`."
+                    ),
+                    _ => tr!(
+                        "Listo: revisa los cambios en la app, o con `hedy tasks`.",
+                        "Done: review the changes in the app, or with `hedy tasks`."
+                    ),
+                };
+                (s.ok("■"), done, Outcome::Done)
+            }
+            (TaskStatus::Review, true, _) => (
                 s.warn("■"),
                 tr!(
                     "Se detuvo antes de terminar: lee el aviso y revisa los cambios en la app.",
                     "It stopped before the end: read the notice and review the changes in the app."
                 ),
+                Outcome::Failed,
             ),
             _ => (
                 s.warn("■"),
@@ -234,39 +630,58 @@ fn follow(
                     "Se detuvo con un error: míralo en la app.",
                     "It stopped with an error: see it in the app."
                 ),
+                Outcome::Failed,
             ),
         };
-        println!("{mark} {done}");
+        screen.print(format!("{mark} {done}"));
+        screen.counts(report.as_ref(), &id);
+        outcome
+    };
+    // Ctrl+C, Ctrl+D or a closed terminal: the task stops, nothing answered.
+    let stop = |screen: &mut Screen| -> Outcome {
+        let _ = hedy.stop_task(&id);
+        screen.before_question();
+        screen.print(format!(
+            "\n{} {}",
+            s.warn("■"),
+            tr!(
+                "Detenido: la tarea queda para revisar en la app.",
+                "Stopped: the task stays for review in the app."
+            )
+        ));
+        let report = hedy.task_report(&id).ok();
+        screen.counts(report.as_ref(), &id);
+        Outcome::Stopped
     };
     loop {
         if asking.is_none() {
             while let Some((question, text)) = waiting.pop_front() {
                 if still_open(&question) {
-                    print!("{text} ");
-                    let _ = std::io::stdout().flush();
+                    screen.before_question();
+                    if let Some(terminal) = terminal.as_mut() {
+                        terminal.listen(&tx);
+                        terminal.show(&text);
+                    }
                     asking = Some(question);
                     break;
                 }
             }
         }
-        // A task that needs a VPN stops when it goes (docs/decisions.md §63).
-        let _ = hedy.enforce_vpn();
-        match rx.recv_timeout(POLL) {
-            Ok(Signal::Interrupt) => {
-                let _ = hedy.stop_task(&id);
-                let _ = writeln!(
-                    std::io::stdout(),
-                    "\n{} {}",
-                    s.warn("■"),
-                    tr!(
-                        "Detenido: la tarea queda para revisar en la app.",
-                        "Stopped: the task stays for review in the app."
-                    )
-                );
-                return Ok(());
-            }
-            Ok(Signal::Line(line)) => {
-                let line = line.unwrap_or_default();
+        if asking.is_none() {
+            screen.tick();
+        }
+        let wait = if screen.spin { TICK } else { POLL };
+        let signal = rx.recv_timeout(wait);
+        let poll = last_poll.elapsed() >= POLL;
+        if poll {
+            last_poll = Instant::now();
+            // A task that needs a VPN stops when it goes (docs/decisions.md §63).
+            let _ = hedy.enforce_vpn();
+        }
+        match signal {
+            Ok(Signal::Interrupt) | Ok(Signal::Line(None)) => return Ok(stop(&mut screen)),
+            Ok(Signal::Line(Some(line))) => {
+                screen.quiet_since = Instant::now();
                 match asking.take() {
                     Some(Question::Permission(request_id)) => {
                         let decision = if yes(&line) {
@@ -289,15 +704,53 @@ fn follow(
                             (!matches!(feedback.to_lowercase().as_str(), "" | "n" | "no"))
                                 .then_some(feedback);
                         if let Err(e) = hedy.answer_flow_approval(&id, yes(&line), feedback) {
-                            println!("{} {e}", s.warn("!"));
+                            screen.line(format!("{} {e}", s.warn("!")));
                         }
                     }
                     None => {}
                 }
             }
             Ok(Signal::Event(event_id, event)) if event_id == id => match event {
-                AgentEvent::PhaseStarted { agent, .. } if one_ai => {
-                    println!("{} {}", s.ok("▶"), s.muted(clean(&agent)));
+                AgentEvent::PhaseStarted { agent: who, .. } if one_ai => {
+                    agent = clean(&who);
+                    screen.line(format!("{} {}", s.ok("▶"), s.muted(&agent)));
+                }
+                AgentEvent::PhaseStarted { agent: who, .. } => {
+                    agent = clean(&who);
+                    let role = hedy
+                        .task(&id)
+                        .ok()
+                        .and_then(|t| Some(t.flow?.current_role()?.name.clone()))
+                        .unwrap_or_default();
+                    screen.line(format!(
+                        "{} {} {}",
+                        s.ok("▶"),
+                        s.bold(clean(&role)),
+                        s.muted(&agent)
+                    ));
+                }
+                AgentEvent::Message { text } => screen.message(clean_lines(&text)),
+                AgentEvent::ToolStarted { detail, .. } => {
+                    screen.doing = Some(clean(&detail)).filter(|d| !d.is_empty());
+                }
+                AgentEvent::ToolUsed { tool, summary } => {
+                    let verb = match tool.as_str() {
+                        "Read" | "read" => "read".to_owned(),
+                        "Glob" | "LS" | "list" => "list".to_owned(),
+                        "Grep" | "search" => "search".to_owned(),
+                        other => clean(other).to_lowercase(),
+                    };
+                    screen.read(format!("{verb} {}", clean(&summary)));
+                }
+                AgentEvent::FileEdited { path } => {
+                    screen.line(format!("{} {}", s.accent("✎"), clean(&path)));
+                }
+                AgentEvent::CommandRun { command, .. } => {
+                    screen.line(format!("{} {}", s.muted("$"), clean(&command)));
+                }
+                AgentEvent::TestsRun { command, passed } => {
+                    let mark = if passed { s.ok("✓") } else { s.warn("✗") };
+                    screen.line(format!("{mark} tests  {}", s.muted(clean(&command))));
                 }
                 AgentEvent::CheckRan {
                     check,
@@ -306,36 +759,32 @@ fn follow(
                     ..
                 } => {
                     let mark = if passed { s.ok("✓") } else { s.warn("✗") };
-                    println!("{mark} {:<6} {}", clean(&check), s.muted(clean(&command)));
+                    screen.line(format!(
+                        "{mark} {:<6} {}",
+                        clean(&check),
+                        s.muted(clean(&command))
+                    ));
                 }
                 AgentEvent::ChecksSkipped { reason, .. } => {
-                    println!("{} {}", s.warn("!"), clean(&reason));
+                    screen.line(format!("{} {}", s.warn("!"), clean(&reason)));
                 }
                 AgentEvent::ReviewRan { warnings, .. } => {
                     if warnings.is_empty() {
-                        println!(
+                        screen.line(format!(
                             "{} {}",
                             s.ok("✓"),
                             tr!("revisión: no vio errores", "review: it saw no mistakes")
-                        );
+                        ));
                     }
                     for w in warnings {
                         let at = w.line.map_or(w.path.clone(), |n| format!("{}:{n}", w.path));
-                        println!("{} {} {}", s.warn("!"), clean(&at), clean(&w.message));
+                        screen.line(format!(
+                            "{} {} {}",
+                            s.warn("!"),
+                            clean(&at),
+                            clean(&w.message)
+                        ));
                     }
-                }
-                AgentEvent::PhaseStarted { agent, .. } => {
-                    let role = hedy
-                        .task(&id)
-                        .ok()
-                        .and_then(|t| Some(t.flow?.current_role()?.name.clone()))
-                        .unwrap_or_default();
-                    println!(
-                        "{} {} {}",
-                        s.ok("▶"),
-                        s.bold(clean(&role)),
-                        s.muted(clean(&agent))
-                    );
                 }
                 AgentEvent::FlowCheck { what, passed, .. } => {
                     let (mark, word) = if passed {
@@ -343,34 +792,39 @@ fn follow(
                     } else {
                         (s.warn("✗"), tr!("no pasa", "does not pass"))
                     };
-                    println!("{mark} {} {}", clean(&what), s.muted(word));
+                    screen.line(format!("{mark} {} {}", clean(&what), s.muted(word)));
                 }
                 AgentEvent::FlowOutOfRounds { rounds, asked, .. } => {
-                    println!(
+                    screen.line(format!(
                         "{} {}",
                         s.warn("↺"),
                         tr!(
                             "Se acabaron las vueltas ({rounds}). Lo último que se pidió:",
                             "Out of rounds ({rounds}). The last thing asked:"
                         )
-                    );
+                    ));
                     let text: String = asked.chars().take(SHOWN).collect();
-                    println!("{}\n", clean_lines(&text));
+                    screen.line(format!("{}\n", clean_lines(&text)));
                 }
                 AgentEvent::FlowApproval { .. } => {
                     if let Some(last) = hedy.task_board(&id).ok().and_then(|b| b.last().cloned()) {
                         let text: String = last.text.chars().take(SHOWN).collect();
-                        println!("\n{}\n{}\n", s.bold(clean(&last.role)), clean_lines(&text));
+                        screen.line(format!(
+                            "\n{}\n{}\n",
+                            s.bold(clean(&last.role)),
+                            clean_lines(&text)
+                        ));
                     }
-                    if !ask {
-                        println!(
-                            "{}",
+                    if terminal.is_none() {
+                        screen.line(format!(
+                            "{} {}",
+                            s.warn("!"),
                             tr!(
-                                "Espera tu aprobación: respóndela en la app.",
-                                "It waits for your approval: answer it in the app."
+                                "Espera tu aprobación y no hay terminal para preguntarte: respóndela en la app.",
+                                "It waits for your approval and there is no terminal to ask you: answer it in the app."
                             )
-                        );
-                        return Ok(());
+                        ));
+                        return Ok(Outcome::Waiting);
                     }
                     waiting.push_back((
                         Question::Approval,
@@ -384,101 +838,151 @@ fn follow(
                     text,
                     request_id: Some(request_id),
                 } => {
-                    println!("\n{}\n", clean_lines(&text));
-                    if ask {
-                        let question = if one_ai {
-                            tr!(
-                                "Corrige el plan, o Enter para aprobarlo ›",
-                                "Correct the plan, or Enter to approve it ›"
-                            )
-                        } else {
-                            tr!(
-                                "¿Apruebas el plan? [s / escribe qué cambiar]",
-                                "Approve the plan? [y / write what to change]"
-                            )
-                        };
-                        waiting.push_back((Question::Plan(request_id), question));
-                    } else {
+                    screen.line(format!("\n{}\n", clean_lines(&text)));
+                    if terminal.is_none() {
                         // With no one to ask here, the plan waits: never turned down for you.
-                        println!(
-                            "{}",
+                        screen.line(format!(
+                            "{} {}",
+                            s.warn("!"),
                             tr!(
-                                "El plan espera tu OK: respóndelo en la app.",
-                                "The plan waits for your OK: answer it in the app."
+                                "El plan espera tu OK y no hay terminal para preguntarte: respóndelo en la app.",
+                                "The plan waits for your OK and there is no terminal to ask you: answer it in the app."
                             )
-                        );
-                        return Ok(());
+                        ));
+                        return Ok(Outcome::Waiting);
                     }
+                    let question = if one_ai {
+                        tr!(
+                            "Corrige el plan, o Enter para aprobarlo ›",
+                            "Correct the plan, or Enter to approve it ›"
+                        )
+                    } else {
+                        tr!(
+                            "¿Apruebas el plan? [s / escribe qué cambiar]",
+                            "Approve the plan? [y / write what to change]"
+                        )
+                    };
+                    waiting.push_back((Question::Plan(request_id), question));
                 }
                 AgentEvent::PermissionRequest {
                     request_id,
+                    tool,
                     summary,
                     ..
                 } if hedy.is_permission_pending(&id, &request_id) => {
-                    if ask {
-                        let what = clean(&summary);
-                        waiting.push_back((
-                            Question::Permission(request_id),
-                            tr!(
-                                "  Pide: {what} ¿Permitir? [s/N]",
-                                "  Asks: {what} Allow? [y/N]"
-                            ),
-                        ));
+                    let who = if agent.is_empty() {
+                        tr!("La IA", "The AI")
                     } else {
-                        let _ = hedy.answer_permission(&id, &request_id, Decision::Deny);
+                        agent.clone()
+                    };
+                    let what = asked(&tool, &summary);
+                    if terminal.is_none() {
+                        // Never denied for the user: the task stops unanswered.
+                        let _ = hedy.stop_task(&id);
+                        screen.line(format!(
+                            "{} {}",
+                            s.warn("!"),
+                            tr!(
+                                "{who} pidió {what} y no hay terminal para preguntarte: me detuve sin responder. Sigue en la app, o vuelve a correrlo en una terminal.",
+                                "{who} asked {what} and there is no terminal to ask you: stopped without answering. Go on in the app, or run it again in a terminal."
+                            )
+                        ));
+                        let report = hedy.task_report(&id).ok();
+                        screen.counts(report.as_ref(), &id);
+                        return Ok(Outcome::Waiting);
                     }
+                    waiting.push_back((
+                        Question::Permission(request_id),
+                        tr!(
+                            "  {who} pide {what}. ¿Permitir? [s/N]",
+                            "  {who} asks {what}. Allow? [y/N]"
+                        ),
+                    ));
                 }
                 // Answered elsewhere (the app, a rule): no longer asked here.
                 AgentEvent::PermissionResolved { request_id, .. } => {
                     if matches!(&asking, Some(Question::Permission(r) | Question::Plan(r)) if *r == request_id)
                     {
                         asking = None;
-                        println!();
+                        screen.print("");
                     }
                 }
                 AgentEvent::Error { message } => {
                     trouble = true;
-                    println!("{} {}", s.warn("!"), clean(&message));
+                    screen.error = Some(clean_lines(&message));
+                    screen.line(format!("{} {}", s.warn("!"), clean(&message)));
                 }
                 AgentEvent::VpnLost { account } => {
                     trouble = true;
-                    println!(
+                    screen.line(format!(
                         "{} {}",
                         s.warn("!"),
                         tr!(
                             "La VPN se cayó: me detuve sin llamar a {account}. Actívala y sigue con `hedy do`.",
                             "The VPN went down: stopped without calling {account}. Turn it on and go on with `hedy do`."
                         )
-                    );
+                    ));
                 }
                 _ => {}
             },
             Ok(Signal::Updated(updated, status)) if updated == id => match status {
                 TaskStatus::Review | TaskStatus::Failed => {
-                    finish(status, trouble);
-                    return Ok(());
+                    return Ok(finish(&mut screen, status, trouble));
                 }
                 // An approval answered in the app.
                 TaskStatus::Running if matches!(asking, Some(Question::Approval)) => {
                     asking = None;
-                    println!();
+                    screen.print("");
                 }
                 _ => {}
             },
             Ok(_) => {}
             Err(mpsc::RecvTimeoutError::Timeout) => {
-                let Ok(now) = hedy.task(&id) else {
-                    return Ok(());
-                };
-                if now.status.is_closed() {
-                    return Ok(());
+                if !poll {
+                    continue;
                 }
-                if matches!(now.status, TaskStatus::Review | TaskStatus::Failed) {
-                    finish(now.status, trouble);
-                    return Ok(());
+                let Ok(now) = hedy.task(&id) else {
+                    return Ok(Outcome::Failed);
+                };
+                match now.status {
+                    TaskStatus::Accepted => return Ok(Outcome::Done),
+                    TaskStatus::Discarded => return Ok(Outcome::Stopped),
+                    TaskStatus::Review | TaskStatus::Failed => {
+                        return Ok(finish(&mut screen, now.status, trouble));
+                    }
+                    _ => {}
                 }
             }
-            Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(()),
+            Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(Outcome::Failed),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn long_text_wraps_to_the_width_and_says_when_it_was_cut() {
+        assert_eq!(
+            wrap("uno dos tres cuatro", 9, 5),
+            vec!["uno dos", "tres", "cuatro"]
+        );
+        assert_eq!(wrap("a\n\nb\n\n", 10, 5), vec!["a", "", "b"]);
+        assert_eq!(wrap("abcdefghij", 4, 5), vec!["abcd", "efgh", "ij"]);
+        assert_eq!(wrap("a\nb\nc", 10, 2), vec!["a", "b …"]);
+    }
+
+    #[test]
+    fn exit_codes_follow_how_the_task_ended() {
+        let codes = [
+            (Outcome::Done, ExitCode::from(0)),
+            (Outcome::Failed, ExitCode::from(1)),
+            (Outcome::Waiting, ExitCode::from(2)),
+            (Outcome::Stopped, ExitCode::from(130)),
+        ];
+        for (outcome, code) in codes {
+            assert_eq!(outcome.code(), code);
         }
     }
 }
