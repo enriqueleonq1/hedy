@@ -41,10 +41,14 @@ Verified facts live in `docs/decisions.md`; read it before touching adapters.
   `hedy task show|diff [--stat] [--no-pager]|accept [-m …] [--yes]|discard [--yes]|stop [t]`,
   `hedy task say [t] "<text>"` (= `hedy do -c [t] "<text>"`), `hedy task prune [--yes]`
   (copies and branches closed or gone tasks left); `hedy do` in a terminal ends with
-  `[d] diff [a] aceptar [c] seguir [q] salir`
+  single keys `[d] diff · [a] aceptar · [c] seguir · [Q] salir` (Enter: the capital one)
 - A task with one AI and the project's way of working (docs/decisions.md §60), followed in the
   terminal: `hedy do "<request>" [--plan|--direct] [--model M]` (Enter approves its plan, text
-  corrects it); in the app, a project's settings → «Cómo trabaja en este proyecto». For scripts
+  or Ctrl+G corrects it; while it works, what you type is queued for the end of its turn,
+  Shift+Tab cycles this task's mode, Ctrl+G writes in `$EDITOR`; permissions: `[s]` once,
+  `[N]` no (Enter), `[t]` the rest of the task; single keys only with a terminal on stdin and
+  stdout and no `--json`, else answers by lines as before); API-key agents get the task's
+  earlier turns when it goes on from a new process (`-c`, `task say`); in the app, a project's settings → «Cómo trabaja en este proyecto». For scripts
   (also `flow run`, `task say`): `--json` (NDJSON: `started`, the task's events, `ended`),
   `--yes` (plan, permissions, approvals; Hedy's own denials stay), `--permissions
   manual|edits|auto` and `-a <account>` for this task only; no request or `-`: stdin, or the
