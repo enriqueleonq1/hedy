@@ -156,7 +156,9 @@
 .sidebar__item[aria-current="page"] .icon { color: var(--ink); }
 .sidebar__nav { position: relative; }
 
-.sidebar__toggle {
+/* Folds the sidebar into its rail (not the project rows' ▸, `.sidebar__toggle`). */
+.sidebar__collapse {
+  flex: none;
   width: 28px;
   height: 28px;
   display: grid;
@@ -168,11 +170,11 @@
   cursor: pointer;
 }
 
-.sidebar__toggle:hover { background: var(--selection); color: var(--ink); }
+.sidebar__collapse:hover { background: var(--selection); color: var(--ink); }
 
 .sidebar--rail { padding: 10px 8px 14px; gap: 14px; align-items: center; overflow-x: hidden; }
 .sidebar--rail .sidebar__top { flex-direction: column; }
-.sidebar--rail .sidebar__toggle { width: 44px; height: 32px; }
+.sidebar--rail .sidebar__collapse { width: 44px; height: 32px; }
 .sidebar--rail .sidebar__search { width: 44px; justify-content: center; padding: 0; }
 .sidebar--rail .sidebar__group,
 .sidebar--rail .sidebar__foot { width: 100%; justify-items: center; }
@@ -231,18 +233,22 @@
 
 /* A row with its own actions. They show on the row the keyboard or the
    pointer is on, so the list reads as a list, not a wall of buttons. */
+.board__list { container-type: inline-size; }
+
 .board-item {
+  --row-bg: var(--panel);
   position: relative;
   display: grid;
+  background: var(--row-bg);
 }
 
-.board-item:hover { background: var(--panel-2); }
+.board-item:hover { --row-bg: var(--panel-2); }
+.board-entry--selected > .board-item { --row-bg: var(--selection); }
 .board-item > .board-row { background: none; }
 .board-item--needs > .board-row { --state: var(--warning); }
 .board-item--blocked > .board-row { --state: var(--warning); }
 .board-item--proposal > .board-row { --state: var(--accent); }
 .board-item__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: 0 var(--space-4) 12px 36px; }
-.board-entry:not(.board-entry--selected):not(:hover):not(:focus-within) .board-item__actions { opacity: 0; }
 .board-item__plan {
   grid-column: 1 / -1;
   margin: 0 var(--space-4) 12px 36px;
@@ -254,12 +260,37 @@
   color: var(--ink);
   white-space: pre-wrap;
 }
-/* On wide enough rows the buttons sit at the row's end, next to its two lines. */
-@media (min-width: 700px) {
-  .board-item { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-  .board-item > .board-row { padding-right: var(--space-3); }
-  .board-item__actions { flex-wrap: nowrap; padding: 8px var(--space-4) 8px 0; }
+/* On wide enough lists the buttons float over the row's end, only on the row
+   the pointer or the keyboard is on: the title and its line keep the full width. */
+@container (min-width: 560px) {
+  .board-item__actions {
+    position: absolute;
+    inset: 0 0 0 auto;
+    flex-wrap: nowrap;
+    padding: 0 var(--space-4) 0 40px;
+    background: linear-gradient(to right, transparent, var(--row-bg) 32px);
+  }
+  /* A plan open under the row: the buttons stay by the row, not over the plan. */
+  .board-item:has(> .board-item__plan) > .board-item__actions { bottom: auto; height: 64px; }
   .board-item__actions .board-item__what { flex: 0 1 auto; max-width: 220px; }
+  .board-entry:not(.board-entry--selected):not(:hover):not(:focus-within) .board-item__actions { opacity: 0; visibility: hidden; }
+}
+
+/* The fields under a title, split by a "·" drawn before each. The line is
+   shifted left by one separator and clipped there, so a line that wraps never
+   starts with a dangling dot. A margin, not a padding, so a field with its
+   own edge (a status pill) keeps it. */
+.board-row__meta { gap: 2px 0; margin-left: -1em; clip-path: inset(0 0 0 1em); }
+.board-row__meta > :not(.sr-only) { position: relative; margin-left: 1em; }
+.board-row__meta > :not(.sr-only)::before {
+  content: "·" / "";
+  position: absolute;
+  inset: 0 auto 0 -1em;
+  width: 1em;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-weight: 400;
 }
 
 .board-item__what { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: var(--text-mono); color: var(--muted); }
@@ -364,3 +395,21 @@
 @media (prefers-reduced-motion: reduce) {
   .plan-figure--busy { animation: none; opacity: 0.7; }
 }
+
+/* ---------------------------------------------------------------- toasts */
+
+/* Top center, dropping in: the bottom right holds the composer's send button
+   and the panels' controls, which a toast must not cover. */
+.toasts {
+  top: 12px;
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  width: max-content;
+  max-width: min(480px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  justify-items: center;
+}
+.toast { align-items: center; animation-name: toast-drop; }
+.toast__text { min-width: 0; overflow-wrap: anywhere; }
+@keyframes toast-drop { from { opacity: 0; transform: translateY(-6px); } }

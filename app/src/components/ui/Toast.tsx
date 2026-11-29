@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useT } from "../../i18n";
 
@@ -23,6 +23,7 @@ interface ToastItem {
   kind: ToastKind;
   text: string;
   actions: ToastAction[];
+  durationMs: number;
 }
 
 interface ToastApi {
@@ -34,22 +35,17 @@ const ToastContext = createContext<ToastApi | null>(null);
 const DURATION_MS = 6000;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const t = useT();
   const [items, setItems] = useState<ToastItem[]>([]);
 
   const dismiss = useCallback((id: number) => {
     setItems((all) => all.filter((item) => item.id !== id));
   }, []);
 
-  const push = useCallback(
-    (kind: ToastKind, text: string, options?: ToastOptions) => {
-      const id = Date.now() + Math.random();
-      const actions = [...(options?.actions ?? []), ...(options?.action ? [options.action] : [])];
-      setItems((all) => [...all, { id, kind, text, actions }]);
-      setTimeout(() => dismiss(id), options?.durationMs ?? DURATION_MS);
-    },
-    [dismiss],
-  );
+  const push = useCallback((kind: ToastKind, text: string, options?: ToastOptions) => {
+    const id = Date.now() + Math.random();
+    const actions = [...(options?.actions ?? []), ...(options?.action ? [options.action] : [])];
+    setItems((all) => [...all, { id, kind, text, actions, durationMs: options?.durationMs ?? DURATION_MS }]);
+  }, []);
 
   const api = useMemo<ToastApi>(
     () => ({ info: (text, options) => push("info", text, options), error: (text) => push("error", text) }),
@@ -59,29 +55,61 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
+      {/* Top center, over the screen's title line: never over a composer, a send button or the sidebar's foot. */}
       <div className="toasts" role="status" aria-live="polite">
         {items.map((item) => (
-          <div key={item.id} className={`toast toast--${item.kind}`}>
-            <span>{item.text}</span>
-            {item.actions.map((action) => (
-              <button
-                key={action.label}
-                className="toast__action"
-                onClick={() => {
-                  dismiss(item.id);
-                  action.onClick();
-                }}
-              >
-                {action.label}
-              </button>
-            ))}
-            <button className="toast__close" aria-label={t("shell.dismiss")} onClick={() => dismiss(item.id)}>
-              ×
-            </button>
-          </div>
+          <Toast key={item.id} item={item} onDismiss={() => dismiss(item.id)} />
         ))}
       </div>
     </ToastContext.Provider>
+  );
+}
+
+/**
+ * One toast. It waits while the pointer is on it or the keyboard is in it
+ * (time to read it or reach "Deshacer"), then gets its full time again.
+ */
+function Toast({ item, onDismiss }: { item: ToastItem; onDismiss: () => void }) {
+  const t = useT();
+  const [held, setHeld] = useState({ hover: false, focus: false });
+  const paused = held.hover || held.focus;
+  const close = useRef(onDismiss);
+  useEffect(() => {
+    close.current = onDismiss;
+  }, [onDismiss]);
+  useEffect(() => {
+    if (paused) return;
+    const timer = setTimeout(() => close.current(), item.durationMs);
+    return () => clearTimeout(timer);
+  }, [paused, item.durationMs]);
+
+  return (
+    <div
+      className={`toast toast--${item.kind}`}
+      onMouseEnter={() => setHeld((h) => ({ ...h, hover: true }))}
+      onMouseLeave={() => setHeld((h) => ({ ...h, hover: false }))}
+      onFocus={() => setHeld((h) => ({ ...h, focus: true }))}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHeld((h) => ({ ...h, focus: false }));
+      }}
+    >
+      <span className="toast__text">{item.text}</span>
+      {item.actions.map((action) => (
+        <button
+          key={action.label}
+          className="toast__action"
+          onClick={() => {
+            onDismiss();
+            action.onClick();
+          }}
+        >
+          {action.label}
+        </button>
+      ))}
+      <button className="toast__close" aria-label={t("shell.dismiss")} onClick={onDismiss}>
+        ×
+      </button>
+    </div>
   );
 }
 

@@ -29,10 +29,9 @@ import {
   windowText,
 } from "./planUsage";
 import { Meter } from "./ui/Meter";
-import { timeAgo } from "../format";
+import { formatPercent, timeAgo } from "../format";
 import { projectColor } from "./projects";
 import { useTerminals } from "./Terminal/TerminalProvider";
-import { Button } from "./ui/Button";
 
 /** Ajustes' sections (`#settings/<section>`). */
 export type SettingsSection = "general" | "accounts" | "appearance" | "saving" | "templates" | "sync" | "teams" | "advanced";
@@ -196,7 +195,7 @@ export function Sidebar({
         </button>
         <button
           type="button"
-          className="sidebar__toggle"
+          className="sidebar__collapse"
           aria-expanded={!rail}
           aria-controls="sidebar"
           aria-label={rail ? t("shell.sidebar.expand") : t("shell.sidebar.collapse")}
@@ -267,6 +266,8 @@ export function Sidebar({
         </button>
       </nav>
 
+      {/* With no account and no project there is nothing to list yet: the foot offers the first step. */}
+      {(overview.accounts.length > 0 || overview.projects.length > 0) && (
       <section className="sidebar__group">
         <div className={rail ? "sr-only" : "sidebar__head"}>
           <h2 className="sidebar__title">{t("common.projects")}</h2>
@@ -276,18 +277,14 @@ export function Sidebar({
             </MenuButton>
           )}
         </div>
-        {/* No projects yet: the next step right there (with no account, the foot offers that first). */}
+        {/* No projects yet: say so; the heading's + creates one (folded, a button of its own). */}
         {overview.projects.length === 0 &&
-          (overview.accounts.length === 0 ? (
-            !rail && <p className="hint sidebar__empty">{t("shell.noProjects")}</p>
+          (rail ? (
+            <button type="button" className="sidebar__item" {...named(t("create.newProject"))} onClick={() => create.newProject()}>
+              <PlusIcon />
+            </button>
           ) : (
-            <>
-              {!rail && <p className="hint sidebar__empty">{t("shell.noProjects")}</p>}
-              <button type="button" className="sidebar__item" {...named(t("create.newProject"))} onClick={() => create.newProject()}>
-                <PlusIcon />
-                <span className="sidebar__name">{t("create.newProject")}</span>
-              </button>
-            </>
+            <p className="hint sidebar__empty">{t("shell.noProjects")}</p>
           ))}
         <ul className="sidebar__list">
           {overview.projects.map((p) => {
@@ -367,6 +364,7 @@ export function Sidebar({
           })}
         </ul>
       </section>
+      )}
 
       {overview.accounts.length > 0 && (
         <section className="sidebar__group">
@@ -435,12 +433,16 @@ export function Sidebar({
       <span className="spacer" />
       <div className="sidebar__foot">
         {overview.accounts.length === 0 ? (
-          !rail && (
-            // Quiet: Inicio has the one primary "Agregar mi primera cuenta".
-            <Button small variant="ghost" onClick={() => onNavigate({ screen: "accounts" })}>
-              {t("common.addAccount")}
-            </Button>
-          )
+          // A row like its neighbors: Inicio has the one primary "Agregar mi primera cuenta".
+          <button
+            type="button"
+            className="sidebar__item"
+            {...named(t("common.addAccount"))}
+            onClick={() => onNavigate({ screen: "accounts" })}
+          >
+            <PlusIcon />
+            <span className="sidebar__name">{t("common.addAccount")}</span>
+          </button>
         ) : (
           account && <AccountUsage account={account} rail={rail} busy={planBusy.has(account.id)} now={now} language={language} onOpen={() => onNavigate({ screen: "accounts", account: account.id })} />
         )}
@@ -512,7 +514,7 @@ function AccountUsage({
   const plan = account.usage.plan.usage;
   const windows = plan ? sharedWindows(plan).slice(0, 2) : [];
   const windowTitle = (w: UsageWindow) =>
-    [windowLabel(w, t), `${Math.round(w.percent)}%`, resetLabel(w, t, language, now * 1000)].filter(Boolean).join(" · ");
+    [windowLabel(w, t), formatPercent(w.percent, language), resetLabel(w, t, language, now * 1000)].filter(Boolean).join(" · ");
   const checkedAt = plan?.checkedAt;
   const age = checkedAt == null ? null : t("shell.usage.updated", { when: timeAgo(checkedAt, t, now) });
   const title =
@@ -534,7 +536,7 @@ function AccountUsage({
         {/* The figure goes on each row; folded, the one closest to its limit. */}
         {percent !== null && (rail || windows.length === 0) && (
           <span className={["sidebar__usage-pct", levelClass(percent), busy && "plan-figure--busy"].filter(Boolean).join(" ")}>
-            {Math.round(percent)}%
+            {formatPercent(percent, language)}
           </span>
         )}
       </span>
@@ -545,7 +547,7 @@ function AccountUsage({
               <span className="sidebar__usage-label">{compactLabel(w, t)}</span>
               <Meter percent={w.percent} label={windowText(w, t)} />
               <span className={["sidebar__usage-pct", levelClass(w.percent), busy && "plan-figure--busy"].filter(Boolean).join(" ")}>
-                {Math.round(w.percent)}%
+                {formatPercent(w.percent, language)}
               </span>
             </span>
           ))}

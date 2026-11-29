@@ -10,6 +10,20 @@ export function formatTokens(tokens: number): string {
   return `${tokens}`;
 }
 
+/** Latin American Spanish writes "83%", like English (Spain's "83 %" is not ours). */
+const PERCENT_LOCALE: Record<Language, string> = { es: "es-419", en: "en" };
+const percentFormats = new Map<Language, Intl.NumberFormat>();
+
+/** "83%" from 83 (0–100), rounded to a whole number, in the language's own way. */
+export function formatPercent(percent: number, language: Language): string {
+  let format = percentFormats.get(language);
+  if (!format) {
+    format = new Intl.NumberFormat(PERCENT_LOCALE[language], { style: "percent", maximumFractionDigits: 0 });
+    percentFormats.set(language, format);
+  }
+  return format.format(Math.round(percent) / 100);
+}
+
 /** "$3,10" in Spanish, "$3.10" in English; "—" when the cost is unknown. */
 export function formatUsd(cost: number | null, language: Language): string {
   if (cost === null) return "—";

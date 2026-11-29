@@ -1,8 +1,9 @@
 // Fuzzy matching for the command palette.
 //
 // `fuzzyScore` ranks commands: every word of the query must match, as a
-// substring (best at the start of a word) or, failing that, as letters in
-// order. `fuzzyMatch` and `fuzzyPath` also say which characters matched (to
+// substring (best at the start of a word), as the words' initials or, failing
+// that, as letters in order close together (never scattered over the label).
+// `fuzzyMatch` and `fuzzyPath` also say which characters matched (to
 // highlight them) and rank like VS Code's quick open: a match in the file name
 // beats one spread over the path, consecutive letters and starts of words
 // (`/`, `_`, `-`, `.`, camelCase) count more, gaps count less. Accents and case
@@ -25,24 +26,49 @@ export function foldEach(text: string): string {
   return out;
 }
 
+/** The first letter of each word ("nueva tarea en hedy" → "nteh"). */
+function initials(text: string): string {
+  let out = "";
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i] ?? "";
+    if (/[a-z0-9]/.test(ch) && (i === 0 || !/[a-z0-9]/.test(text[i - 1] ?? ""))) out += ch;
+  }
+  return out;
+}
+
+/**
+ * The tightest run of `word`'s letters in order in `text`: where it starts and
+ * how many letters it skips. `null` when they are not all there.
+ */
+function tightest(word: string, text: string): { start: number; gaps: number } | null {
+  let best: { start: number; gaps: number } | null = null;
+  for (let start = text.indexOf(word.charAt(0)); start >= 0; start = text.indexOf(word.charAt(0), start + 1)) {
+    let pos = start;
+    let gaps = 0;
+    for (let i = 1; i < word.length && pos >= 0; i++) {
+      const next = text.indexOf(word.charAt(i), pos + 1);
+      if (next >= 0) gaps += next - pos - 1;
+      pos = next;
+    }
+    if (pos < 0) break;
+    if (!best || gaps < best.gaps) best = { start, gaps };
+  }
+  return best;
+}
+
 function wordScore(word: string, text: string): number | null {
   const at = text.indexOf(word);
   if (at >= 0) {
     const boundary = at === 0 || !/[a-z0-9]/.test(text[at - 1] ?? "");
     return 100 + (boundary ? 50 : 0) - Math.min(at, 40) * 0.5;
   }
-  // Letters in order: fewer gaps and an earlier start score higher.
-  let pos = -1;
-  let start = -1;
-  let gaps = 0;
-  for (const ch of word) {
-    const next = text.indexOf(ch, pos + 1);
-    if (next < 0) return null;
-    if (start < 0) start = next;
-    else gaps += next - pos - 1;
-    pos = next;
-  }
-  return Math.max(1, 60 - gaps * 2 - Math.min(start, 40) * 0.5);
+  // The words' initials ("nt" → "Nueva tarea").
+  if (word.length > 1 && initials(text).includes(word)) return 80;
+  // Letters in order only when close together (a typo, a letter left out):
+  // letters picked here and there across the label are not a match.
+  const run = tightest(word, text);
+  if (!run || run.gaps > Math.max(2, word.length)) return null;
+  return Math.max(1, 60 - run.gaps * 2 - Math.min(run.start, 40) * 0.5);
 }
 
 /** Higher is better; `null` when the query does not match. An empty query matches everything with 0. */
@@ -219,6 +245,17 @@ export function fuzzyMatch(query: string, text: string | Prepared): FuzzyMatch |
     positions = merge(positions, found);
   }
   return { score, positions };
+}
+
+/**
+ * The hits worth marking in a command's label: runs of two or more letters and
+ * starts of words. A lone letter in the middle of a word is noise to the eye.
+ */
+export function readableHits(text: string, positions: number[] | undefined): number[] | undefined {
+  if (!positions?.length) return undefined;
+  const set = new Set(positions);
+  const kept = positions.filter((p) => set.has(p - 1) || set.has(p + 1) || wordStart(text, p));
+  return kept.length ? kept : undefined;
 }
 
 /**

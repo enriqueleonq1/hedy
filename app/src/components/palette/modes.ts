@@ -52,12 +52,14 @@ export function splitFileLine(query: string): { query: string; line: number | nu
   return { query: m[1], line: line >= 1 ? line : null };
 }
 
-/** The clickable chips at the top, in order. */
+/** The clickable chips at the top, in order: every mode with its prefix, the palette's one legend. */
 export const CHIPS: { mode: Mode; label: MessageKey }[] = [
   { mode: "files", label: "palette.mode.files" },
   { mode: "commands", label: "palette.mode.commands" },
+  { mode: "line", label: "palette.mode.line" },
   { mode: "symbols", label: "palette.mode.symbols" },
   { mode: "text", label: "palette.mode.text" },
+  { mode: "help", label: "palette.mode.help" },
 ];
 
 /** The rows of `?`, in order: each mode, how to reach it and what it does. */

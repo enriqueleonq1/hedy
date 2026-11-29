@@ -30,11 +30,12 @@ import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Meter, meterLevel } from "../../components/ui/Meter";
 import { rovingKeyDown } from "../../components/ui/roving";
+import { SearchIcon } from "../../components/ui/icons";
 import { Select } from "../../components/ui/Select";
 import { StatusPill } from "../../components/ui/StatusPill";
 import { useToast } from "../../components/ui/Toast";
 import { taskState } from "../../tasks/state";
-import { formatTokens, formatUsd, timeAgo } from "../../format";
+import { formatPercent, formatTokens, formatUsd, timeAgo } from "../../format";
 import {
   useLanguage,
   useT,
@@ -63,7 +64,7 @@ type Filter = "needs" | "working" | "ready" | "history";
 const HISTORY_PAGE = 30;
 
 /** One sentence under the greeting: what waits, and the plan closest to its limit. */
-function summary(waiting: number, accounts: Account[], t: Translate): string {
+function summary(waiting: number, accounts: Account[], t: Translate, language: Language): string {
   const read = accounts
     .map((account) => ({ account, w: headlineWindow(account) }))
     .filter((x): x is { account: Account; w: UsageWindow } => x.w !== null)
@@ -76,7 +77,7 @@ function summary(waiting: number, accounts: Account[], t: Translate): string {
         ? t("home.summary.one")
         : t("home.summary.many", { n: waiting });
   if (!high) return first;
-  return `${first} ${t("home.summary.plan", { name: high.account.name, percent: Math.round(high.w.percent), label: windowLabel(high.w, t).toLowerCase() })}`;
+  return `${first} ${t("home.summary.plan", { name: high.account.name, percent: formatPercent(high.w.percent, language), label: windowLabel(high.w, t).toLowerCase() })}`;
 }
 
 /** Hedy's one-liner about the week: tokens, the API keys' estimated cost (if any) and the busiest project. */
@@ -121,6 +122,7 @@ export function HomeScreen({
   onOpenTask: (project: string, taskId: string) => void;
 }) {
   const t = useT();
+  const language = useLanguage();
   const create = useCreate();
   const board = useActivity();
   const inbox = useInbox();
@@ -209,10 +211,10 @@ export function HomeScreen({
         <div>
           <h1>{greeting}</h1>
           {hasAccounts && known && (
-            <p className="muted">{summary(inbox.count, overview.accounts, t)}</p>
+            <p className="muted">{summary(inbox.count, overview.accounts, t, language)}</p>
           )}
         </div>
-        {hasAccounts && (
+        {hasAccounts && (latest || current) && (
           <div className="home__actions">
             {latest && (
               <Button
@@ -226,7 +228,8 @@ export function HomeScreen({
                 })}
               </Button>
             )}
-            {current ? (
+            {/* No project yet: the two ways to start, just below, are the next step. */}
+            {current && (
               <Button
                 variant="primary"
                 onClick={() =>
@@ -238,10 +241,6 @@ export function HomeScreen({
                 }
               >
                 {t("home.newTask")}
-              </Button>
-            ) : (
-              <Button variant="primary" onClick={() => create.newProject()}>
-                {t("create.newProject")}
               </Button>
             )}
           </div>
@@ -318,6 +317,7 @@ export function HomeScreen({
                   </button>
                 ))}
               </div>
+              {/* Hedy's own list, drawn as one more pill. */}
               {overview.projects.length > 1 && (
                 <Select
                   variant="pill"
@@ -330,14 +330,16 @@ export function HomeScreen({
                   ]}
                 />
               )}
-              <input
-                type="search"
-                className="home__search"
-                aria-label={t("home.search")}
-                placeholder={t("home.search")}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
+              <label className="home__search">
+                <SearchIcon />
+                <input
+                  type="search"
+                  aria-label={t("home.search")}
+                  placeholder={t("home.searchShort")}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </label>
             </div>
 
             {board.isError && filter !== "history" && (
@@ -349,6 +351,7 @@ export function HomeScreen({
                 onRetry={() => void board.refetch()}
               />
             )}
+            {board.isPending && filter !== "history" && <BoardLoading retrying={board.failureCount > 0} />}
 
             {filter === "needs" &&
               !board.isError &&
@@ -427,36 +430,9 @@ export function HomeScreen({
             {filter !== "history" && keys.length > 0 && <KeysHint />}
           </div>
 
+          {/* What is running lives in its own filter, with its count: the side keeps to the plans. */}
           <aside className="home__side" aria-label={t("home.side")}>
             <Plans overview={overview} onNavigate={onNavigate} />
-            {working.length > 0 && filter !== "working" && (
-              <section className="home-card">
-                <h2>{t("home.filter.working")}</h2>
-                <ul className="home-card__list">
-                  {working.slice(0, 4).map((item) => (
-                    <li key={item.task.id}>
-                      <button
-                        type="button"
-                        className="home-mini"
-                        onClick={() =>
-                          onOpenTask(item.task.project, item.task.id)
-                        }
-                      >
-                        <span className="dot dot--activity" aria-hidden />
-                        <span className="home-mini__text">
-                          <span className="home-mini__title">
-                            {item.task.title}
-                          </span>
-                          <span className="muted small">
-                            {item.projectName}
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
           </aside>
         </div>
       )}
@@ -568,7 +544,6 @@ function InboxRow({
               <span aria-hidden>◆</span>
               {t(sync ? "home.sync.kind" : "home.team.kind")}
             </span>
-            <span aria-hidden>·</span>
             <span>{meta}</span>
           </span>
         </button>
@@ -650,6 +625,28 @@ function ConflictChoices({ conflict, status }: { conflict: SyncConflict; status:
   );
 }
 
+/**
+ * Still reading the board: rows' outlines, so the screen never sits blank;
+ * after a failed try, it says it is trying again (before the error, if any).
+ */
+function BoardLoading({ retrying }: { retrying: boolean }) {
+  const t = useT();
+  return (
+    <div className="board-loading" aria-busy="true">
+      <p className="sr-only">{t("home.loading")}</p>
+      <ul className="board__list" aria-hidden>
+        {[0, 1, 2].map((i) => (
+          <li key={i} className="board-loading__row">
+            <span className="board-loading__line" />
+            <span className="board-loading__line board-loading__line--short" />
+          </li>
+        ))}
+      </ul>
+      {retrying && <p className="hint">{t("home.retrying")}</p>}
+    </div>
+  );
+}
+
 function Empty({
   color,
   title,
@@ -724,7 +721,7 @@ function History({
   }
   if (all.length === 0) {
     // Still reading: not "empty" yet.
-    if (lists.some((q) => q.isPending)) return null;
+    if (lists.some((q) => q.isPending)) return <BoardLoading retrying={lists.some((q) => q.failureCount > 0)} />;
     // Filtered to nothing: no next step to offer but clearing the filters.
     if (project || words) return <p className="empty">{t("home.history.empty")}</p>;
     const first = overview.projects[0];
@@ -755,9 +752,7 @@ function History({
               <span className="board-row__title">{task.title}</span>
               <span className="board-row__meta">
                 <StatusPill state={taskState(task, byId.get(task.id))} task={task} />
-                <span aria-hidden>·</span>
                 <span className="board-row__project">{name(task.project)}</span>
-                <span aria-hidden>·</span>
                 <span>{timeAgo(task.createdAt, t, now)}</span>
               </span>
             </button>
@@ -849,14 +844,14 @@ function Plans({
                     <span
                       className={`plan-row__pct plan-row__pct--${meterLevel(w.percent)}`}
                     >
-                      {Math.round(w.percent)} %
+                      {formatPercent(w.percent, language)}
                     </span>
                   )}
                 </span>
                 {w && (
                   <Meter
                     percent={w.percent}
-                    label={`${account.name}: ${windowLabel(w, t)} ${Math.round(w.percent)} %`}
+                    label={`${account.name}: ${windowLabel(w, t)} ${formatPercent(w.percent, language)}`}
                   />
                 )}
                 <span className="muted small">{detail}</span>

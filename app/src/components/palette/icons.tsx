@@ -72,6 +72,34 @@ export function CommandIcon() {
   );
 }
 
+/** An inbox tray: something waits for the user. */
+export function PendingIcon() {
+  return (
+    <svg {...common} className="icon">
+      <path d="M4 13.5 6.5 5.5h11l2.5 8v5h-16z" />
+      <path d="M4 13.5h4.5l1 2h5l1-2H20" />
+    </svg>
+  );
+}
+
+/** →: a place to go. */
+export function GoIcon() {
+  return (
+    <svg {...common} className="icon">
+      <path d="M5 12h13M13 7l5 5-5 5" />
+    </svg>
+  );
+}
+
+/** A speech bubble: a conversation, or a question to ask. */
+export function ChatIcon() {
+  return (
+    <svg {...common} className="icon">
+      <path d="M5 5.5h14v10H11l-4 3.5v-3.5H5z" />
+    </svg>
+  );
+}
+
 /** A symbol of the outline, by kind: ƒ for functions, a box for types, # for headings. */
 export function SymbolIcon({ kind }: { kind: string }) {
   if (kind === "heading") {

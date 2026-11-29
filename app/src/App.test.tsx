@@ -21,7 +21,7 @@ describe("Inicio", () => {
     // The sync conflict, the team's suggestions and the five proposals: seven things.
     expect(
       await screen.findByText(
-        "7 cosas te esperan; las puedes responder aquí mismo. Claude personal ya va en el 83 % (esta semana).",
+        "7 cosas te esperan; las puedes responder aquí mismo. Claude personal ya va en el 83% (esta semana).",
       ),
     ).toBeInTheDocument();
     // The week of sample usage: 166k tokens in hedy and 50k in tienda, all on
@@ -58,16 +58,16 @@ describe("Inicio", () => {
     const { user } = renderApp();
     const plans = await screen.findByRole("region", { name: "Tus planes" });
     const work = within(plans).getByRole("button", { name: /^Claude trabajo/ });
-    expect(within(work).getByRole("meter", { name: "Claude trabajo: Sesión actual (5 h) 34 %" })).toHaveAttribute(
+    expect(within(work).getByRole("meter", { name: "Claude trabajo: Sesión actual (5 h) 34%" })).toHaveAttribute(
       "aria-valuenow",
       "34",
     );
     expect(work).toHaveTextContent(/Sesión actual \(5 h\) · Se renueva (hoy|mañana|el .+) a las .+$/);
     // Near its limit: the figure and the meter warn.
     const personal = within(plans).getByRole("button", { name: /^Claude personal/ });
-    const meter = within(personal).getByRole("meter", { name: "Claude personal: Esta semana 83 %" });
+    const meter = within(personal).getByRole("meter", { name: "Claude personal: Esta semana 83%" });
     expect(meter).toHaveClass("meter--warn");
-    expect(within(personal).getByText("83 %")).toHaveClass("plan-row__pct--warn");
+    expect(within(personal).getByText("83%")).toHaveClass("plan-row__pct--warn");
     // No rings any more, and no empty meter: a plan that could not be read says so, an API key pays as it goes.
     expect(plans.querySelector(".rings")).toBeNull();
     const chatgpt = within(plans).getByRole("button", { name: /^ChatGPT/ });
@@ -103,9 +103,9 @@ describe("Inicio", () => {
     expect(within(ready).getByRole("button", { name: "Revisar cambios" })).toBeInTheDocument();
     expect(within(ready).getByText("¿Qué diferencia hay entre OAuth y OpenID Connect?")).toBeInTheDocument();
 
-    // On the side, what is running.
-    const side = screen.getByRole("complementary", { name: "Tus planes y lo que está en marcha" });
-    expect(within(side).getByRole("button", { name: /Revisa los tests del carrito/ })).toBeInTheDocument();
+    // On the side, only the plans: what is running is its own filter, said once.
+    const side = screen.getByRole("complementary", { name: "Tus planes" });
+    expect(within(side).queryByRole("button", { name: /Revisa los tests del carrito/ })).not.toBeInTheDocument();
 
     // The one sync conflict is chosen on its row; its title, like the team's, opens Settings.
     const sync = within(needs).getByRole("group", { name: "Elige qué versión se queda" });
@@ -173,7 +173,9 @@ describe("Inicio", () => {
     expect(screen.getByText("Conecta una cuenta para empezar")).toBeInTheDocument();
     expect(screen.getByText(/Hedy nunca ve tus credenciales\.$/)).toBeInTheDocument();
     expect(add).toHaveClass("btn--primary");
-    expect(screen.getByRole("button", { name: "Agregar cuenta" })).toHaveClass("btn--ghost");
+    expect(screen.getByRole("button", { name: "Agregar cuenta" })).toHaveClass("sidebar__item");
+    // Nothing to list yet: no empty "Proyectos" heading in the sidebar.
+    expect(screen.queryByRole("heading", { name: "Proyectos" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Tus planes" })).not.toBeInTheDocument();
     expect(screen.queryByRole("radiogroup", { name: "Mostrar" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Nueva tarea" })).not.toBeInTheDocument();
@@ -188,12 +190,12 @@ describe("Inicio", () => {
     await screen.findByRole("heading", { level: 1, name: "¡Hola, Alex!" });
     expect(screen.getByRole("button", { name: /^Nuevo proyecto.*Una carpeta nueva, lista para trabajar$/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Abrir carpeta….*Un proyecto que ya tienes en tu equipo$/ })).toBeInTheDocument();
-    // The header's primary action creates a project instead of a task.
-    expect(within(screen.getByRole("main")).getByRole("button", { name: "Nuevo proyecto" })).toHaveClass("btn--primary");
-    // The sidebar's empty list says what to do next too.
+    // Those two are the next step: "Nuevo proyecto" is said once on the screen.
+    expect(within(screen.getByRole("main")).getAllByRole("button", { name: /^Nuevo proyecto/ })).toHaveLength(1);
+    // The sidebar's empty list says so; its heading's + adds one.
     const sidebar = screen.getByRole("complementary", { name: "Navegación" });
     expect(within(sidebar).getByText("Sin proyectos todavía.")).toBeInTheDocument();
-    expect(within(sidebar).getByRole("button", { name: "Nuevo proyecto" })).toBeInTheDocument();
+    expect(within(sidebar).getByRole("button", { name: "Agregar un proyecto" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Nueva tarea" })).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Tus planes" })).toBeInTheDocument();
   });
