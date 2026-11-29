@@ -287,6 +287,8 @@ struct Screen {
     held: Option<String>,
     /// The last error shown, not repeated as the agent's last words.
     error: Option<String>,
+    /// The last message shown, not repeated as the agent's last words.
+    shown_message: Option<String>,
     width: usize,
 }
 
@@ -304,6 +306,7 @@ impl Screen {
             hidden_reads: 0,
             held: None,
             error: None,
+            shown_message: None,
             width: width(),
         }
     }
@@ -337,6 +340,7 @@ impl Screen {
     }
 
     fn message_lines(&mut self, text: &str, max: usize) {
+        self.shown_message = Some(clean_lines(text));
         let width = self.width.saturating_sub(2);
         for line in wrap(text, width, max) {
             let line = self.s.muted(format!("  {line}"));
@@ -408,7 +412,10 @@ impl Screen {
         let summary = report
             .and_then(|r| r.summary.clone())
             .or(held.clone())
-            .filter(|text| Some(clean_lines(text)) != self.error);
+            .filter(|text| {
+                let text = Some(clean_lines(text));
+                text != self.error && text != self.shown_message
+            });
         if let Some(held) = held.filter(|h| Some(h) != summary.as_ref()) {
             self.message_lines(&held, MESSAGE_LINES);
         }
@@ -740,7 +747,9 @@ fn follow(
                         "Grep" | "search" => "search".to_owned(),
                         other => clean(other).to_lowercase(),
                     };
-                    screen.read(format!("{verb} {}", clean(&summary)));
+                    // The task's own folder comes as an empty path.
+                    let what = Some(clean(&summary)).filter(|w| !w.is_empty());
+                    screen.read(format!("{verb} {}", what.as_deref().unwrap_or(".")));
                 }
                 AgentEvent::FileEdited { path } => {
                     screen.line(format!("{} {}", s.accent("✎"), clean(&path)));
