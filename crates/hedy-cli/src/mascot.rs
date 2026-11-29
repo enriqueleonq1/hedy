@@ -84,10 +84,10 @@ fn color(pixel: u8) -> Option<Color> {
     }
 }
 
-/// The blob as lines of text, `WIDTH` cells wide. Empty when colors are off:
-/// without colors it would be a block of noise.
+/// The blob as lines of text, `WIDTH` cells wide. Empty without the
+/// palette's 24-bit colors: otherwise it would be a block of noise.
 pub fn render(style: &Style, mood: Mood) -> Vec<String> {
-    if !style.enabled() {
+    if !style.truecolor() {
         return Vec::new();
     }
     let pixels = match mood {
@@ -169,6 +169,7 @@ mod tests {
     #[test]
     fn the_blob_is_hidden_without_colors() {
         assert!(render(&Style::plain(), Mood::Hi).is_empty());
+        assert!(render(&Style::basic(), Mood::Hi).is_empty());
         assert_eq!(render(&Style::colored(), Mood::Happy).len(), 7);
     }
 }
