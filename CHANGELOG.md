@@ -6,6 +6,8 @@ All notable changes to Hedy are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-11-28
+
 ### Added
 
 - DeepSeek and GLM (Z.ai) by API key, on the same agent as Kimi and Gemini: `hedy account add
@@ -410,7 +412,11 @@ The first public release. Linux only for now.
 - `hedy account`, `hedy use`, `hedy run`, `hedy status`, `hedy tasks`, `hedy doctor`,
   `hedy skills` and `hedy template`.
 
-[Unreleased]: https://github.com/enriqueleonq1/hedy/compare/v1.7.1...HEAD
+[Unreleased]: https://github.com/enriqueleonq1/hedy/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/enriqueleonq1/hedy/compare/v1.9.1...v1.10.0
+[1.9.1]: https://github.com/enriqueleonq1/hedy/compare/v1.9.0...v1.9.1
+[1.9.0]: https://github.com/enriqueleonq1/hedy/compare/v1.8.0...v1.9.0
+[1.8.0]: https://github.com/enriqueleonq1/hedy/compare/v1.7.1...v1.8.0
 [1.7.1]: https://github.com/enriqueleonq1/hedy/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/enriqueleonq1/hedy/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/enriqueleonq1/hedy/compare/v1.5.0...v1.6.0
