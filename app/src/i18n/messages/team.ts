@@ -47,7 +47,7 @@ const es = {
   "team.create.hint": "Necesitas un repo privado vacío en el servidor git del equipo.",
   "team.create.whereTitle": "¿Dónde vivirá la memoria del equipo?",
   "team.create.whereText":
-    "Un repo git privado y vacío, en el servidor de tu equipo: GitHub, GitLab, Bitbucket, Gitea o el vuestro. Quien pueda leerlo ahí podrá pedir entrar.",
+    "Un repo git privado y vacío, en el servidor de tu equipo: GitHub, GitLab, Bitbucket, Gitea o el de ustedes. Quien pueda leerlo ahí podrá pedir entrar.",
   "team.create.checkPrivate": "Privado",
   "team.create.checkEmpty": "Vacío, sin README",
   "team.create.checkWrite": "Tu git puede escribir en él",
@@ -95,14 +95,14 @@ const es = {
     "Para agregar otra computadora tuya al equipo «{team}»: en Hedy, abre Ajustes → Equipos → «Unirme con una invitación» y pega este mensaje.\n\nDirección: {url}\nCódigo: {code}\n\nEl código sirve una vez y caduca en {hours} h.",
   "team.invite.cancel": "Anular",
   "team.invite.hint":
-    "«Copiar invitación» lleva la dirección del repo y el código en un solo mensaje: pásalo por otro canal. Quien entra también necesita acceso al repo en vuestro servidor git: Hedy no puede dárselo.",
+    "«Copiar invitación» lleva la dirección del repo y el código en un solo mensaje: pásalo por otro canal. Quien entra también necesita acceso al repo en su servidor git: Hedy no puede dárselo.",
   "team.invite.failed": "La invitación {n} no funcionó: alguien escribió un código que no coincidía, y ya no sirve. Crea otra.",
 
   "team.pc.remove": "Quitar la computadora {pc}",
   "team.remove.button": "Quitar",
   "team.remove.title": "¿Quitar a {name} del equipo?",
   "team.remove.text": "Sus computadoras dejan de leer lo nuevo. Lo que ya tenía sigue en ellas. Sus notas se quedan, con su nombre.",
-  "team.remove.git": "Quítale también el acceso al repo en vuestro servidor git. Hedy no puede hacerlo por ti.",
+  "team.remove.git": "Quítale también el acceso al repo en su servidor git. Hedy no puede hacerlo por ti.",
   "team.remove.confirm": "Quitar a {name}",
   "team.remove.removing": "Quitando…",
   "team.remove.done": "{name} ya no está en el equipo.",

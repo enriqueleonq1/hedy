@@ -1,5 +1,6 @@
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
 
+import { CheckIcon } from "../../components/ui/icons";
 import { useT } from "../../i18n";
 import type { ThemeTokens } from "../../theme/tokens";
 import { accountPalette, DEFAULT_ACCOUNT_COLOR, tokenStyle } from "../../theme/tokens";
@@ -89,7 +90,12 @@ export function ThemeCard({ name, note, tokens, pressed, inUse, viewing, onSelec
           {(inUse || viewing) && (
             <span className="theme-card__badges">
               {viewing && <span className="theme-badge theme-badge--viewing">{t("theme.badge.viewing")}</span>}
-              {inUse && <span className="theme-badge">{t("theme.badge.inUse")}</span>}
+              {inUse && (
+                <span className="theme-badge">
+                  <CheckIcon />
+                  {t("theme.badge.inUse")}
+                </span>
+              )}
             </span>
           )}
         </span>

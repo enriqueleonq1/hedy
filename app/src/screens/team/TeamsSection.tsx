@@ -3,13 +3,15 @@
 // them (3b), its layer's usage and leaving in a danger zone. Creating,
 // joining, removing and reviewing open dialogs. Ajustes draws the title.
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { errorMessage, useApi } from "../../api/context";
 import type { TeamInvite, TeamPerson, TeamStatus, TeamSummary } from "../../api/types";
 import { Button, ConfirmButton } from "../../components/ui/Button";
+import { Disclosure } from "../../components/ui/Disclosure";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { ChevronRightIcon } from "../../components/ui/icons";
 import { Meter } from "../../components/ui/Meter";
 import { useToast } from "../../components/ui/Toast";
 import { timeAgo } from "../../format";
@@ -64,12 +66,22 @@ export function TeamsSection() {
           )}
           <div className="team-start">
             <button type="button" className="team-start__option" onClick={() => setDialog("create")}>
-              <strong>{t("team.create.title")}</strong>
-              <span className="small muted">{t("team.create.hint")}</span>
+              <span className="team-start__text">
+                <strong>{t("team.create.title")}</strong>
+                <span className="small muted">{t("team.create.hint")}</span>
+              </span>
+              <span className="team-chevron" aria-hidden>
+                <ChevronRightIcon />
+              </span>
             </button>
             <button type="button" className="team-start__option" onClick={() => setDialog("join")}>
-              <strong>{t("team.join.title")}</strong>
-              <span className="small muted">{t("team.join.hint")}</span>
+              <span className="team-start__text">
+                <strong>{t("team.join.title")}</strong>
+                <span className="small muted">{t("team.join.hint")}</span>
+              </span>
+              <span className="team-chevron" aria-hidden>
+                <ChevronRightIcon />
+              </span>
             </button>
           </div>
           <p className="small muted">{t("team.personalStays")}</p>
@@ -78,6 +90,24 @@ export function TeamsSection() {
       {dialog === "create" && <CreateTeamDialog onClose={() => setDialog(null)} />}
       {dialog === "join" && <JoinTeamDialog onClose={() => setDialog(null)} />}
     </section>
+  );
+}
+
+/** "Cómo funciona" of a team, with its repo's address: the same disclosure as the rest of Ajustes. */
+function TeamHow({ url }: { url: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <div className="team-how">
+      <Disclosure open={open} controls={id} onToggle={() => setOpen((o) => !o)}>
+        {t("team.how")}
+      </Disclosure>
+      <div id={id} className="team-how__body" hidden={!open}>
+        <p className="small muted">{t("team.howText")}</p>
+        <p className="small muted mono">{url}</p>
+      </div>
+    </div>
   );
 }
 
@@ -132,6 +162,11 @@ function TeamRow({ team, onOpen }: { team: TeamSummary; onOpen: () => void }) {
           </span>
         </span>
         <span className={review > 0 || team.lastError ? "sync__pill team-pill--warn" : "sync__pill"}>{state}</span>
+        {!team.waiting && (
+          <span className="team-chevron" aria-hidden>
+            <ChevronRightIcon />
+          </span>
+        )}
       </button>
       {team.waiting && (
         <div className="team-row__waiting">
@@ -248,11 +283,7 @@ function TeamPanel({ id, onBack }: { id: string; onBack: () => void }) {
       </ul>
       <p className="small muted">{t("team.peopleHint")}</p>
 
-      <details className="sync-how">
-        <summary>{t("team.how")}</summary>
-        <p className="small muted">{t("team.howText")}</p>
-        <p className="small muted mono">{team.summary.url}</p>
-      </details>
+      <TeamHow url={team.summary.url} />
 
       <section className="danger-zone" aria-labelledby="team-danger-title">
         <h3 id="team-danger-title">{t("team.danger")}</h3>
@@ -366,7 +397,7 @@ function Invite({ team }: { team: TeamStatus }) {
             <input type="checkbox" checked={asAdmin} onChange={(e) => setAsAdmin(e.target.checked)} />
             {t("team.invite.asAdmin")}
           </label>
-          <Button small variant="primary" type="submit" disabled={create.isPending}>
+          <Button small type="submit" disabled={create.isPending}>
             {t("team.invite.create")}
           </Button>
         </form>

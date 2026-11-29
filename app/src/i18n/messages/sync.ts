@@ -6,6 +6,7 @@ const es = {
   "sync.title": "Sincronización",
   "sync.tagline": "Tu Hedy, igual en todas tus computadoras.",
   "sync.off": "Desactivada",
+  "sync.reading": "Leyendo el estado…",
   "sync.loadError": "No se pudo leer el estado de la sincronización",
   "sync.loadErrorText": "Puede ser algo pasajero: vuelve a intentarlo.",
   "sync.offText":
@@ -80,6 +81,7 @@ const es = {
   "sync.how.auto": "Mientras Hedy está abierta, sincroniza sola cada 5 minutos.",
   "sync.leave": "Dejar de sincronizar en esta computadora",
   "sync.leaveConfirm": "Sí, dejar de sincronizar",
+  "sync.leaveButton": "Dejar de sincronizar",
   "sync.left": "Esta computadora dejó de sincronizar. Tus notas siguen aquí.",
   "sync.leaveHint":
     "Tus notas se quedan en esta computadora. Tus otras computadoras la seguirán viendo en la lista hasta que la quites desde una de ellas (con «Quitar»).",
@@ -172,6 +174,7 @@ const en: Record<keyof typeof es, string> = {
   "sync.title": "Sync",
   "sync.tagline": "Your Hedy, the same on every computer.",
   "sync.off": "Off",
+  "sync.reading": "Reading the state…",
   "sync.loadError": "Couldn't read the sync status",
   "sync.loadErrorText": "It may pass: try again.",
   "sync.offText":
@@ -246,6 +249,7 @@ const en: Record<keyof typeof es, string> = {
   "sync.how.auto": "While Hedy is open, it syncs on its own every 5 minutes.",
   "sync.leave": "Stop syncing on this computer",
   "sync.leaveConfirm": "Yes, stop syncing",
+  "sync.leaveButton": "Stop syncing",
   "sync.left": "This computer stopped syncing. Your notes stay here.",
   "sync.leaveHint":
     "Your notes stay on this computer. Your other computers keep listing it until you remove it from one of them (with \u201cRemove\u201d).",

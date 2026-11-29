@@ -180,7 +180,7 @@ describe("Inicio", () => {
     expect(screen.queryByRole("radiogroup", { name: "Mostrar" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Nueva tarea" })).not.toBeInTheDocument();
     await user.click(add);
-    expect(await screen.findByRole("heading", { name: "Tus cuentas y modelos" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Cuentas" })).toBeInTheDocument();
   });
 
   it("offers the two ways to start when there are no projects", async () => {
@@ -214,7 +214,8 @@ describe("Accounts", () => {
     expect(within(card).getByText("Anthropic · Team")).toBeInTheDocument();
     expect(within(card).getByText("Conectada")).toBeInTheDocument();
     expect(within(card).getByText(/carpeta por defecto de la CLI/)).toBeInTheDocument();
-    expect(within(card).getByRole("listitem")).toHaveTextContent("tienda");
+    expect(within(card).getByText("Proyectos:")).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "tienda" })).toHaveAttribute("href", `#ps=${encodeURIComponent("/code/tienda")}`);
     const personal = screen.getByRole("article", { name: "Claude personal" });
     expect(within(personal).getByText("182k tokens")).toBeInTheDocument();
     expect(within(personal).getByText("Tokens en Hedy esta semana")).toBeInTheDocument();
@@ -280,6 +281,7 @@ describe("Accounts", () => {
     const dialog = screen.getByRole("dialog", { name: "Agregar cuenta" });
     await user.click(within(dialog).getByRole("button", { name: /^Con una API key/ }));
     await user.click(within(dialog).getByRole("radio", { name: /API key de Google/ }));
+    await user.clear(within(dialog).getByLabelText("Nombre"));
     await user.type(within(dialog).getByLabelText("Nombre"), "Gemini personal");
     await user.click(within(dialog).getByRole("button", { name: "Crear y guardar key" }));
 
@@ -303,6 +305,7 @@ describe("Accounts", () => {
     expect(within(pay).getByRole("radio", { name: "Pago por uso" })).toBeChecked();
     await user.click(within(pay).getByRole("radio", { name: "Coding Plan" }));
     expect(within(dialog).getByText("https://api.z.ai/api/coding/paas/v4")).toBeInTheDocument();
+    await user.clear(within(dialog).getByLabelText("Nombre"));
     await user.type(within(dialog).getByLabelText("Nombre"), "GLM");
     await user.click(within(dialog).getByRole("button", { name: "Crear y guardar key" }));
     expect(added).toHaveBeenCalledWith(expect.objectContaining({ provider: "glm", apiUrl: "https://api.z.ai/api/coding/paas/v4" }));
@@ -340,6 +343,7 @@ describe("Accounts", () => {
     await user.click(within(dialog).getByRole("radio", { name: /^DeepSeek/ }));
     // One way to pay: nothing to choose.
     expect(within(dialog).queryByRole("radiogroup", { name: /Cómo pagas/ })).toBeNull();
+    await user.clear(within(dialog).getByLabelText("Nombre"));
     await user.type(within(dialog).getByLabelText("Nombre"), "DeepSeek");
     await user.click(within(dialog).getByRole("button", { name: "Crear y guardar key" }));
     const keyDialog = await screen.findByRole("dialog", { name: "API key de DeepSeek" });
@@ -457,7 +461,7 @@ describe("Settings", () => {
     expect(current()).toHaveTextContent("Avanzado");
 
     await go("Cuentas");
-    expect(await screen.findByRole("heading", { level: 1, name: "Tus cuentas y modelos" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Cuentas" })).toBeInTheDocument();
     expect(window.location.hash).toBe("#accounts");
     expect(current()).toHaveTextContent("Cuentas");
 
@@ -480,8 +484,8 @@ describe("Settings", () => {
     ["#settings/advanced", "Avanzado", "Avanzado"],
     ["#sync", "Sincronización", "Sincronización"],
     ["#teams", "Equipos", "Equipos"],
-    ["#accounts", "Cuentas", "Tus cuentas y modelos"],
-    ["#a=claude-trabajo", "Cuentas", "Tus cuentas y modelos"],
+    ["#accounts", "Cuentas", "Cuentas"],
+    ["#a=claude-trabajo", "Cuentas", "Cuentas"],
     ["#settings/nothing-here", "General", "General"],
   ])("lands %s on its section", async (hash, item, title) => {
     renderAt(hash);
@@ -539,9 +543,14 @@ describe("Settings", () => {
     // The section on screen stays while searching.
     expect(screen.getByRole("heading", { level: 1, name: "General" })).toBeInTheDocument();
 
-    await user.clear(search);
+    // Escape clears the search; Enter opens the first section found.
+    await user.keyboard("{Escape}");
+    expect(search).toHaveValue("");
     expect(indexItems()).toHaveLength(8);
     expect(within(index()).queryByText("Nada coincide.")).not.toBeInTheDocument();
+    await user.type(search, "conflicto{Enter}");
+    expect(await screen.findByRole("heading", { level: 1, name: "Sincronización" })).toBeInTheDocument();
+    await user.clear(search);
 
     // A result opens its section.
     await user.type(search, "plant");
@@ -588,7 +597,7 @@ describe("Settings", () => {
     expect(screen.queryByRole("textbox", { name: "Kimi: dirección" })).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Gemini: precio" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Ir a Cuentas" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Tus cuentas y modelos" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Cuentas" })).toBeInTheDocument();
     expect(window.location.hash).toBe("#accounts");
   });
 

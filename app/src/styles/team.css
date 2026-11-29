@@ -53,9 +53,20 @@
   text-align: left;
   cursor: pointer;
 }
-.team-start__option:hover { border-style: solid; border-color: var(--action); }
+.team-start__option:hover { border-color: var(--line-strong); background: var(--panel-2); }
 .team-start__option:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .team-start__option strong { color: var(--ink); }
+.team-start__option { display: flex; align-items: center; gap: var(--space-3); }
+.team-start__text { display: grid; gap: 4px; flex: 1; min-width: 0; }
+/* A row that opens something says so: a chevron that moves on hover. */
+.team-chevron { flex: none; display: inline-flex; color: var(--muted); transition: transform 0.15s var(--ease-out); }
+.team-row:hover:not(:disabled) .team-chevron,
+.team-start__option:hover .team-chevron { color: var(--ink); transform: translateX(2px); }
+@media (prefers-reduced-motion: reduce) { .team-chevron { transition: none; } }
+.team-how { display: grid; gap: var(--space-2); }
+.team-how .disclosure--quiet { margin-top: 0; }
+.team-how__body { display: grid; gap: var(--space-1); }
+.team-how__body[hidden] { display: none; }
 
 .team-crumbs { color: var(--muted); }
 .team-subtitle { margin: var(--space-2) 0 0; font-size: var(--text-body); font-weight: 600; color: var(--ink); }

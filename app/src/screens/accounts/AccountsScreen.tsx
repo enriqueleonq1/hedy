@@ -1,14 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { LOGIN_HINT } from "../../components/providers";
 import { useAction } from "../../api/context";
 import type { Account, Overview } from "../../api/types";
 import { accountSubtitle, LoginStatus } from "../../components/accounts";
+import { Mascot } from "../../components/Mascot/Mascot";
 import { useTerminals } from "../../components/Terminal/TerminalProvider";
 import { Button } from "../../components/ui/Button";
 import { Dialog } from "../../components/ui/Dialog";
+import { Disclosure } from "../../components/ui/Disclosure";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { PencilIcon } from "../../components/ui/icons";
 import { MenuButton, type MenuItem } from "../../components/ui/Menu";
 import { useT } from "../../i18n";
+import { DEFAULT_ACCOUNT_COLOR } from "../../theme/tokens";
 import { useActivity } from "../../tasks/hooks";
 import { AccountPlan, HedyWeek, PausedLine, pausedOn, type Paused } from "./AccountPlan";
 import { AddAccountDialog } from "./AddAccountDialog";
@@ -29,6 +34,7 @@ export function AccountsScreen({ overview, focus }: { overview: Overview; focus?
   const [adding, setAdding] = useState(false);
   const [keyFor, setKeyFor] = useState<Account | null>(null);
   const projectName = (path: string) => overview.projects.find((p) => p.path === path)?.name ?? path;
+  const none = overview.accounts.length === 0;
 
   return (
     <div className="screen">
@@ -36,16 +42,28 @@ export function AccountsScreen({ overview, focus }: { overview: Overview; focus?
         <div>
           <h1>{t("accounts.title")}</h1>
           <p className="muted">{t("accounts.subtitle")}</p>
-          {/* Said once for every card: where the figures come from. */}
-          <p className="page-head__note">{t("accounts.note")}</p>
         </div>
-        <Button variant="primary" onClick={() => setAdding(true)}>
-          {t("common.addAccountButton")}
-        </Button>
+        {/* With none yet, the empty state's button is the one way in. */}
+        {!none && (
+          <Button variant="primary" onClick={() => setAdding(true)}>
+            {t("common.addAccountButton")}
+          </Button>
+        )}
       </header>
 
-      {overview.accounts.length === 0 ? (
-        <p className="empty">{t("accounts.empty")}</p>
+      {none ? (
+        <div className="card">
+          <EmptyState
+            art={<Mascot color={DEFAULT_ACCOUNT_COLOR} state="idle" size={110} />}
+            title={t("accounts.emptyTitle")}
+            text={t("accounts.empty")}
+            actions={
+              <Button variant="primary" onClick={() => setAdding(true)}>
+                {t("welcome.addFirstAccount")}
+              </Button>
+            }
+          />
+        </div>
       ) : (
         <div className="account-list">
           {overview.accounts.map((a) => (
@@ -63,7 +81,11 @@ export function AccountsScreen({ overview, focus }: { overview: Overview; focus?
         </div>
       )}
 
-      <ProjectsTable overview={overview} />
+      {/* Said once for every card: where the figures come from. */}
+      {!none && <HowUsageWorks />}
+
+      {/* Without accounts nor projects the table would only say why it is empty. */}
+      {!(none && overview.projects.length === 0) && <ProjectsTable overview={overview} />}
       {/* Only once some project has a client: without one it would be a single "Sin cliente" row. */}
       {overview.projects.some((p) => p.client) && <SpendByClient />}
 
@@ -71,6 +93,23 @@ export function AccountsScreen({ overview, focus }: { overview: Overview; focus?
         <AddAccountDialog overview={overview} onClose={() => setAdding(false)} onNeedsKey={(account) => setKeyFor(account)} />
       )}
       {keyFor && <ApiKeyDialog account={keyFor} onClose={() => setKeyFor(null)} />}
+    </div>
+  );
+}
+
+/** Where the plan's figures and Hedy's tokens come from, one click away. */
+function HowUsageWorks() {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <div className="accounts__how">
+      <Disclosure open={open} controls={id} onToggle={() => setOpen((o) => !o)}>
+        {t("common.howItWorks")}
+      </Disclosure>
+      <p id={id} className="small muted" hidden={!open}>
+        {t("accounts.note")}
+      </p>
     </div>
   );
 }
@@ -113,7 +152,7 @@ function AccountName({
           title={t("accounts.card.renameHint")}
           onClick={() => setEditing(true)}
         >
-          ✎
+          <PencilIcon />
         </Button>
       </div>
     );
@@ -262,25 +301,35 @@ function AccountCard({
         <AccountPlan account={account} />
         <HedyWeek account={account} />
 
+        {/* Said as what it is (not pills that look like filters); each opens its settings. */}
         {projects.length > 0 && (
-          <ul className="pills" aria-label={t("common.projects")}>
-            {projects.map((p) => (
-              <li key={p.path} className="pill">
-                {p.name}
-              </li>
+          <p className="account-card__projects">
+            <span className="muted">{t("accounts.card.projects")}</span>{" "}
+            {projects.map((p, i) => (
+              <span key={p.path}>
+                {i > 0 && ", "}
+                <a
+                  className="account-card__project"
+                  href={`#ps=${encodeURIComponent(p.path)}`}
+                  title={t("projectSettings.title", { name: p.name })}
+                >
+                  {p.name}
+                </a>
+              </span>
             ))}
-          </ul>
+          </p>
         )}
 
+        {/* One primary per view (Agregar cuenta): the card's own action is secondary. */}
         {!loggedIn && (
           <div className="account-card__action">
             {subscription && loginHint && <p className="small muted">{t(loginHint)}</p>}
             {subscription ? (
-              <Button small variant="primary" onClick={login}>
+              <Button small onClick={login}>
                 {t("accounts.card.signIn")}
               </Button>
             ) : (
-              <Button small variant="primary" onClick={onApiKey}>
+              <Button small onClick={onApiKey}>
                 {t("accounts.card.saveKey")}
               </Button>
             )}

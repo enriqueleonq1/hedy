@@ -264,7 +264,7 @@ describe("English", () => {
   it("shows accounts, usage and projects in English", async () => {
     const { user } = setup();
     await user.click(await screen.findByRole("button", { name: /Open the account$/ }));
-    expect(await screen.findByRole("heading", { name: "Your accounts and models" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Accounts" })).toBeInTheDocument();
     const card = screen.getByRole("article", { name: "Claude trabajo" });
     expect(within(card).getByText("Connected")).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: "Actions for Claude trabajo" })).toBeInTheDocument();
@@ -434,7 +434,7 @@ describe("English", () => {
     await open("Templates");
     const templates = screen.getByRole("region", { name: "Templates" });
     expect(await within(templates).findByText("Explain code")).toBeInTheDocument();
-    expect(within(templates).getAllByText("Every project").length).toBeGreaterThan(0);
+    expect(within(templates).getAllByText("Example").length).toBeGreaterThan(0);
     expect(within(templates).getByRole("button", { name: "Restore examples" })).toBeInTheDocument();
     expect(within(templates).getByRole("button", { name: "Edit Explain code" })).toBeInTheDocument();
     expect(spanishLeftovers()).toEqual([]);

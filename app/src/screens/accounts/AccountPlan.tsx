@@ -2,6 +2,8 @@
 // the figures come from (with "Actualizar"), the week in Hedy, and the tasks
 // paused at its limit, a click away. Hedy never moves them to another account.
 
+import { useEffect, useRef, useState } from "react";
+
 import { useApi } from "../../api/context";
 import type { Account, ActivityItem, Project, Task, UsageWindow } from "../../api/types";
 import { BILLING_PAGES, isApiProvider } from "../../components/apiEndpoints";
@@ -68,6 +70,34 @@ function RefreshButton({ account }: { account: Account }) {
     >
       {t("accounts.plan.refresh")}
     </Button>
+  );
+}
+
+/**
+ * The first reading on its way. It joins the one already asked for (or asks),
+ * so a reading that cannot arrive says so, with "Actualizar", instead of
+ * "consultando…" forever.
+ */
+function PlanChecking({ account }: { account: Account }) {
+  const t = useT();
+  const { refreshNow } = usePlanRefresh();
+  // `refreshNow` changes with every busy mark (what it calls does not): the
+  // first one, so it is asked once per account, not on every mark.
+  const ask = useRef(refreshNow);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void ask.current(account.id).then((outcome) => live && setFailed(outcome.kind === "failed"));
+    return () => {
+      live = false;
+    };
+  }, [account.id]);
+  if (!failed) return <p className="usage__note">{t("accounts.plan.checking")}</p>;
+  return (
+    <p className="account-plan__source">
+      <span>{t("accounts.plan.unavailable")}</span>
+      <RefreshButton account={account} />
+    </p>
   );
 }
 
@@ -142,7 +172,7 @@ export function AccountPlan({ account }: { account: Account }) {
       </div>
     );
   }
-  if (state === "loading") return <p className="usage__note">{t("accounts.plan.checking")}</p>;
+  if (state === "loading") return <PlanChecking account={account} />;
   if (state === "payAsYouGo" && !plan.supported) return <NoBalance account={account} />;
   if (state !== "noData") return null;
 

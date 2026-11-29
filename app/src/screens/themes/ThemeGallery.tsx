@@ -90,7 +90,8 @@ export function ThemeGallery({ overview }: { overview: Overview }) {
         <h2 tabIndex={-1}>{t("theme.gallery")}</h2>
         <p className="hint">{t("theme.galleryHint")}</p>
       </div>
-      {(["dark", "light"] as const).map((group) => (
+      {/* The mode on screen first: the theme in use is in view without scrolling. */}
+      {(base === "light" ? (["light", "dark"] as const) : (["dark", "light"] as const)).map((group) => (
         <section key={group} className="theme-group" aria-labelledby={`theme-group-${group}`}>
           <h3 id={`theme-group-${group}`} className="theme-group__title">
             {t(group === "dark" ? "theme.group.dark" : "theme.group.light")}

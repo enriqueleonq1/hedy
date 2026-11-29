@@ -8,10 +8,11 @@ import { MockApi } from "../../api/MockApi";
 vi.mock("../../components/Terminal/TerminalView", () => ({ TerminalView: () => null }));
 
 async function addAccount(user: ReturnType<typeof userEvent.setup>, name: string, kind: string) {
-  await user.click(screen.getByRole("button", { name: "+ Agregar cuenta" }));
+  await user.click(screen.getByRole("button", { name: /^(\+ Agregar cuenta|Agregar mi primera cuenta)$/ }));
   const dialog = screen.getByRole("dialog", { name: "Agregar cuenta" });
   await user.click(within(dialog).getByRole("button", { name: /^Con tu suscripción/ }));
   await user.click(within(dialog).getByRole("radio", { name: new RegExp(`^${kind}`) }));
+  await user.clear(within(dialog).getByLabelText("Nombre"));
   await user.type(within(dialog).getByLabelText("Nombre"), name);
   return dialog;
 }
@@ -24,7 +25,7 @@ describe("ACP providers", () => {
     history.replaceState(null, "", "#accounts");
     render(<App api={api} queryClient={new QueryClient()} />);
     const user = userEvent.setup();
-    await screen.findByRole("heading", { name: /Tus cuentas/ });
+    await screen.findByRole("heading", { level: 1, name: "Cuentas" });
 
     let dialog = await addAccount(user, "Kimi Code", "Kimi Code");
     await user.click(within(dialog).getByRole("button", { name: "Crear e iniciar sesión" }));
@@ -32,7 +33,7 @@ describe("ACP providers", () => {
     expect(within(kimi).getByText(/escribe \/login/)).toBeInTheDocument();
 
     dialog = await addAccount(user, "Antigravity", "Antigravity");
-    expect(within(dialog).getByText(/solo admite una cuenta por equipo/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/solo admite una cuenta por computadora/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Crear e iniciar sesión" }));
     await screen.findByRole("article", { name: "Antigravity" });
     expect((await api.overview()).accounts.find((a) => a.id === "antigravity")?.defaultFolder).toBe(true);

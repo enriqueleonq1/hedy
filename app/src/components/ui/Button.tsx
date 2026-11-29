@@ -18,8 +18,14 @@ export function ConfirmButton({
   confirmLabel,
   onConfirm,
   className,
+  quiet = false,
   ...rest
-}: Omit<ButtonProps, "onClick"> & { confirmLabel: string; onConfirm: () => void }) {
+}: Omit<ButtonProps, "onClick"> & {
+  confirmLabel: string;
+  onConfirm: () => void;
+  /** Gray until armed, for a list where every row has one: red only once asked. */
+  quiet?: boolean;
+}) {
   const [armed, setArmed] = useState(false);
 
   useEffect(() => {
@@ -28,11 +34,11 @@ export function ConfirmButton({
     return () => clearTimeout(timer);
   }, [armed]);
 
-  // Red text from the start; armed, it fills to ask for the second click.
+  // Red text from the start (or gray, quiet); armed, it fills to ask for the second click.
   const classes = [armed && "btn--armed", className].filter(Boolean).join(" ") || undefined;
   return (
     <Button
-      variant="danger"
+      variant={quiet && !armed ? "ghost" : "danger"}
       className={classes}
       onClick={() => (armed ? (setArmed(false), onConfirm()) : setArmed(true))}
       {...rest}

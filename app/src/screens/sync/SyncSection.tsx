@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAction, useApi } from "../../api/context";
 import type { MemoryHome, SyncConflict, SyncDevice, SyncStatus } from "../../api/types";
 import { Button, ConfirmButton } from "../../components/ui/Button";
+import { Disclosure } from "../../components/ui/Disclosure";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useToast } from "../../components/ui/Toast";
 import { timeAgo } from "../../format";
@@ -80,14 +81,21 @@ function SyncOff({ loading, onSetup, onJoin }: { loading: boolean; onSetup: () =
         {!loading && <span className="sync__pill">{t("sync.off")}</span>}
       </div>
       <p className="muted small">{t("sync.offText")}</p>
-      <div className="row">
-        <Button variant="primary" disabled={loading} onClick={onSetup}>
-          {t("sync.setUp")}
-        </Button>
-        <button type="button" className="sync-link" disabled={loading} onClick={onJoin}>
-          {t("sync.joinLink")}
-        </button>
-      </div>
+      {/* While reading, no disabled "Configurar": it would look set up already, or broken. */}
+      {loading ? (
+        <p className="small muted" role="status">
+          {t("sync.reading")}
+        </p>
+      ) : (
+        <div className="row">
+          <Button variant="primary" onClick={onSetup}>
+            {t("sync.setUp")}
+          </Button>
+          <button type="button" className="sync-link" onClick={onJoin}>
+            {t("sync.joinLink")}
+          </button>
+        </div>
+      )}
     </>
   );
 }
@@ -124,7 +132,8 @@ function SyncOn({ status }: { status: SyncStatus }) {
         </div>
         {/* A failure has its own "Reintentar" below. */}
         {!status.lastError && (
-          <Button variant="primary" disabled={now.isPending} onClick={() => now.mutate()}>
+          // It syncs on its own: by hand is secondary, a conflict's choice is the one primary.
+          <Button disabled={now.isPending} onClick={() => now.mutate()}>
             {t("sync.now")}
           </Button>
         )}
@@ -389,19 +398,9 @@ function HowItWorks() {
   ];
   return (
     <>
-      <button
-        type="button"
-        className="disclosure disclosure--quiet"
-        aria-expanded={open}
-        aria-controls={id}
-        aria-label={t("sync.howLabel")}
-        onClick={() => setOpen((o) => !o)}
-      >
-        <span className="disclosure__mark" aria-hidden>
-          ›
-        </span>
+      <Disclosure open={open} controls={id} label={t("sync.howLabel")} onToggle={() => setOpen((o) => !o)}>
         {t("sync.how")}
-      </button>
+      </Disclosure>
       <ul id={id} className="settings__how small muted" hidden={!open}>
         {points.map((key) => (
           <li key={key}>{t(key)}</li>
@@ -423,11 +422,20 @@ function Leave() {
     },
   });
   return (
+    // As in Equipos: what it does and its consequence on the left, the action on the right.
     <div className="sync-leave">
-      <ConfirmButton small confirmLabel={t("sync.leaveConfirm")} disabled={leave.isPending} onConfirm={() => leave.mutate(undefined)}>
-        {t("sync.leave")}
+      <div className="sync-leave__text">
+        <strong>{t("sync.leave")}</strong>
+        <span className="small muted">{t("sync.leaveHint")}</span>
+      </div>
+      <ConfirmButton
+        small
+        confirmLabel={t("sync.leaveConfirm")}
+        disabled={leave.isPending}
+        onConfirm={() => leave.mutate(undefined)}
+      >
+        {t("sync.leaveButton")}
       </ConfirmButton>
-      <span className="small muted">{t("sync.leaveHint")}</span>
     </div>
   );
 }

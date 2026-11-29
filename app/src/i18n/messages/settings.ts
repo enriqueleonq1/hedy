@@ -43,6 +43,7 @@ const es = {
   "settings.doctor.hintBefore": "Tus CLIs, sus versiones y lo que conviene revisar. Para el informe completo, ejecuta",
   "settings.doctor.hintAfter": " en una terminal.",
   "settings.doctor.checking": "Revisando…",
+  "settings.doctor.error": "No se pudo hacer el diagnóstico",
   "settings.doctor.list": "Resultado del diagnóstico",
   "settings.doctor.level.ok": "Bien",
   "settings.doctor.level.info": "Información",
@@ -51,9 +52,11 @@ const es = {
   "settings.apiUrlHint": "Déjalo vacío para usar la dirección oficial. Kimi Code, el GLM Coding Plan (https://api.z.ai/api/coding/paas/v4) o la región de China tienen las suyas.",
   "settings.apiUrl": "{name}: dirección",
   "settings.priceHint":
-    "Precio para estimar el costo de las tareas por API: entrada/salida en USD por millón de tokens, como lo publica el proveedor (por ejemplo, 0.60/2.50). Sin precio, Hedy solo cuenta tokens.",
+    "En USD por millón de tokens, como lo publica el proveedor (por ejemplo, 0.60 y 2.50). Sirve para estimar el costo de las tareas; sin precio, Hedy solo cuenta tokens.",
   "settings.price": "{name}: precio",
-  "settings.pricePlaceholder": "entrada/salida",
+  "settings.priceInput": "Entrada",
+  "settings.priceOutput": "Salida",
+  "settings.priceBoth": "Escribe los dos precios, en números (por ejemplo, 0.60 y 2.50).",
   "settings.notifications": "Avisos",
   "settings.notifications.toggle": "Avisarme cuando una tarea me necesita o termina",
   "settings.notifications.hint":
@@ -72,7 +75,7 @@ const es = {
     "Con Claude Code: un prompt de sistema más corto y, en las tareas, un caché de 5 minutos, más barato que el de una hora. Las conversaciones mantienen el de una hora.",
   "settings.saving.how.others": "Con Codex, Gemini y Kimi se aplican las tres primeras, así que el ahorro es menor.",
   "settings.data": "Datos",
-  "settings.dataDir": "Hedy guarda todo en tu equipo:",
+  "settings.dataDir": "Hedy guarda todo en tu computadora:",
   "settings.dataHintBefore": "Para usar otra carpeta, abre Hedy con la variable",
   "settings.dataHintAfter":
     ". Los logins de suscripción viven en la carpeta oficial de cada cuenta; las API keys, en el llavero del sistema.",
@@ -132,6 +135,7 @@ const en: Record<keyof typeof es, string> = {
   "settings.doctor.hintBefore": "Your CLIs, their versions and what is worth a look. For the full report, run",
   "settings.doctor.hintAfter": " in a terminal.",
   "settings.doctor.checking": "Checking…",
+  "settings.doctor.error": "The health check could not run",
   "settings.doctor.list": "Health check results",
   "settings.doctor.level.ok": "OK",
   "settings.doctor.level.info": "Info",
@@ -140,9 +144,11 @@ const en: Record<keyof typeof es, string> = {
   "settings.apiUrlHint": "Leave empty to use the official URL. Kimi Code, the GLM Coding Plan (https://api.z.ai/api/coding/paas/v4) and the China region have their own.",
   "settings.apiUrl": "{name}: URL",
   "settings.priceHint":
-    "Price used to estimate the cost of API tasks: input/output in USD per million tokens, as the provider publishes it (for example, 0.60/2.50). Without a price, Hedy only counts tokens.",
+    "In USD per million tokens, as the provider publishes it (for example, 0.60 and 2.50). Used to estimate the cost of tasks; without a price, Hedy only counts tokens.",
   "settings.price": "{name}: price",
-  "settings.pricePlaceholder": "input/output",
+  "settings.priceInput": "Input",
+  "settings.priceOutput": "Output",
+  "settings.priceBoth": "Write both prices, as numbers (for example, 0.60 and 2.50).",
   "settings.notifications": "Notifications",
   "settings.notifications.toggle": "Tell me when a task needs me or finishes",
   "settings.notifications.hint":

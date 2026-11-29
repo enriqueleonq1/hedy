@@ -245,3 +245,22 @@ export function ExternalIcon() {
     </svg>
   );
 }
+
+/** A pencil: rename or edit in place. */
+export function PencilIcon() {
+  return (
+    <svg {...small} className="icon">
+      <path d="M4 20h4L19 9l-4-4L4 16z" />
+      <path d="M13.5 6.5l4 4" />
+    </svg>
+  );
+}
+
+/** ›: a row that opens something; turned down, an open disclosure. */
+export function ChevronRightIcon() {
+  return (
+    <svg {...small} width={12} height={12} strokeWidth={2.4} className="icon">
+      <path d="m9 6 6 6-6 6" />
+    </svg>
+  );
+}

@@ -7,6 +7,7 @@ import { useTerminals } from "../../components/Terminal/TerminalProvider";
 import { Button } from "../../components/ui/Button";
 import { Dialog } from "../../components/ui/Dialog";
 import { ColorPicker, Field } from "../../components/ui/controls";
+import { CheckIcon } from "../../components/ui/icons";
 import { useT, type MessageKey } from "../../i18n";
 import { isApiProvider, officialApiUrl } from "../../components/apiEndpoints";
 import { EndpointPicker } from "./EndpointPicker";
@@ -120,6 +121,15 @@ function foundSessions(detected: DetectedCli[] | undefined, overview: Overview):
     .filter((k): k is Kind => !!k);
 }
 
+/** The provider's name, numbered when an account already has it, so it can be created as is. */
+function suggestedName(kind: Kind, overview: Overview): string {
+  const taken = new Set(overview.accounts.map((a) => a.name.toLowerCase()));
+  if (!taken.has(kind.title.toLowerCase())) return kind.title;
+  let n = 2;
+  while (taken.has(`${kind.title} ${n}`.toLowerCase())) n++;
+  return `${kind.title} ${n}`;
+}
+
 /**
  * "Agregar cuenta" in two steps: how the AI is paid (a subscription or an
  * API key), then the provider of that kind, grouped by who makes it, with
@@ -146,7 +156,10 @@ export function AddAccountDialog({
   const found = foundSessions(detected.data, overview);
   const [pay, setPay] = useState<Pay | null>(null);
   const [kind, setKind] = useState<Kind>(CLAUDE);
-  const [name, setName] = useState("");
+  // The provider's name until the user writes one ("Claude Code", "Claude Code 2"…).
+  const [typed, setTyped] = useState<string | null>(null);
+  const name = typed ?? suggestedName(kind, overview);
+  const setName = (value: string) => setTyped(value);
   const [useDefault, setUseDefault] = useState(false);
   // API keys: the address of the way of paying picked (pay as you go first).
   const [apiUrl, setApiUrl] = useState<string | null>(null);
@@ -177,7 +190,6 @@ export function AddAccountDialog({
     setPay("subscription");
     setKind(k);
     setUseDefault(true);
-    if (!name.trim()) setName(k.title);
   };
 
   const create = useAction((api, input: NewAccountInput) => api.addAccount(input), {
@@ -256,7 +268,11 @@ export function AddAccountDialog({
       onClose={onClose}
       footer={
         <>
-          <Button onClick={() => setPay(null)}>{t("common.back")}</Button>
+          {/* Back goes the other way: on its own, at the left. */}
+          <Button variant="ghost" className="dialog__footer-start" onClick={() => setPay(null)}>
+            <span aria-hidden>← </span>
+            {t("common.back")}
+          </Button>
           <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button
             variant="primary"
@@ -300,6 +316,10 @@ export function AddAccountDialog({
                   setApiUrl(null);
                 }}
               />
+              {/* The chosen one says so with a check, apart from the focus ring. */}
+              <span className="kind__check" aria-hidden>
+                <CheckIcon />
+              </span>
               <span className="kind__title">{k.title}</span>
               <span className="kind__detail">{t(k.detail)}</span>
             </label>
@@ -326,7 +346,7 @@ export function AddAccountDialog({
             <input
               id={id}
               value={name}
-              placeholder={t("accounts.add.namePlaceholder")}
+              maxLength={60}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && name.trim() && e.currentTarget.blur()}
             />

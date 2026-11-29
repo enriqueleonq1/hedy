@@ -87,7 +87,7 @@ describe("Sync", () => {
     let release = () => {};
     api.syncGate = new Promise((resolve) => (release = resolve));
     const { user } = renderAt("#sync", api);
-    await user.click(within(await waitFor(section)).getByRole("button", { name: "Configurar" }));
+    await user.click(await within(await waitFor(section)).findByRole("button", { name: "Configurar" }));
     const dialog = screen.getByRole("dialog", { name: "Configurar la sincronización" });
     await user.type(within(dialog).getByLabelText("Dirección"), "git@github.com:alex/hedy-memory.git");
     await user.click(within(dialog).getByRole("button", { name: "Continuar" }));
@@ -121,7 +121,7 @@ describe("Sync", () => {
 
   it("adds this computadora with the same address and the 12 words", async () => {
     const { api, user } = renderAt("#sync", offline());
-    await user.click(within(await waitFor(section)).getByRole("button", { name: "Ya la uso en otra computadora" }));
+    await user.click(await within(await waitFor(section)).findByRole("button", { name: "Ya la uso en otra computadora" }));
     const dialog = screen.getByRole("dialog", { name: "Agregar esta computadora" });
     await user.type(within(dialog).getByLabelText("Dirección"), "git@github.com:alex/hedy-memory.git");
     await user.click(within(dialog).getByRole("button", { name: "Continuar" }));
@@ -309,7 +309,7 @@ describe("Sync", () => {
   it("stops syncing on this computadora after a second click", async () => {
     const { api, user } = renderAt("#sync", MockApi.withSampleData());
     const card = await waitFor(section);
-    await user.click(await within(card).findByRole("button", { name: "Dejar de sincronizar en esta computadora" }));
+    await user.click(await within(card).findByRole("button", { name: "Dejar de sincronizar" }));
     await user.click(within(card).getByRole("button", { name: "Sí, dejar de sincronizar" }));
     expect(await within(section()).findByText("Desactivada")).toBeInTheDocument();
     expect(api.sync).toBeNull();

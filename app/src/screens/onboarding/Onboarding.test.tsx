@@ -17,6 +17,9 @@ describe("Onboarding", () => {
   it("walks through the guide and connects the accounts it finds", async () => {
     const { api, user } = setup();
     expect(await screen.findByRole("heading", { name: "Hola, soy Hedy." })).toBeInTheDocument();
+    // The real version, from package.json, not a number written by hand.
+    expect(__APP_VERSION__).toMatch(/^\d+\.\d+\.\d+/);
+    expect(screen.getByText(`Versión ${__APP_VERSION__}`)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Empezar" }));
 
     expect(await screen.findByRole("heading", { name: /Varias IAs/ })).toBeInTheDocument();
@@ -26,7 +29,7 @@ describe("Onboarding", () => {
     expect(await screen.findByRole("heading", { name: "Conecta tus IAs" })).toBeInTheDocument();
     const claude = (await screen.findByText("Claude Code")).closest("li");
     if (!claude) throw new Error("no Claude row");
-    expect(within(claude).getByText("Ya tienes la sesión abierta en este equipo")).toBeInTheDocument();
+    expect(within(claude).getByText("Ya tienes la sesión abierta en esta computadora")).toBeInTheDocument();
     await user.click(within(claude).getByRole("button", { name: "Usar esta sesión" }));
     expect(await within(claude).findByText(/Conectada/)).toBeInTheDocument();
     const added = (await api.overview()).accounts.find((a) => a.provider === "claude");

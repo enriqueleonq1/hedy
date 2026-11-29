@@ -2,10 +2,12 @@
 // accounts, keys and projects, the projects table and the week's spend.
 
 const es = {
-  "accounts.title": "Tus cuentas y modelos",
-  "accounts.subtitle": "Claude, ChatGPT, Kimi y los que agregues. Cada proyecto decide con qué cuenta trabaja.",
+  "accounts.title": "Cuentas",
+  "accounts.subtitle": "Tus suscripciones y API keys. Cada proyecto decide con qué cuenta trabaja.",
+  "accounts.emptyTitle": "Agrega tu primera cuenta",
+  "accounts.card.projects": "Proyectos:",
   "accounts.empty":
-    "Agrega tu primera cuenta. Las de suscripción (Claude, Codex) inician sesión con el login oficial de su CLI; Hedy nunca ve tus credenciales.",
+    "Una suscripción (Claude, ChatGPT, Kimi Code…) inicia sesión con el login oficial de su CLI; Hedy nunca ve tus credenciales.",
 
   "accounts.card.default": "por defecto",
   "accounts.note":
@@ -98,7 +100,7 @@ const es = {
   "accounts.add.create": "Crear",
   "accounts.add.createAndSignIn": "Crear e iniciar sesión",
   "accounts.add.createAndSaveKey": "Crear y guardar key",
-  "accounts.add.alreadyHave": "Ya tienes una cuenta de {name} en este equipo.",
+  "accounts.add.alreadyHave": "Ya tienes una cuenta de {name} en esta computadora.",
   "accounts.add.useExisting": "Usar la sesión que ya existe en",
   "accounts.add.taken": " (ya la usa otra cuenta)",
   "accounts.add.colorLabel": "Color de la cuenta",
@@ -108,7 +110,7 @@ const es = {
   "accounts.kind.kimiApi": "API key de pago por uso",
   "accounts.kind.antigravity": "Tu cuenta personal de Google",
   "accounts.kind.antigravityWarning":
-    "Antigravity guarda la sesión en el llavero del sistema y no deja elegir carpeta: solo admite una cuenta por equipo.",
+    "Antigravity guarda la sesión en el llavero del sistema y no deja elegir carpeta: solo admite una cuenta por computadora.",
   "accounts.kind.geminiApi": "API key de Google AI Studio",
   "accounts.kind.deepseekApi": "API key de pago por uso de DeepSeek",
   "accounts.kind.glmApi": "API key de Z.ai, de pago por uso o del GLM Coding Plan",
@@ -166,7 +168,6 @@ const es = {
 
   "accounts.table.empty": "Todavía no hay proyectos.",
   "accounts.table.needsAccount": "Agrega una cuenta primero: cada proyecto trabaja con una.",
-  "accounts.add.namePlaceholder": "Claude del trabajo",
   "accounts.table.project": "Proyecto",
   "accounts.table.steps": "Quién hace cada paso",
   "accounts.table.protectedYes": "Sí",
@@ -181,10 +182,12 @@ const es = {
 };
 
 const en: Record<keyof typeof es, string> = {
-  "accounts.title": "Your accounts and models",
-  "accounts.subtitle": "Claude, ChatGPT, Kimi and any others you add. Each project picks the account it works with.",
+  "accounts.title": "Accounts",
+  "accounts.subtitle": "Your subscriptions and API keys. Each project picks the account it works with.",
+  "accounts.emptyTitle": "Add your first account",
+  "accounts.card.projects": "Projects:",
   "accounts.empty":
-    "Add your first account. Subscription accounts (Claude, Codex) sign in through their CLI's official login; Hedy never sees your credentials.",
+    "A subscription (Claude, ChatGPT, Kimi Code…) signs in through its CLI's official login; Hedy never sees your credentials.",
 
   "accounts.card.default": "default",
   "accounts.note":
@@ -345,7 +348,6 @@ const en: Record<keyof typeof es, string> = {
 
   "accounts.table.empty": "No projects yet.",
   "accounts.table.needsAccount": "Add an account first: every project works with one.",
-  "accounts.add.namePlaceholder": "Work Claude",
   "accounts.table.project": "Project",
   "accounts.table.steps": "Who does each step",
   "accounts.table.protectedYes": "Yes",
