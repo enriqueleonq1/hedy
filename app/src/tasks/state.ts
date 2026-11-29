@@ -16,6 +16,19 @@ export function stoppedByLimit(events: AgentEvent[]): boolean {
   return limited;
 }
 
+/**
+ * Whether the latest turn was stopped because the VPN it needs went away
+ * (docs/decisions.md §63) and nothing set the task going since.
+ */
+export function stoppedByVpn(events: AgentEvent[]): boolean {
+  let lost = false;
+  for (const e of events) {
+    if (e.kind === "vpnLost") lost = true;
+    if (e.kind === "userMessage" || e.kind === "phaseStarted") lost = false;
+  }
+  return lost;
+}
+
 /** Which card a task waiting for the user shows: an open plan, else a permission. */
 function waitingFor(events: AgentEvent[] | undefined): BoardState {
   if (!events) return "plan";
@@ -29,6 +42,9 @@ function waitingFor(events: AgentEvent[] | undefined): BoardState {
 
 /** Like the backend's `task_state`, when the board does not list the task. */
 export function taskState(task: Task, item?: ActivityItem, events?: AgentEvent[]): BoardState {
+  // Stopped by a VPN that went away: paused like a limit, until it is back
+  // (the board does not tell this stop from a finished turn).
+  if (events && !task.live && (task.status === "review" || task.status === "failed") && stoppedByVpn(events)) return "limited";
   if (item) return item.state;
   switch (task.status) {
     case "running":

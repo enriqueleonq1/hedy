@@ -413,3 +413,23 @@
 .toast { align-items: center; animation-name: toast-drop; }
 .toast__text { min-width: 0; overflow-wrap: anywhere; }
 @keyframes toast-drop { from { opacity: 0; transform: translateY(-6px); } }
+
+/* The VPN under the account's usage, while some account asks for one (docs/decisions.md §63). */
+.sidebar__vpn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 4px;
+  padding: 2px 8px 6px;
+  font-size: var(--text-caption);
+  line-height: 1.35;
+}
+.sidebar__vpn .icon { flex: none; width: 15px; height: 15px; margin-top: 1px; }
+.sidebar__vpn-text { display: grid; min-width: 0; }
+.sidebar__vpn-state { font-weight: 600; }
+.sidebar__vpn-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-family: var(--font-mono); font-size: var(--text-eyebrow); }
+.sidebar__vpn--off .sidebar__vpn-detail { font-family: var(--font-ui); font-size: var(--text-caption); }
+.sidebar__vpn--on { color: var(--success); }
+.sidebar__vpn--off { color: var(--warning); }
+.sidebar--rail .sidebar__vpn { justify-content: center; width: 44px; padding: 6px 0; }
+.sidebar--rail .sidebar__vpn .icon { width: 18px; height: 18px; margin: 0; }

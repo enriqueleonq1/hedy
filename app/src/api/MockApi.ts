@@ -23,6 +23,7 @@ import { placeholders } from "../templates/placeholders";
 import { buildTheme } from "../theme/derive";
 import type {
   KeyCheck,
+  VpnStatus,
   BoardEntry,
   Flow,
   FlowDefaults,
@@ -1351,6 +1352,7 @@ export class MockApi implements HedyApi {
   }
 
   async overview(): Promise<Overview> {
+    for (const a of this.state.accounts) a.vpnRequired = this.vpnAccounts.has(a.id);
     for (const a of this.state.accounts) {
       if (a.kind !== "apiKey" || !isApiProvider(a.provider)) continue;
       const own = this.ownApiUrls.get(a.id);
@@ -1359,6 +1361,62 @@ export class MockApi implements HedyApi {
       a.defaultModel = MODEL_SUGGESTIONS[a.provider][0] ?? null;
     }
     return structuredClone(this.state);
+  }
+
+  /** The VPN as the sample shows it; tests and the browser can switch it. */
+  vpn: { active: boolean; interface: string | null } = { active: true, interface: "wg-vpn0" };
+  private vpnAccounts = new Set<string>();
+
+  async setAccountVpn(id: string, on: boolean): Promise<void> {
+    this.account(id);
+    if (on) this.vpnAccounts.add(id);
+    else this.vpnAccounts.delete(id);
+  }
+
+  async vpnStatus(): Promise<VpnStatus> {
+    return { ...this.vpn, needed: this.vpnAccounts.size > 0 };
+  }
+
+  /** Like the backend's `require_vpn`: nothing starts or is sent while an account asks for a VPN and none is on. */
+  private requireVpn(accounts: (string | null | undefined)[]): void {
+    if (this.vpn.active) return;
+    const asking = accounts.find((id) => !!id && this.vpnAccounts.has(id));
+    if (!asking) return;
+    const name = this.account(asking).name;
+    throw this.english()
+      ? `${name} only works with a VPN and I can't detect any active one. Turn it on and try again.`
+      : `${name} solo trabaja con VPN y no detecto ninguna activa. Actívala y vuelve a intentarlo.`;
+  }
+
+  /** A task's accounts: its own and each step's. */
+  private taskAccounts(task: Task): string[] {
+    return [task.account, ...task.stages.map((s) => s.account)];
+  }
+
+  /**
+   * Test and browser helper: the VPN drops while a task runs. Like the
+   * backend's `enforce_vpn`, the task records `vpnLost` and stops.
+   */
+  simulateVpnLost(id: string): void {
+    const task = this.tasksById.get(id);
+    if (!task) return;
+    this.vpn = { active: false, interface: "wlan0" };
+    const asking = this.taskAccounts(task).find((a) => this.vpnAccounts.has(a)) ?? task.account;
+    this.push(id, { kind: "vpnLost", account: this.account(asking).name });
+    void this.stopTask(id);
+  }
+
+  /**
+   * Browser sample (`?vpn=`): a DeepSeek key that works only with a VPN,
+   * implementing hedy's tasks while Claude plans them.
+   */
+  async withSampleVpn(): Promise<this> {
+    const id = await this.addAccount({ name: "DeepSeek", provider: "deepseek", apiKey: true, defaultFolder: false, color: null });
+    await this.setApiKey(id, "sk-sample");
+    await this.setAccountVpn(id, true);
+    const hedy = this.project("/code/hedy");
+    hedy.phases = { ...hedy.phases, plan: { account: "claude-personal", model: null }, implement: { account: id, model: null } };
+    return this;
   }
 
   /** API keys' own addresses and the keys saved, like the backend's state and keyring. */
@@ -1927,6 +1985,7 @@ export class MockApi implements HedyApi {
     if (task.conversation || task.mode === "project") throw `la tarea ${id} no es una pregunta de un proyecto`;
     if (this.busy(task)) throw "la IA todavía está respondiendo; espera a que termine para pasar a cambiar código";
     if (!text.trim()) throw "escribe qué quieres que haga";
+    this.requireVpn(this.taskAccounts(task));
     const stored = await this.storeImages(id, task.account, images);
     const branch = `hedy/${task.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 30)}-${id}`;
     const stage = (phase: "plan" | "implement") => ({ phase, account: task.account, model: task.model });
@@ -2135,6 +2194,7 @@ export class MockApi implements HedyApi {
     const project = this.project(input.project);
     if (!project.account) throw "este proyecto no tiene cuenta";
     if (!input.prompt.trim()) throw "escribe qué quieres que haga";
+    this.requireVpn([project.account, ...Object.values(project.phases).map((p) => p?.account)]);
     this.learnCommands(project.account, project.path);
     const carried = input.carry ? await this.carried(input.carry, project.account, input.images?.length ?? 0) : null;
     const id = `t${++this.nextTask}`;
@@ -2145,7 +2205,12 @@ export class MockApi implements HedyApi {
     const planFirst = input.planFirst && input.mode === "project";
     const flowEntry = input.flow ? (await this.flows(project.path)).find((f) => f.key === input.flow) : undefined;
     if (flowEntry?.unapproved?.length) throw `este flujo del equipo corre «${flowEntry.unapproved[0]}» en tu PC: permítelo antes de ejecutarlo`;
-    const stage = (phase: "plan" | "implement") => ({ phase, account: project.account ?? "", model: input.model });
+    // Each phase's account when the project assigns one, like the backend.
+    const stage = (phase: "plan" | "implement") => ({
+      phase,
+      account: project.phases[phase]?.account ?? project.account ?? "",
+      model: input.model,
+    });
     const task: Task = {
       id,
       project: project.path,
@@ -2210,6 +2275,7 @@ export class MockApi implements HedyApi {
     if (!input.prompt.trim()) throw "escribe qué quieres que haga";
     const account = input.account ?? this.state.defaultAccount;
     if (!account) throw "no hay cuenta para esta conversación";
+    this.requireVpn([account]);
     const name = this.account(account).name;
     this.learnCommands(account, null);
     const id = `t${++this.nextTask}`;
@@ -2879,6 +2945,7 @@ export class MockApi implements HedyApi {
   async sendMessage(id: string, text: string, images?: ImageInput[]): Promise<void> {
     const task = this.tasksById.get(id);
     if (!task || task.status === "accepted" || task.status === "discarded") throw "la tarea ya está cerrada";
+    this.requireVpn(this.taskAccounts(task));
     const attached = await this.storeImages(id, task.account, images);
     // A flow at its approval answers and goes on waiting, like the backend.
     if (task.flow && task.status === "waitingApproval") {

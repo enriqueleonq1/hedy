@@ -16,6 +16,7 @@ import type { TaskMascot } from "../../tasks/useMascot";
 import { useT, type MessageKey, type Translate } from "../../i18n";
 import { DEFAULT_ACCOUNT_COLOR } from "../../theme/tokens";
 import { LimitCard } from "./LimitCard";
+import { VpnLostCard } from "./VpnLostCard";
 import { MessageImages } from "./MessageImages";
 import { FlowApprovalCard, FlowOutOfRounds, FlowProgress } from "../flows/FlowLive";
 import { ChangesCodeDivider } from "./ChangeCode";
@@ -40,9 +41,11 @@ interface TimelineProps {
   scrollKey?: number;
   /** A task that works with one AI: its stops, in a bar over the conversation. */
   stops?: Stop[] | null;
+  /** Opens the side panel at the task's changes (a card's «Ver cambios»). */
+  onReview?: () => void;
 }
 
-export function Timeline({ task, items, agent, account, accounts, mascot, footer, scrollKey, stops }: TimelineProps) {
+export function Timeline({ task, items, agent, account, accounts, mascot, footer, scrollKey, stops, onReview }: TimelineProps) {
   const t = useT();
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -131,6 +134,9 @@ export function Timeline({ task, items, agent, account, accounts, mascot, footer
           // A message or a new phase after the card set the task going again.
           const active = !items.slice(index + 1).some((i) => i.type === "user" || i.type === "phase");
           return <LimitCard key={item.key} task={task} item={item} accounts={accounts} active={active} />;
+        }
+        if (item.type === "vpnLost") {
+          return <VpnLostCard key={item.key} task={task} item={item} accounts={accounts} onReview={onReview} />;
         }
         return agentRow(item.key, index, index, <Item task={task} item={item} />);
       })}

@@ -34,6 +34,7 @@ import themes from "./themes";
 import flows from "./flows";
 import projectSettings from "./projectSettings";
 import task from "./task";
+import vpn from "./vpn";
 import waits from "./waits";
 import welcome from "./welcome";
 import workspace from "./workspace";
@@ -76,6 +77,7 @@ const es = {
   ...team.es,
   ...ask.es,
   ...rules.es,
+  ...vpn.es,
 };
 const en: Record<keyof typeof es, string> = {
   ...common.en,
@@ -113,6 +115,7 @@ const en: Record<keyof typeof es, string> = {
   ...team.en,
   ...ask.en,
   ...rules.en,
+  ...vpn.en,
 };
 
 export type MessageKey = keyof typeof es;

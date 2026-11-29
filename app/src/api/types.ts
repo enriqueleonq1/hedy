@@ -32,6 +32,16 @@ export interface Account {
   ownApiUrl?: boolean;
   /** API keys: the model used when a task picks none. */
   defaultModel?: string | null;
+  /** It works only with a VPN (docs/decisions.md §63). */
+  vpnRequired?: boolean;
+}
+
+/** The VPN right now (the route to the Internet), and whether any account asks for one. */
+export interface VpnStatus {
+  active: boolean;
+  /** The interface traffic leaves by (`wg-vpn0`, `wlan0`), when known. */
+  interface: string | null;
+  needed: boolean;
 }
 
 /** What a free test call said about a saved key (`hedy_core::domain::plan_usage::KeyCheck`). */
@@ -1092,6 +1102,8 @@ export type AgentEvent =
       costUsd: number | null;
     }
   | { kind: "rateLimit"; status: string; utilization: number | null; resetsAt: number | null }
+  /** The VPN a task needs went away: nothing more was sent and the turn stopped. */
+  | { kind: "vpnLost"; account: string }
   | { kind: "phaseStarted"; phase: Phase; agent: string; account: string }
   /** A flow reached a step where the user approves what came before. */
   | { kind: "flowApproval"; node: string }

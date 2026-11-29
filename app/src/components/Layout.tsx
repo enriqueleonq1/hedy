@@ -12,7 +12,7 @@ import { useFocusMode } from "./focusMode";
 import { useSidebarMenus } from "./SidebarMenus";
 import { SidebarRailProvider, useSidebarRail } from "./sidebarRail";
 import { SidebarTasks, useOpenProjects } from "./SidebarTasks";
-import { ChevronIcon, CollapseIcon, HomeIcon, LockIcon, MemoryIcon, PlusIcon, QuestionIcon, SearchIcon, SettingsIcon, TerminalIcon } from "./ui/icons";
+import { ChevronIcon, CollapseIcon, HomeIcon, LockIcon, MemoryIcon, PlusIcon, QuestionIcon, SearchIcon, SettingsIcon, ShieldCheckIcon, ShieldOffIcon, TerminalIcon } from "./ui/icons";
 import { MenuButton } from "./ui/Menu";
 import { Mascot } from "./Mascot/Mascot";
 import { modKey, paletteKeys } from "./palette/keys";
@@ -32,6 +32,7 @@ import { Meter } from "./ui/Meter";
 import { formatPercent, timeAgo } from "../format";
 import { projectColor } from "./projects";
 import { useTerminals } from "./Terminal/TerminalProvider";
+import { useVpnStatus } from "../api/vpn";
 
 /** Ajustes' sections (`#settings/<section>`). */
 export type SettingsSection = "general" | "accounts" | "appearance" | "saving" | "templates" | "sync" | "teams" | "advanced";
@@ -446,6 +447,7 @@ export function Sidebar({
         ) : (
           account && <AccountUsage account={account} rail={rail} busy={planBusy.has(account.id)} now={now} language={language} onOpen={() => onNavigate({ screen: "accounts", account: account.id })} />
         )}
+        <VpnIndicator accounts={overview.accounts} rail={rail} />
         <button
           type="button"
           className="sidebar__item"
@@ -555,6 +557,46 @@ function AccountUsage({
       )}
       {!rail && windows.length === 0 && percent !== null && <Meter percent={percent} label={usage} />}
     </button>
+  );
+}
+
+/**
+ * The VPN, only while some account asks for one (docs/decisions.md §63): on,
+ * with the interface traffic leaves by; or off, with who will not work.
+ * Folded into the rail, the shield alone, its words in the name and tooltip.
+ */
+function VpnIndicator({ accounts, rail }: { accounts: Account[]; rail: boolean }) {
+  const t = useT();
+  const vpn = useVpnStatus().data;
+  if (!vpn?.needed) return null;
+  const marked = accounts.filter((a) => a.vpnRequired);
+  const first = marked[0];
+  const state = vpn.active ? t("vpn.side.active") : t("vpn.side.inactive");
+  const detail = vpn.active
+    ? vpn.interface
+    : first
+      ? marked.length > 1
+        ? t("vpn.side.wontWorkMany", { name: first.name, n: marked.length - 1 })
+        : t("vpn.side.wontWork", { name: first.name })
+      : null;
+  const label = [state, detail].filter(Boolean).join(" · ");
+  const tone = `sidebar__vpn sidebar__vpn--${vpn.active ? "on" : "off"}`;
+  const icon = vpn.active ? <ShieldCheckIcon /> : <ShieldOffIcon />;
+  if (rail) {
+    return (
+      <span className={tone} role="img" aria-label={label} title={label}>
+        {icon}
+      </span>
+    );
+  }
+  return (
+    <p className={tone} title={label}>
+      {icon}
+      <span className="sidebar__vpn-text">
+        <span className="sidebar__vpn-state">{state}</span>
+        {detail && <span className="sidebar__vpn-detail">{detail}</span>}
+      </span>
+    </p>
   );
 }
 

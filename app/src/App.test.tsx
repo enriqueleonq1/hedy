@@ -189,7 +189,7 @@ describe("Inicio", () => {
     renderApp(api);
     await screen.findByRole("heading", { level: 1, name: "¡Hola, Alex!" });
     expect(screen.getByRole("button", { name: /^Nuevo proyecto.*Una carpeta nueva, lista para trabajar$/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Abrir carpeta….*Un proyecto que ya tienes en tu equipo$/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Abrir carpeta….*Un proyecto que ya tienes en tu computadora$/ })).toBeInTheDocument();
     // Those two are the next step: "Nuevo proyecto" is said once on the screen.
     expect(within(screen.getByRole("main")).getAllByRole("button", { name: /^Nuevo proyecto/ })).toHaveLength(1);
     // The sidebar's empty list says so; its heading's + adds one.

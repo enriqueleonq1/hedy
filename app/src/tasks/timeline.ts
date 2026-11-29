@@ -3,7 +3,7 @@
 import type { AgentEvent, Attachment, Decision, Phase, StepStatus, Task, TaskMode } from "../api/types";
 import type { MascotState } from "../components/Mascot/Mascot";
 import type { MessageKey, Translate } from "../i18n";
-import { stoppedByLimit } from "./state";
+import { stoppedByLimit, stoppedByVpn } from "./state";
 
 /** A tool step of the agent: a tool, an edit, a command, a test run or a block by Hedy. */
 export type StepKind = "tool" | "edit" | "command" | "tests" | "blocked" | "review" | "skipped";
@@ -61,6 +61,11 @@ export type TimelineItem =
    * last time the flow asked (only that one can still be waiting).
    */
   | { type: "flowApproval"; key: string; node: string; answer: "approved" | "changes" | null; latest: boolean }
+  /**
+   * The VPN a task needs went away and it stopped (docs/decisions.md §63).
+   * `active`: nothing set the task going since, so its options still apply.
+   */
+  | { type: "vpnLost"; key: string; account: string; active: boolean }
   | { type: "error"; key: string; message: string };
 
 /** "claude-opus-5-5" → "Claude Opus". */
@@ -299,6 +304,12 @@ export function buildTimeline(events: AgentEvent[], t: Translate): TimelineItem[
       case "error":
         items.push({ type: "error", key, message: e.message });
         break;
+      case "vpnLost": {
+        const after = events.slice(i + 1);
+        const active = !after.some((x) => x.kind === "userMessage" || x.kind === "phaseStarted" || x.kind === "vpnLost");
+        items.push({ type: "vpnLost", key, account: e.account, active });
+        break;
+      }
       default:
         break;
     }
@@ -319,12 +330,14 @@ export function mascotState(task: Task | null | undefined, events: AgentEvent[])
     case "discarded":
     case "failed":
       return "sleeping";
-    case "waitingApproval":
-      return "thinking";
     case "review": {
+      // Stopped by a VPN that went away: asleep, like the pill says.
+      if (stoppedByVpn(events)) return "sleeping";
       const finished = [...events].reverse().find((e) => e.kind === "finished");
       return finished?.kind === "finished" && finished.ok ? "done" : "idle";
     }
+    case "waitingApproval":
+      return "thinking";
     case "running":
       // Paused by a limit: asleep, like the pill and the board say.
       if (stoppedByLimit(events)) return "sleeping";
@@ -375,7 +388,7 @@ export function pendingCard(events: AgentEvent[]): PendingCard | null {
 }
 
 /** What a screen reader hears about a task: only when it needs the user or ends. */
-export type Milestone = "plan" | "permission" | "approval" | "finished" | "failed" | "limit";
+export type Milestone = "plan" | "permission" | "approval" | "finished" | "failed" | "limit" | "vpn";
 
 /**
  * The latest milestone of a timeline and its position, to announce each one
@@ -390,6 +403,7 @@ export function latestMilestone(items: TimelineItem[]): { index: number; milesto
     if (item.type === "flowApproval" && item.answer === null && item.latest) return { index, milestone: "approval" };
     if (item.type === "finished") return { index, milestone: item.ok ? "finished" : "failed" };
     if (item.type === "limit" && item.level === "reached") return { index, milestone: "limit" };
+    if (item.type === "vpnLost") return { index, milestone: "vpn" };
   }
   return null;
 }

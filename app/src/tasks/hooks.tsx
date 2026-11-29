@@ -170,6 +170,7 @@ const CHANGES_BOARD: AgentEvent["kind"][] = [
   "permissionResolved",
   "limitWarning",
   "rateLimit",
+  "vpnLost",
   "userMessage",
   "finished",
 ];

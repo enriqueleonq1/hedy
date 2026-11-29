@@ -24,10 +24,12 @@ import { headlineText } from "../../components/planUsage";
 import { Button } from "../../components/ui/Button";
 import { StatusPill } from "../../components/ui/StatusPill";
 import { pressPanelShortcut } from "../../components/palette/codeCommands";
-import { taskState } from "../../tasks/state";
+import { stoppedByVpn, taskState } from "../../tasks/state";
 import { Dialog } from "../../components/ui/Dialog";
 import { EmptyState } from "../../components/ui/EmptyState";
-import { AskIcon, CheckIcon, CodeIcon, InfoIcon, ResearchIcon, SendIcon, TemplateIcon } from "../../components/ui/icons";
+import { AskIcon, CheckIcon, CodeIcon, InfoIcon, ResearchIcon, SendIcon, ShieldCheckIcon, ShieldOffIcon, TemplateIcon } from "../../components/ui/icons";
+import { projectAccounts, taskAccounts, useVpnStatus, vpnNeed } from "../../api/vpn";
+import "../../styles/vpn.css";
 import { MenuButton, type MenuItem } from "../../components/ui/Menu";
 import { Select } from "../../components/ui/Select";
 import { useToast } from "../../components/ui/Toast";
@@ -102,6 +104,7 @@ const MILESTONE: Record<Milestone, MessageKey> = {
   finished: "workspace.announce.finished",
   failed: "workspace.announce.failed",
   limit: "workspace.announce.limit",
+  vpn: "vpn.announce",
 };
 
 type Said = { index: number; milestone: Milestone };
@@ -447,6 +450,14 @@ export function Workspace({
             accounts={overview.accounts}
             mascot={mascot}
             scrollKey={queue.length}
+            onReview={
+              solo
+                ? undefined
+                : () => {
+                    openPanel();
+                    pressPanelShortcut("G");
+                  }
+            }
             footer={
               <>
                 <OutputsCard task={task} events={history} />
@@ -867,6 +878,15 @@ function Composer({
     invalidate: [listKey],
   });
   const keys = useKeys();
+  // An account that works only with a VPN (docs/decisions.md §63): any of the
+  // task's accounts asking for one holds the message here while there is none.
+  const vpn = useVpnStatus();
+  const involved = followUp && task ? taskAccounts(task) : projectAccounts(scopeProject, imageAccount);
+  const vpnNeeded = disabled ? null : vpnNeed(involved, overview.data?.accounts ?? [], imageAccount);
+  const vpnBlocked = !!vpnNeeded && vpn.data?.active === false;
+  // A task the VPN stopped already says so in its card: the composer does not repeat it.
+  const taskEvents = useTaskEvents(followUp && task ? task.id : null);
+  const vpnCardShown = !!taskEvents.data && stoppedByVpn(taskEvents.data);
   const templates = useTemplates(scope);
   const images = useComposerImages({ account: disabled ? null : imageAccount, queueing });
   // An image for a model that reads only text: said before sending, with the
@@ -1125,6 +1145,8 @@ function Composer({
         : t("workspace.composer.send");
 
   function submit() {
+    // Without the VPN nothing is sent; the draft stays.
+    if (vpnBlocked) return;
     const value = text.trim();
     if (correcting) {
       if (value && !answerPlan.isPending) answerPlan.mutate({ approve: false, feedback: value });
@@ -1138,6 +1160,10 @@ function Composer({
   }
 
   return (
+    <>
+    {vpnBlocked && vpnNeeded && !vpnCardShown && (
+      <VpnAlert name={vpnNeeded.asking.name} written={!!text.trim()} onRetry={() => void vpn.refetch()} />
+    )}
     <form
       className={dropping ? "composer composer--dropping" : "composer"}
       onSubmit={(e) => {
@@ -1561,7 +1587,7 @@ function Composer({
             aria-label={sendLabel}
             title={sendLabel}
             aria-keyshortcuts="Enter Control+Enter Meta+Enter"
-            disabled={!text.trim() || busy || disabled || sendBlocked}
+            disabled={!text.trim() || busy || disabled || sendBlocked || vpnBlocked}
           >
             <SendIcon />
           </button>
@@ -1587,6 +1613,40 @@ function Composer({
         />
       )}
     </form>
+    {vpnNeeded && vpn.data?.active && (
+      <p className="vpn-ok">
+        <ShieldCheckIcon />
+        <span>
+          {vpnNeeded.wholeTask
+            ? vpn.data.interface
+              ? t("vpn.ok.whole", { name: vpnNeeded.asking.name, iface: vpn.data.interface })
+              : t("vpn.ok.wholeBare", { name: vpnNeeded.asking.name })
+            : vpn.data.interface
+              ? t("vpn.ok.one", { name: vpnNeeded.asking.name, iface: vpn.data.interface })
+              : t("vpn.ok.oneBare", { name: vpnNeeded.asking.name })}
+        </span>
+      </p>
+    )}
+    </>
+  );
+}
+
+/** Over the composer while the VPN an account asks for is missing: the message waits, written. */
+function VpnAlert({ name, written, onRetry }: { name: string; written: boolean; onRetry: () => void }) {
+  const t = useT();
+  return (
+    <div className="vpn-alert" role="alert">
+      <span className="vpn-alert__icon">
+        <ShieldOffIcon />
+      </span>
+      <div className="vpn-alert__body">
+        <p className="vpn-alert__title">{t("vpn.blocked.title", { name })}</p>
+        <p>{t(written ? "vpn.blocked.text" : "vpn.blocked.textEmpty")}</p>
+      </div>
+      <Button small onClick={onRetry}>
+        {t("vpn.blocked.retry")}
+      </Button>
+    </div>
   );
 }
 

@@ -124,3 +124,21 @@
 /* Projects and accounts: a read-only summary whose rows open each project's sheet. */
 .table__row--link { cursor: pointer; }
 .table__row--link:hover > * { background: var(--panel-2); }
+
+/* «Usar solo con VPN»: the text on the left, the switch on the right. */
+.account-vpn { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+.account-vpn__text { display: grid; gap: 2px; min-width: 0; }
+.account-vpn__label { font-size: var(--text-callout); font-weight: 500; }
+.account-vpn__hint { margin: 0; font-size: var(--text-caption); color: var(--muted); }
+.account-vpn__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 0;
+  font-size: var(--text-caption);
+  font-weight: 500;
+}
+.account-vpn__state .icon { width: 14px; height: 14px; flex: none; }
+.account-vpn__state--on { color: var(--success); }
+.account-vpn__state--off { color: var(--warning); }
+.account-vpn .switch { flex: none; margin-top: 2px; }

@@ -4,7 +4,7 @@ import { Button, ConfirmButton } from "../../components/ui/Button";
 import { useToast } from "../../components/ui/Toast";
 import { useT } from "../../i18n";
 import { ACTIVITY_KEY, listKeyFor, useSetQueue, useTaskDiff } from "../../tasks/hooks";
-import { stoppedByLimit } from "../../tasks/state";
+import { stoppedByLimit, stoppedByVpn } from "../../tasks/state";
 
 /** The last test run of the task: the agent's, or Hedy's tests check after its turn (not e2e). */
 function lastTests(events: AgentEvent[]): { passed: boolean; byHedy: boolean } | null {
@@ -54,7 +54,8 @@ export function EndCard({ task, events, onReview }: { task: Task; events: AgentE
     onSuccess: (left) => setQueue(task.id, left),
   });
   const discard = useAction((api) => api.discardTask(task.id), { invalidate: [listKeyFor(task), ACTIVITY_KEY] });
-  if (!ready && !failed) return null;
+  // The VPN card in the history already says what follows.
+  if ((!ready && !failed) || stoppedByVpn(events)) return null;
 
   if (failed) {
     return (

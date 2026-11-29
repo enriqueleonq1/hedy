@@ -13,6 +13,7 @@ mod sync;
 mod team;
 mod terminal;
 mod themes;
+mod vpn;
 mod waits;
 
 use std::sync::Arc;
@@ -43,6 +44,7 @@ pub fn run() {
             let events = Arc::new(events::UiEvents(app.handle().clone()));
             let hedy = hedy.with_task_events(events);
             waits::start(&hedy);
+            vpn::start(&hedy);
             sync::start(app.handle().clone(), &hedy);
             // Trials whose driver died, session plugins of tasks closed
             // while the app was away, and copies read-only tasks left.
@@ -65,6 +67,8 @@ pub fn run() {
             commands::set_api_key,
             commands::check_api_key,
             commands::set_account_api_url,
+            commands::set_account_vpn,
+            commands::vpn_status,
             commands::remove_account,
             commands::rename_account,
             commands::set_default_account,

@@ -23,7 +23,7 @@ use crate::dto::{
     self, AcceptPreviewDto, AccountCommandsDto, ActivityDto, ImageInput, MemoryDto,
     NewAccountInput, NewConversationInput, NewProjectInput, NewTaskInput, NewTemplateInput,
     OverviewDto, PlanDto, ProjectStatusDto, SkillChangeDto, SkillDraftInput, SkillFilesDto,
-    SkillsDto, TaskDto, TemplateDto, UsagePointDto, UsageSummaryDto,
+    SkillsDto, TaskDto, TemplateDto, UsagePointDto, UsageSummaryDto, VpnStatusDto,
 };
 use crate::terminal::{TerminalEvent, TerminalRequest, Terminals};
 
@@ -91,6 +91,30 @@ pub async fn set_api_key(state: State<'_, AppState>, id: String, key: String) ->
 #[tauri::command]
 pub async fn check_api_key(state: State<'_, AppState>, id: String) -> CommandResult<KeyCheck> {
     blocking(&state, move |h| h.check_api_key(&id)).await
+}
+
+/// Whether the account works only with a VPN (docs/decisions.md §63).
+#[tauri::command]
+pub async fn set_account_vpn(
+    state: State<'_, AppState>,
+    id: String,
+    on: bool,
+) -> CommandResult<()> {
+    blocking(&state, move |h| h.set_account_vpn(&id, on).map(drop)).await
+}
+
+/// The VPN right now, and whether any account asks for one.
+#[tauri::command]
+pub async fn vpn_status(state: State<'_, AppState>) -> CommandResult<VpnStatusDto> {
+    blocking(&state, move |h| {
+        let vpn = h.vpn_state();
+        Ok(VpnStatusDto {
+            active: vpn.active,
+            interface: vpn.interface,
+            needed: h.any_account_needs_vpn()?,
+        })
+    })
+    .await
 }
 
 /// The address one API-key account calls; `None` goes back to the provider's.

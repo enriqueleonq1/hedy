@@ -30,6 +30,7 @@ import themes from "./messages/themes";
 import flows from "./messages/flows";
 import projectSettings from "./messages/projectSettings";
 import task from "./messages/task";
+import vpn from "./messages/vpn";
 import waits from "./messages/waits";
 import welcome from "./messages/welcome";
 import workspace from "./messages/workspace";
@@ -69,6 +70,7 @@ const AREAS = {
   flows,
   projectSettings,
   task,
+  vpn,
   waits,
   welcome,
   workspace,

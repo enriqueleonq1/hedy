@@ -16,6 +16,7 @@ import type {
 } from "./codeTypes";
 import type {
   KeyCheck,
+  VpnStatus,
   AcceptMode,
   AcceptPreview,
   FolderStatus,
@@ -118,6 +119,10 @@ export interface HedyApi {
   setApiKey(id: string, key: string): Promise<void>;
   /** Tries the saved key with a call that costs nothing (balance or model list). */
   checkApiKey(id: string): Promise<KeyCheck>;
+  /** Whether the account works only with a VPN (docs/decisions.md §63). */
+  setAccountVpn(id: string, on: boolean): Promise<void>;
+  /** The VPN right now, and whether any account asks for one. */
+  vpnStatus(): Promise<VpnStatus>;
   /** The address one API-key account calls; `null` goes back to its provider's. */
   setAccountApiUrl(id: string, url: string | null): Promise<void>;
   removeAccount(id: string): Promise<void>;

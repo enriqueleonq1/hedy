@@ -239,6 +239,17 @@ pub struct AccountDto {
     pub own_api_url: bool,
     /// API keys: the model used when a task picks none.
     pub default_model: Option<&'static str>,
+    /// It works only with a VPN (docs/decisions.md §63).
+    pub vpn_required: bool,
+}
+
+/// The VPN now, and whether any account asks for one.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VpnStatusDto {
+    pub active: bool,
+    pub interface: Option<String>,
+    pub needed: bool,
 }
 
 /// What Hedy recorded: its own token tally for the last 7 days, and the last
@@ -798,6 +809,7 @@ impl AccountDto {
             default_model: (kind == "apiKey")
                 .then(|| account.provider.default_api_model())
                 .flatten(),
+            vpn_required: false,
         }
     }
 }
@@ -898,6 +910,7 @@ pub fn overview(hedy: &Hedy, data_dir: &Path) -> AppResult<OverviewDto> {
             .map(|s| {
                 let mut dto = AccountDto::from(s);
                 dto.usage = hedy.account_usage(&s.account.id)?.into();
+                dto.vpn_required = hedy.account_needs_vpn(&s.account)?;
                 if !s.account.is_subscription() {
                     dto.api_url = Some(hedy.api_url_of(&s.account)?);
                     dto.own_api_url = hedy.own_api_url(&s.account)?.is_some();

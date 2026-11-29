@@ -6,6 +6,13 @@ All notable changes to Hedy are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Accounts that only work through a VPN: mark one with «Usar solo con VPN» (or `hedy account vpn
+  <id> on`) and Hedy refuses to start, message or call it without an active VPN, checking right
+  before each API request. A task with such an account needs the VPN for all its steps; if the
+  VPN drops, the task stops and says so. The sidebar shows the VPN's state.
+
 ## [1.10.0] - 2026-11-28
 
 ### Added

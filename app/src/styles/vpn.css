@@ -1,0 +1,51 @@
+/* Accounts that only work through a VPN (docs/decisions.md §63): the block
+   over the composer, the quiet line under it and the card a task shows when
+   the VPN drops. Colors only from the theme's tokens. */
+
+/* Over the composer: amber, like a limit; the draft stays below it. */
+.vpn-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--warn-line);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+.vpn-alert__icon,
+.vpn-card__icon { display: inline-grid; flex: none; padding-top: 1px; }
+.vpn-alert__icon .icon { width: 18px; height: 18px; }
+.vpn-alert__body { display: grid; flex: 1; gap: 2px; min-width: 0; font-size: var(--text-callout); }
+.vpn-alert__body p { margin: 0; }
+.vpn-alert__title { font-weight: 600; }
+.vpn-alert .btn { flex: none; align-self: center; }
+
+/* Under the composer: one muted line in the success color. */
+.vpn-ok {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: calc(-1 * var(--space-2)) 0 0;
+  padding: 0 var(--space-4);
+  color: var(--success);
+  font-size: var(--text-caption);
+}
+.vpn-ok .icon { flex: none; width: 14px; height: 14px; }
+
+/* In the history: the turn stopped, nothing was sent. */
+.vpn-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--warn-line);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+.vpn-card__icon .icon { width: 22px; height: 22px; }
+.vpn-card__body { display: grid; gap: 8px; min-width: 0; }
+.vpn-card__body p { margin: 0; }
+.vpn-card h3 { font: 600 var(--text-headline) var(--font-ui); }
+.vpn-card__off { font-weight: 600; }

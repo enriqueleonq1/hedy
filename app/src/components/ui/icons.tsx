@@ -264,3 +264,32 @@ export function ChevronRightIcon() {
     </svg>
   );
 }
+
+/** A shield: the VPN an account asks for (docs/decisions.md §63). */
+export function ShieldIcon() {
+  return (
+    <svg {...common} className="icon">
+      <path d="M12 3 5 6v5.5c0 4.3 2.9 7.9 7 9.5 4.1-1.6 7-5.2 7-9.5V6z" />
+    </svg>
+  );
+}
+
+/** A shield with a check: the VPN is on. */
+export function ShieldCheckIcon() {
+  return (
+    <svg {...common} className="icon">
+      <path d="M12 3 5 6v5.5c0 4.3 2.9 7.9 7 9.5 4.1-1.6 7-5.2 7-9.5V6z" />
+      <path d="m9 12 2 2 4-4" />
+    </svg>
+  );
+}
+
+/** A struck-out shield: the VPN went away. */
+export function ShieldOffIcon() {
+  return (
+    <svg {...common} className="icon">
+      <path d="M19 13.5c-.6 3.4-3.2 6.2-7 7.5-4.1-1.6-7-5.2-7-9.5V6l1.2-.5M9.6 4 12 3l7 3v4.5" />
+      <path d="m3 3 18 18" />
+    </svg>
+  );
+}

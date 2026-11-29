@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { LOGIN_HINT } from "../../components/providers";
-import { useAction } from "../../api/context";
+import { OVERVIEW_KEY, useAction } from "../../api/context";
+import { useVpnStatus, VPN_KEY } from "../../api/vpn";
 import type { Account, Overview } from "../../api/types";
 import { accountSubtitle, LoginStatus } from "../../components/accounts";
 import { Mascot } from "../../components/Mascot/Mascot";
@@ -10,7 +11,8 @@ import { Button } from "../../components/ui/Button";
 import { Dialog } from "../../components/ui/Dialog";
 import { Disclosure } from "../../components/ui/Disclosure";
 import { EmptyState } from "../../components/ui/EmptyState";
-import { PencilIcon } from "../../components/ui/icons";
+import { PencilIcon, ShieldCheckIcon, ShieldOffIcon } from "../../components/ui/icons";
+import { Switch } from "../../components/ui/controls";
 import { MenuButton, type MenuItem } from "../../components/ui/Menu";
 import { useT } from "../../i18n";
 import { DEFAULT_ACCOUNT_COLOR } from "../../theme/tokens";
@@ -320,6 +322,8 @@ function AccountCard({
           </p>
         )}
 
+        <AccountVpn account={account} />
+
         {/* One primary per view (Agregar cuenta): the card's own action is secondary. */}
         {!loggedIn && (
           <div className="account-card__action">
@@ -348,5 +352,49 @@ function AccountCard({
         />
       )}
     </article>
+  );
+}
+
+/**
+ * «Usar solo con VPN» (docs/decisions.md §63): Hedy never runs a VPN, it only
+ * looks whether traffic leaves through one. When on, the VPN right now.
+ */
+function AccountVpn({ account }: { account: Account }) {
+  const t = useT();
+  const vpn = useVpnStatus();
+  const toggle = useAction((api, on: boolean) => api.setAccountVpn(account.id, on), { invalidate: [OVERVIEW_KEY, VPN_KEY] });
+  // The switch moves at once; the overview catches up when the call ends.
+  const on = toggle.isPending ? !!toggle.variables : !!account.vpnRequired;
+  const hint =
+    account.kind === "apiKey"
+      ? t("vpn.card.hintApi", { provider: account.providerName })
+      : t("vpn.card.hint");
+  const state = vpn.data;
+  const iface = state?.interface ?? null;
+  return (
+    <div className="account-vpn">
+      <div className="account-vpn__text">
+        <span className="account-vpn__label">{t("vpn.card.label")}</span>
+        <p className="account-vpn__hint">{hint}</p>
+        {on && state && (
+          <p className={`account-vpn__state account-vpn__state--${state.active ? "on" : "off"}`}>
+            {state.active ? <ShieldCheckIcon /> : <ShieldOffIcon />}
+            {state.active
+              ? iface
+                ? t("vpn.card.active", { iface })
+                : t("vpn.card.activeBare")
+              : iface
+                ? t("vpn.card.inactive", { iface })
+                : t("vpn.card.inactiveBare")}
+          </p>
+        )}
+      </div>
+      <Switch
+        checked={on}
+        disabled={toggle.isPending}
+        label={t("vpn.card.switch", { name: account.name })}
+        onChange={(next) => toggle.mutate(next)}
+      />
+    </div>
   );
 }

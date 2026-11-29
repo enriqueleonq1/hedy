@@ -53,6 +53,23 @@ async function browserApi(): Promise<HedyApi> {
       setTimeout(() => api.simulateLimit("t1"), 2500);
     }
   }
+  // `?vpn=on|off|lost` (docs/decisions.md §63): a DeepSeek key that works only
+  // with a VPN implements hedy's tasks; the VPN on, off, or dropping mid-task.
+  const vpn = new URLSearchParams(window.location.search).get("vpn");
+  if (vpn === "on" || vpn === "off" || vpn === "lost") {
+    await api.withSampleVpn();
+    if (vpn === "off") api.vpn = { active: false, interface: "wlan0" };
+    if (vpn === "lost") {
+      const task = await api.startTask({
+        project: "/code/hedy",
+        prompt: "Agrega un recordatorio por WhatsApp 24 horas antes de cada cita.",
+        mode: "project",
+        model: null,
+        planFirst: false,
+      });
+      setTimeout(() => api.simulateVpnLost(task.id), 2500);
+    }
+  }
   return data === "fail" ? failingApi(api) : api;
 }
 
