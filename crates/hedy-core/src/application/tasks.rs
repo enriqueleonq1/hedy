@@ -25,7 +25,7 @@ pub(crate) fn check_model(model: Option<&str>) -> AppResult<()> {
 use crate::domain::carry::carried_prompt;
 use crate::domain::permissions::BlockedFiles;
 use crate::domain::permissions::{self, AllowRule, Verdict};
-use crate::domain::phase::pipeline;
+use crate::domain::phase::{PhasePlan, pipeline};
 use crate::domain::prompts;
 use crate::domain::skill_trial::TrialRef;
 use crate::domain::task::{SHARED_DEPENDENCY_DIRS, branch_name, title_from_prompt};
@@ -177,6 +177,15 @@ impl Hedy {
         self.start_task_with(request, None)
     }
 
+    /// `start_task` with `account` for this task only instead of the
+    /// project's (`hedy do -a`): every phase runs with it. The user's own
+    /// choice, never a switch Hedy makes (rule 3); a protected project or an
+    /// account another one reserves refuses it, as any launch (rule 4).
+    pub fn start_task_as(&self, request: NewTask, account: &str) -> AppResult<Task> {
+        let account = self.account(account)?.id;
+        self.start_task_traced(request, None, None, Some(account))
+    }
+
     /// `start_task`, optionally continuing a conversation: its context opens
     /// the prompt, before the user's instruction (see `carry`).
     pub(super) fn start_task_with(
@@ -184,7 +193,7 @@ impl Hedy {
         request: NewTask,
         carry: Option<Carry>,
     ) -> AppResult<Task> {
-        self.start_task_traced(request, carry, None)
+        self.start_task_traced(request, carry, None, None)
     }
 
     /// A run of a skill trial: marked before its worktree and its agent
@@ -194,7 +203,7 @@ impl Hedy {
     pub(super) fn start_task_for_trial(&self, request: NewTask, run: TrialRef) -> AppResult<Task> {
         let id = self.new_task_id(self.clock.now_ms());
         self.mark_trial_run(&id, &run)?;
-        let started = self.start_task_traced(request, None, Some((id.clone(), run)));
+        let started = self.start_task_traced(request, None, Some((id.clone(), run)), None);
         if started.is_err() && self.task(&id).is_err() {
             self.forget_trial_run(&id);
         }
@@ -206,16 +215,24 @@ impl Hedy {
         request: NewTask,
         carry: Option<Carry>,
         trial: Option<(TaskId, TrialRef)>,
+        account: Option<AccountId>,
     ) -> AppResult<Task> {
         let project = self.project_at(&request.project)?;
-        let main_account = project.account.clone().ok_or(AppError::NoAccountResolved)?;
+        // An account picked for this task does every phase.
+        let (main_account, phases) = match account {
+            Some(account) => (account, PhasePlan::new()),
+            None => (
+                project.account.clone().ok_or(AppError::NoAccountResolved)?,
+                project.phases.clone(),
+            ),
+        };
         if request.prompt.trim().is_empty() {
             return Err(AppError::EmptyPrompt);
         }
         check_model(request.model.as_deref())?;
         let stages = pipeline(
             &main_account,
-            &project.phases,
+            &phases,
             request.mode,
             request.plan_first,
             request.model.as_deref(),
@@ -2538,6 +2555,97 @@ mod tests {
         assert!(request.prompt.contains("Claude Opus estaba trabajando"));
         assert!(request.prompt.contains("1. Hacer"));
         assert!(f.agents.calls().contains(&AgentCall::Stop));
+    }
+
+    fn plain_request(f: &Fixture, project: &str) -> NewTask {
+        NewTask {
+            images: Vec::new(),
+            project: f.dir(project),
+            prompt: "Agrega recordatorios".into(),
+            mode: TaskMode::Project,
+            model: None,
+            plan_first: true,
+            permissions: None,
+        }
+    }
+
+    #[test]
+    fn an_account_picked_for_one_task_does_every_phase_and_only_that_task() {
+        use crate::domain::{Assignment, PhasePlan};
+        let f = Fixture::new();
+        f.add_claude("Personal");
+        f.add_codex("ChatGPT");
+        f.fs.add_git_root("/code/agenda");
+        let agenda = f.dir("/code/agenda");
+        f.hedy.use_account(&agenda, "personal", None).unwrap();
+        f.hedy
+            .set_project_phases(
+                &agenda,
+                PhasePlan::from([(
+                    Phase::Review,
+                    Assignment {
+                        account: AccountId::new("personal").unwrap(),
+                        model: None,
+                    },
+                )]),
+            )
+            .unwrap();
+
+        let task = f
+            .hedy
+            .start_task_as(plain_request(&f, "/code/agenda"), "chatgpt")
+            .unwrap();
+        assert_eq!(task.account.as_str(), "chatgpt");
+        assert!(task.stages.iter().all(|s| s.account.as_str() == "chatgpt"));
+        assert_eq!(
+            task.stages.iter().map(|s| s.phase).collect::<Vec<_>>(),
+            vec![Phase::Plan, Phase::Implement],
+            "the project's phases stay out"
+        );
+        assert_eq!(f.agents.last_request().launch.env[0].0, "CODEX_HOME");
+        // The project keeps its own account.
+        let project = f.hedy.project_for(&agenda).unwrap().unwrap();
+        assert_eq!(project.account.unwrap().as_str(), "personal");
+
+        assert!(matches!(
+            f.hedy
+                .start_task_as(plain_request(&f, "/code/agenda"), "nadie"),
+            Err(AppError::AccountNotFound(_))
+        ));
+    }
+
+    #[test]
+    fn an_account_picked_for_one_task_respects_protected_projects() {
+        let f = Fixture::new();
+        f.add_claude("Personal");
+        f.add_claude("Trabajo");
+        f.fs.add_git_root("/code/tienda");
+        f.fs.add_git_root("/code/blog");
+        f.hedy
+            .use_account(&f.dir("/code/tienda"), "trabajo", Some(true))
+            .unwrap();
+        f.hedy
+            .use_account(&f.dir("/code/blog"), "personal", None)
+            .unwrap();
+        // A protected project only uses its own account…
+        let err = f
+            .hedy
+            .start_task_as(plain_request(&f, "/code/tienda"), "personal")
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            AppError::Domain(crate::domain::DomainError::ProtectedProject { .. })
+        ));
+        // …and its account is not offered elsewhere.
+        let err = f
+            .hedy
+            .start_task_as(plain_request(&f, "/code/blog"), "trabajo")
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            AppError::Domain(crate::domain::DomainError::AccountReserved { .. })
+        ));
+        assert!(f.agents.requests().is_empty(), "nothing started");
     }
 
     #[test]
