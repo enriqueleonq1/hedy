@@ -26,7 +26,7 @@ async function setup() {
   await user.click(await screen.findByRole("button", { name: /^hedy/ }));
   const sections = await screen.findByRole("navigation", { name: "Secciones del proyecto" });
   await user.click(within(sections).getByRole("button", { name: "Memoria" }));
-  await screen.findByRole("heading", { level: 1, name: "Memoria de hedy" });
+  await screen.findByRole("heading", { level: 1, name: "hedy" });
   await screen.findByRole("region", { name: "Decisiones" });
   return { api, user };
 }
@@ -93,6 +93,21 @@ describe("Memory", () => {
     const readers = screen.getByRole("region", { name: "Quién la lee" });
     await userEvent.click(within(readers).getByRole("switch", { name: "Claude personal lee la memoria" }));
     expect(await within(readers).findByText("apagada")).toBeInTheDocument();
+  });
+
+  it("drops the kind under its heading, and keeps a note to review that still holds", async () => {
+    const { api, user } = await setup();
+    // "DECISIONES" says it already: no "Decisión" on each card.
+    const decisions = screen.getByRole("region", { name: "Decisiones" });
+    expect(within(decisions).queryByText("Decisión")).toBeNull();
+
+    const stale = screen.getByRole("region", { name: "Para revisar" });
+    const confirm = vi.spyOn(api, "confirmNote");
+    await user.click(within(stale).getByRole("button", { name: "Sigue vigente" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Para revisar" })).toBeNull());
+    expect(confirm).toHaveBeenCalledTimes(1);
+    // Still a note, in its group.
+    expect(within(screen.getByRole("region", { name: "Convenciones" })).getByText("El deploy se hace los viernes")).toBeInTheDocument();
   });
 
   it("puts the contradiction first and resolves it by keeping one note", async () => {
@@ -225,7 +240,7 @@ describe("Memory", () => {
     const { user } = renderAt(HEDY, api);
     await screen.findByRole("region", { name: "Decisiones" });
     const bar = screen.getByRole("searchbox", { name: "Pregunta o busca en tu memoria" });
-    expect(bar).toHaveAttribute("placeholder", "Pregunta o busca… (Enter pregunta)");
+    expect(bar).toHaveAttribute("placeholder", "Busca en las notas o pregúntale algo a tu memoria");
     await user.type(bar, "pytest");
     const results = await screen.findByRole("region", { name: "Resultados" });
     expect(within(results).getAllByRole("listitem")).toHaveLength(1);
@@ -301,7 +316,7 @@ describe("Memoria's hub", () => {
   ])("lands %s in Memoria's right section", async (hash, selected, para) => {
     renderAt(hash);
     // In a project the heading names it, as Resumen and Ajustes do.
-    expect(await screen.findByRole("heading", { level: 1, name: para === "Todo" ? "Memoria" : "Memoria de hedy" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: para === "Todo" ? "Memoria" : "hedy" })).toBeInTheDocument();
     await waitFor(() => expect(tab(selected)).toHaveAttribute("aria-selected", "true"));
     expect(screen.getByRole("combobox", { name: "Para" })).toHaveTextContent(para);
   });
@@ -412,10 +427,12 @@ describe("Memoria's hub", () => {
     const memory = api.memory.bind(api);
     const graph = api.memoryGraph.bind(api);
     vi.spyOn(api, "memory").mockImplementation((path) => (failing ? Promise.reject("disco lleno") : memory(path)));
-    vi.spyOn(api, "memoryGraph").mockImplementation(() => (failing ? Promise.reject("disco lleno") : graph()));
+    vi.spyOn(api, "memoryGraph").mockImplementation((project) => (failing ? Promise.reject("disco lleno") : graph(project)));
     const { user } = renderAt(HEDY, api);
     const notes = (await screen.findByText("No se pudo leer la memoria.")).closest("[role=alert]") as HTMLElement;
     expect(notes).toHaveTextContent("disco lleno");
+    // Nowhere to put a note while the notes are not there.
+    expect(screen.getByRole("button", { name: "+ Nueva nota" })).toBeDisabled();
     failing = false;
     await user.click(within(notes).getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByRole("region", { name: "Decisiones" })).toBeInTheDocument();
@@ -432,6 +449,9 @@ describe("Memoria's hub", () => {
     const { user } = renderAt("#memory", new MockApi());
     expect(await screen.findByText("Aún no hay proyectos")).toBeInTheDocument();
     expect(screen.queryByText("Las notas viven en cada proyecto. Elige uno:")).toBeNull();
+    // Nothing to ask or browse yet: no ask bar, no tabs.
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByRole("tablist")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Nuevo proyecto" }));
     expect(await screen.findByRole("dialog", { name: "Nuevo proyecto" })).toBeInTheDocument();
   });

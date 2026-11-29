@@ -54,7 +54,7 @@ describe("Asking the memory", () => {
     expect(within(panel).getByRole("heading", { name: "Fuentes" })).toBeInTheDocument();
     const source = within(panel).getByRole("list");
     expect(within(source).getByText(/Los precios se guardan en USD/)).toBeInTheDocument();
-    expect(within(source).getByText(/Tuya · proyecto hedy/)).toBeInTheDocument();
+    expect(within(source).getByText(/Personal · proyecto hedy/)).toBeInTheDocument();
     expect(within(panel).getByText(/leyó \d+ notas de tu memoria/)).toBeInTheDocument();
 
     await ask(user, "¿Qué tipografía usan los correos?");
@@ -220,6 +220,18 @@ describe("Asking the memory", () => {
     // Asking does not leave the map (its cited notes light up on the canvas).
     expect(map.isConnected).toBe(true);
     expect(screen.getByRole("tab", { name: /^Mapa/ })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("draws a project's map with only what its tasks read, never the protected project", async () => {
+    const api = MockApi.withSampleData();
+    const graph = vi.spyOn(api, "memoryGraph");
+    renderAt(`#m=${encodeURIComponent("/code/hedy")}&map`, api);
+    const legend = await screen.findByRole("list", { name: "Grupos del grafo" }, { timeout: 5000 });
+    expect(graph).toHaveBeenCalledWith("/code/hedy");
+    expect(within(legend).queryByText("tienda")).toBeNull();
+    expect(within(legend).getByText("hedy")).toBeInTheDocument();
+    const nodes = (await graph.mock.results[0]!.value).nodes;
+    expect(nodes.some((n: { id: string }) => n.id === "p:/code/tienda")).toBe(false);
   });
 
   it("does not offer a global note when writing down a protected project's answer", async () => {

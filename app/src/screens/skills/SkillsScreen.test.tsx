@@ -161,17 +161,31 @@ describe("Skills section", () => {
     expect(await screen.findByText(/exportadas? a \/code\/nuevo-proyecto\./)).toBeInTheDocument();
   });
 
-  it("says why Importar and Exportar are off with no projects and no skills", async () => {
+  it("says why Exportar is off with no skills, and offers to import some", async () => {
+    const api = MockApi.withSampleData();
+    api.delayMs = 0;
+    for (const item of await api.skillsOverview()) {
+      if (item.skill.status === "proposed") await api.rejectSkill(item.skill.id);
+      else await api.removeSkill(item.skill.id);
+    }
+    history.replaceState(null, "", "#skills");
+    render(<App api={api} queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />);
+    expect(await screen.findByText("Todavía no hay habilidades.", {}, { timeout: 5000 })).toBeInTheDocument();
+    const exporting = screen.getByRole("button", { name: "Exportar" });
+    expect(exporting).toBeDisabled();
+    expect(exporting).toHaveAccessibleDescription(/Aún no hay habilidades que exportar\./);
+    // The empty list's next step: the same import as the header's.
+    expect(screen.getAllByRole("button", { name: "Importar" })).toHaveLength(2);
+  });
+
+  it("with no projects, starts with a project: nothing to import into or export yet", async () => {
     const api = new MockApi();
     api.delayMs = 0;
     history.replaceState(null, "", "#skills");
     render(<App api={api} queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />);
-    const exporting = await screen.findByRole("button", { name: "Exportar" });
-    await waitFor(() => expect(exporting).toBeDisabled());
-    expect(exporting).toHaveAccessibleDescription(/Aún no hay habilidades que exportar\./);
-    const importing = screen.getByRole("button", { name: "Importar" });
-    expect(importing).toBeDisabled();
-    expect(importing).toHaveAccessibleDescription(/Para importar, primero crea o abre un proyecto\./);
+    expect(await screen.findByText("Aún no hay proyectos")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Exportar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Importar" })).toBeNull();
   });
 
   it("says when the skills did not load and tries again", async () => {

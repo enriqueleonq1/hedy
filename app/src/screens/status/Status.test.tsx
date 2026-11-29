@@ -104,7 +104,7 @@ describe("Status", () => {
     const sections = screen.getByRole("navigation", { name: "Secciones del proyecto" });
     expect(within(sections).getByRole("button", { name: "Resumen" })).toHaveAttribute("aria-current", "page");
     await user.click(within(sections).getByRole("button", { name: "Memoria" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Memoria de hedy" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "hedy" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Para" })).toHaveTextContent("hedy");
   });
 
@@ -114,7 +114,7 @@ describe("Status", () => {
     await openSummary(user);
     await screen.findByRole("region", { name: "Tests" });
     await user.click(within(screen.getByRole("navigation", { name: "Secciones del proyecto" })).getByRole("button", { name: "Ajustes" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Ajustes de hedy" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "hedy" })).toBeInTheDocument();
     expect(window.location.hash).toBe(`#ps=${encodeURIComponent("/code/hedy")}`);
   });
 
@@ -191,7 +191,7 @@ describe("Status", () => {
     await user.click(screen.getByRole("button", { name: /^hedy/ }));
     const again = await screen.findByRole("navigation", { name: "Secciones del proyecto" });
     await user.click(within(again).getByRole("button", { name: "Memoria" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Memoria de hedy" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "hedy" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Para" })).toHaveTextContent("hedy");
     expect(window.location.hash).toBe(`#m=${encodeURIComponent("/code/hedy")}`);
   });

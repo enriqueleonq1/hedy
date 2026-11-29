@@ -20,9 +20,12 @@ export function NoteCard({
   note,
   replaces = null,
   similar = [],
+  kind = true,
 }: {
   project: string;
   note: Note;
+  /** Its kind as a label; off under a heading that already says it ("Decisiones"). */
+  kind?: boolean;
   replaces?: Note | null;
   similar?: Note[];
 }) {
@@ -96,7 +99,7 @@ export function NoteCard({
         ) : (
           <p className="note__text">{note.text}</p>
         )}
-        <span className={`category category--${note.category}`}>{t(CATEGORY_LABEL[note.category])}</span>
+        {kind && <span className={`category category--${note.category}`}>{t(CATEGORY_LABEL[note.category])}</span>}
       </div>
       {looksLike.length > 0 && (
         <section className="note__similar" aria-label={t("memory.similar.title")}>
@@ -166,19 +169,20 @@ export function NoteCard({
             </Button>
           </>
         ) : (
-          <>
+          // Quiet until the note is pointed at or focused; red only once Quitar asks to confirm.
+          <span className="note__actions">
             {team && note.project !== null && (
-              <Button small onClick={() => setWhoFor("project")}>
+              <Button small variant="ghost" onClick={() => setWhoFor("project")}>
                 {t("team.who.share")}
               </Button>
             )}
-            <Button small onClick={edit}>
+            <Button small variant="ghost" onClick={edit}>
               {t("common.edit")}
             </Button>
             <ConfirmButton small className="note__forget" confirmLabel={t("common.forgetConfirm")} onConfirm={() => forget.mutate(undefined)}>
               {t("common.forget")}
             </ConfirmButton>
-          </>
+          </span>
         )}
       </div>
       {whoFor && team && (

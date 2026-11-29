@@ -865,7 +865,16 @@ export class MockApi implements HedyApi {
     return [...team, ...local];
   }
 
-  async memoryGraph(): Promise<MemoryGraph> {
+  async memoryGraph(project?: string | null): Promise<MemoryGraph> {
+    // One project: its notes, every project's unless it is protected, and its team's (as the backend).
+    const one = project ? this.state.projects.find((p) => p.path === project) : undefined;
+    if (project && !one) throw `no hay un proyecto en ${project}`;
+    const home = one ? this.homes.get(one.path) : undefined;
+    const projects = one ? [one] : this.state.projects;
+    const teams = one ? this.teamList.filter((t) => home?.kind === "team" && home.team === t.summary.id) : this.teamList;
+    const localNotes = this.notes.filter(
+      (n) => n.status === "approved" && (!one || n.project === one.path || (n.project === null && !one.protected)),
+    );
     const nodes: GraphNode[] = [];
     const links: MemoryGraph["links"] = [];
     const seen = new Set<string>();
@@ -878,14 +887,14 @@ export class MockApi implements HedyApi {
     };
     const link = (a: string, b: string) => links.push({ source: a, target: b });
     const topic = (from: string, name: string | null) => name && link(from, node(`topic:${name}`, "topic", `# ${name}`, "topic"));
-    node("you", "you", "Tú", "you");
-    for (const p of this.state.projects) {
+    if (!one || localNotes.some((n) => n.project === null)) node("you", "you", "Tú", "you");
+    for (const p of projects) {
       node(`p:${p.path}`, "project", p.name, `project:${p.path}`);
       const home = this.homes.get(p.path);
       if (home?.kind === "team") link(`p:${p.path}`, `t:${home.team}`);
     }
-    for (const t of this.teamList) node(`t:${t.summary.id}`, "team", t.summary.name, `team:${t.summary.id}`);
-    for (const n of this.notes.filter((n) => n.status === "approved")) {
+    for (const t of teams) node(`t:${t.summary.id}`, "team", t.summary.name, `team:${t.summary.id}`);
+    for (const n of localNotes) {
       const owner = n.project && seen.has(`p:${n.project}`) ? `p:${n.project}` : "you";
       const id = node(`n:${n.id}`, "note", n.text, owner === "you" ? "you" : `project:${n.project}`, {
         source: { kind: "local", id: n.id },
@@ -894,9 +903,9 @@ export class MockApi implements HedyApi {
       link(id, owner);
       topic(id, n.topic);
     }
-    for (const t of this.teamList) {
+    for (const t of teams) {
       const team = `t:${t.summary.id}`;
-      for (const n of t.notes) {
+      for (const n of t.notes.filter((n) => !one || n.teamLayer || n.project === one.path)) {
         const id = node(`n:${t.summary.id}:${n.uid}`, "note", n.text, `team:${t.summary.id}`, {
           source: { kind: "team", team: t.summary.id, uid: n.uid },
           layer: n.teamLayer ? "team" : "project",
@@ -908,7 +917,8 @@ export class MockApi implements HedyApi {
         topic(id, n.topic);
       }
     }
-    return structuredClone({ nodes, links, hiddenNotes: 0 });
+    // Only links between nodes that are there (a project's team may be left out).
+    return structuredClone({ nodes, links: links.filter((l) => seen.has(l.source) && seen.has(l.target)), hiddenNotes: 0 });
   }
 
   async addNote(project: string | null, text: string, category: NoteCategory): Promise<Note> {
@@ -975,6 +985,12 @@ export class MockApi implements HedyApi {
   async forgetNote(id: number): Promise<void> {
     this.note(id);
     this.notes = this.notes.filter((n) => n.id !== id);
+  }
+
+  async confirmNote(id: number): Promise<void> {
+    const note = this.note(id);
+    const now = Math.floor(Date.now() / 1000);
+    this.notes = this.notes.map((n) => (n.id === note.id ? { ...n, lastUsed: Math.max(n.lastUsed ?? 0, now) } : n));
   }
 
   async keepNote(_keep: number, forget: number): Promise<void> {

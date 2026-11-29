@@ -2,6 +2,8 @@
 // AI thinks, trying a skill with and without it, importing and exporting.
 
 const es = {
+  "skillLib.meta.change": "Cambio por aprobar",
+  "skillLib.meta.proposalTag": "Por aprobar",
   "skillLib.title": "Habilidades",
   "skillLib.subtitle": "Procedimientos que tus IAs cargan cuando los necesitan. Solo dentro de Hedy, salvo que tú los saques.",
   "skillLib.import": "Importar",
@@ -34,7 +36,6 @@ const es = {
   "skillLib.meta.you": "tú",
   "skillLib.meta.outside": "también fuera de Hedy",
   "skillLib.meta.tokens": "{n} tokens",
-  "skillLib.meta.proposed": "propuesta",
 
   "skillLib.detail.edit": "Editar",
   "skillLib.detail.try": "Probarla",
@@ -193,6 +194,8 @@ const es = {
 };
 
 const en: Record<keyof typeof es, string> = {
+  "skillLib.meta.change": "Change to approve",
+  "skillLib.meta.proposalTag": "To approve",
   "skillLib.title": "Skills",
   "skillLib.subtitle": "Procedures your AIs load when they need them. Only inside Hedy, unless you take them out.",
   "skillLib.import": "Import",
@@ -225,7 +228,6 @@ const en: Record<keyof typeof es, string> = {
   "skillLib.meta.you": "you",
   "skillLib.meta.outside": "also outside Hedy",
   "skillLib.meta.tokens": "{n} tokens",
-  "skillLib.meta.proposed": "proposal",
 
   "skillLib.detail.edit": "Edit",
   "skillLib.detail.try": "Try it",

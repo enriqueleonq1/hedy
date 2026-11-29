@@ -11,6 +11,7 @@ import { useUnsavedChanges } from "../../code/editor/unsaved";
 import { Button, ConfirmButton } from "../../components/ui/Button";
 import { Segmented } from "../../components/ui/controls";
 import { Dialog } from "../../components/ui/Dialog";
+import { EmptyState } from "../../components/ui/EmptyState";
 import type { View } from "../../components/Layout";
 import { MenuButton, type MenuItem } from "../../components/ui/Menu";
 import { Select, type SelectSection } from "../../components/ui/Select";
@@ -366,13 +367,7 @@ export function FlowsScreen({
   ].filter((s) => s.options.length > 0);
   if (draft && draft.key === null && flow) sections.unshift({ title: t("flows.picker.unsaved"), options: [{ value: "", label: flow.name || t("flows.untitled") }] });
 
-  const status = readOnly
-    ? t("flows.status.template")
-    : saving
-      ? t("flows.status.saving")
-      : dirty
-        ? t("flows.status.unsaved")
-        : t("flows.status.saved");
+  const status = saving ? t("flows.status.saving") : dirty ? t("flows.status.unsaved") : t("flows.status.saved");
   const canRun = !!draft?.key && !dirty && issues.length === 0;
   const isDefault = !!draft?.key && defaults.data?.start?.key === draft.key;
 
@@ -403,6 +398,16 @@ export function FlowsScreen({
   };
   const point = insertionPoint();
 
+  // The list did not load: say so with a way to try again, and nothing to act on.
+  if (flows.isError && !flow) {
+    return (
+      <div className="screen flows">
+        <ProjectHead name={project.name} path={path} current="flows" onTab={(tab) => onNavigate(projectTabView(tab, path))} />
+        <EmptyState error title={t("flows.loadError")} text={errorMessage(flows.error, t)} onRetry={() => void flows.refetch()} />
+      </div>
+    );
+  }
+
   return (
     <div className="screen flows">
       <ProjectHead name={project.name} path={path} current="flows" onTab={(tab) => onNavigate(projectTabView(tab, path))} />
@@ -413,12 +418,10 @@ export function FlowsScreen({
             title={t("flows.picker.label")}
             value={draft?.key ?? ""}
             sections={sections}
+            disabled={!flow}
             onChange={(key) => key && void switchTo(key)}
             className="flows-bar__picker"
           />
-          <Button small variant="ghost" onClick={() => void startNew()}>
-            {t("flows.new")}
-          </Button>
           <Segmented
             label={t("flows.mode.label")}
             value={mode}
@@ -428,69 +431,81 @@ export function FlowsScreen({
               { value: "list", label: t("flows.mode.list") },
             ]}
           />
+          <Button small variant="ghost" disabled={!flows.data} onClick={() => void startNew()}>
+            {t("flows.new")}
+          </Button>
         </div>
-        <div className="flows-bar__group">
-          <span className="flows-bar__status" role="status" data-dirty={dirty || undefined}>
-            {status}
-          </span>
-          {issues.length > 0 && (
-            <button type="button" className="flows-bar__issues" onClick={() => setSelection(null)}>
-              {t("flows.issues.count", { count: String(issues.length) })}
-            </button>
-          )}
-          {!readOnly && reviewers > 1 && (
-            <span className="flows-bar__note" role="note">
-              {t("flows.note.reviewers", { count: String(reviewers) })}
-            </span>
-          )}
-          {!readOnly && draft?.key && (
-            <ConfirmButton small variant="ghost" confirmLabel={t("flows.delete.confirm")} onConfirm={() => void remove()}>
-              {t("flows.delete")}
-            </ConfirmButton>
-          )}
-          {/* An admin shares a saved flow of theirs with the project's team. */}
-          {share?.admin && !readOnly && draft?.key && !dirty && issues.length === 0 && flow && (
-            <Button small variant="ghost" onClick={() => void shareIt(draft.key ?? "")}>
-              {t("flows.team.share", { team: share.name })}
-            </Button>
-          )}
-          {share?.admin && entry?.scope === "team" && flow && (
-            <ConfirmButton small variant="ghost" confirmLabel={t("flows.team.unshareConfirm")} onConfirm={() => void unshareIt(flow.name)}>
-              {t("flows.team.unshare")}
-            </ConfirmButton>
-          )}
-          {readOnly ? (
-            flow && (
+        {/* Nothing to save or run until a flow is open. */}
+        {flow && (
+          <div className="flows-bar__group flows-bar__group--end">
+            {/* A template says it is read-only in the panel, beside its fields. */}
+            {!readOnly && (
+              <span className="flows-bar__status" role="status" data-dirty={dirty || undefined}>
+                {status}
+              </span>
+            )}
+            {issues.length > 0 && (
+              <button type="button" className="flows-bar__issues" onClick={() => setSelection(null)}>
+                {t("flows.issues.count", { count: String(issues.length) })}
+              </button>
+            )}
+            {!readOnly && reviewers > 1 && (
+              <span className="flows-bar__note" role="note">
+                {t("flows.note.reviewers", { count: String(reviewers) })}
+              </span>
+            )}
+            {!readOnly && draft?.key && (
+              <ConfirmButton small variant="ghost" confirmLabel={t("flows.delete.confirm")} onConfirm={() => void remove()}>
+                {t("flows.delete")}
+              </ConfirmButton>
+            )}
+            {/* An admin shares a saved flow of theirs with the project's team. */}
+            {/* Rarely used: behind "⋯", so the bar stays one row. */}
+            {share?.admin && !readOnly && draft?.key && !dirty && issues.length === 0 && (
+              <MenuButton
+                label={t("flows.more")}
+                className="btn btn--ghost btn--small"
+                items={[{ label: t("flows.team.share", { team: share.name }), onSelect: () => void shareIt(draft.key ?? "") }]}
+              >
+                <span aria-hidden="true">⋯</span>
+              </MenuButton>
+            )}
+            {share?.admin && entry?.scope === "team" && (
+              <ConfirmButton small variant="ghost" confirmLabel={t("flows.team.unshareConfirm")} onConfirm={() => void unshareIt(flow.name)}>
+                {t("flows.team.unshare")}
+              </ConfirmButton>
+            )}
+            {canRun && (
+              <Button
+                small
+                variant="ghost"
+                aria-pressed={isDefault}
+                title={t(isDefault ? "flows.default.onHint" : "flows.default.offHint")}
+                onClick={() => void makeDefault(isDefault ? null : (draft?.key ?? null))}
+              >
+                {t(isDefault ? "flows.default.on" : "flows.default.off")}
+              </Button>
+            )}
+            {readOnly ? (
               <Button small onClick={() => void startNew(flow)}>
                 {t("flows.duplicate")}
               </Button>
-            )
-          ) : (
-            <Button small variant={dirty ? "primary" : "secondary"} disabled={!dirty || saving || issues.length > 0} onClick={() => void save()}>
-              {t("flows.save")}
-            </Button>
-          )}
-          {canRun && (
+            ) : (
+              <Button small variant={dirty ? "primary" : "secondary"} disabled={!dirty || saving || issues.length > 0} onClick={() => void save()}>
+                {t("flows.save")}
+              </Button>
+            )}
             <Button
               small
-              variant="ghost"
-              aria-pressed={isDefault}
-              title={t(isDefault ? "flows.default.onHint" : "flows.default.offHint")}
-              onClick={() => void makeDefault(isDefault ? null : (draft?.key ?? null))}
+              variant={dirty ? "secondary" : "primary"}
+              disabled={!canRun}
+              title={canRun ? undefined : t(dirty || !draft?.key ? "flows.run.saveFirst" : "flows.run.fixFirst")}
+              onClick={() => setRunning(true)}
             >
-              {t(isDefault ? "flows.default.on" : "flows.default.off")}
+              {t("flows.run")}
             </Button>
-          )}
-          <Button
-            small
-            variant={dirty ? "secondary" : "primary"}
-            disabled={!canRun}
-            title={canRun ? undefined : t(dirty || !draft?.key ? "flows.run.saveFirst" : "flows.run.fixFirst")}
-            onClick={() => setRunning(true)}
-          >
-            {t("flows.run")}
-          </Button>
-        </div>
+          </div>
+        )}
         {heavy && value && (
           <div className="flow-value" role="note">
             <span>
@@ -539,15 +554,7 @@ export function FlowsScreen({
             addItems={addItems}
             overlay={
               <>
-                <FrameStrip flow={flow} onOpen={() => setSelection(null)} />
-                {readOnly && (
-                  <div className="flow-banner" onPointerDown={(e) => e.stopPropagation()}>
-                    <span>{entry?.scope === "team" ? t("flows.team.banner", { name: entry.by ?? "" }) : t("flows.template.banner")}</span>
-                    <Button small variant="primary" onClick={() => void startNew(flow)}>
-                      {t("flows.duplicate")}
-                    </Button>
-                  </div>
-                )}
+                <FrameStrip flow={flow} readOnly={readOnly} onOpen={() => setSelection(null)} />
                 {!readOnly && point && (
                   <div className="flow-dock" onPointerDown={(e) => e.stopPropagation()}>
                     <MenuButton label={t("flows.add")} className="btn btn--primary btn--small flow-dock__add" items={addItems(point)} align="start">
@@ -567,6 +574,7 @@ export function FlowsScreen({
             projectAccount={project.account ?? undefined}
             issues={issues}
             readOnly={readOnly}
+            readOnlyNote={readOnly ? (entry?.scope === "team" ? t("flows.team.banner", { name: entry.by ?? "" }) : t("flows.template.banner")) : undefined}
             scope={entry?.scope}
             onChange={change}
             onSelect={setSelection}
@@ -601,14 +609,35 @@ export function FlowsScreen({
   );
 }
 
-/** What every role shares, over the canvas; a click opens it in the panel. */
-function FrameStrip({ flow, onOpen }: { flow: Flow; onOpen: () => void }) {
+/**
+ * What every role shares, over the canvas; a click opens it in the panel. A
+ * flow without one offers to add it; a read-only one with nothing shows nothing.
+ */
+function FrameStrip({ flow, readOnly, onOpen }: { flow: Flow; readOnly: boolean; onOpen: () => void }) {
   const t = useT();
   const { goal, rules = [], files = [] } = flow.frame;
+  const empty = !goal?.trim() && rules.length === 0 && files.length === 0;
+  if (empty && readOnly) return null;
   return (
-    <button type="button" className="flow-frame" onPointerDown={(e) => e.stopPropagation()} onClick={onOpen}>
-      <span className="flow-frame__title">{goal?.trim() ? goal : t("flows.frame.none")}</span>
-      {rules.length > 0 && <span className="flow-frame__chip">{t("flows.frame.rulesCount", { count: String(rules.length) })}</span>}
+    <button
+      type="button"
+      className={`flow-frame${empty ? " flow-frame--empty" : ""}`}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={onOpen}
+    >
+      {empty ? (
+        <span className="flow-frame__title">
+          <span aria-hidden="true">+ </span>
+          {t("flows.frame.add")}
+        </span>
+      ) : (
+        <span className="flow-frame__title">{goal?.trim() ? goal : t("flows.frame.none")}</span>
+      )}
+      {rules.length > 0 && (
+        <span className="flow-frame__chip">
+          {rules.length === 1 ? t("flows.frame.rulesOne") : t("flows.frame.rulesCount", { count: String(rules.length) })}
+        </span>
+      )}
       {files.slice(0, 2).map((f) => (
         <span key={f} className="flow-frame__chip flow-frame__chip--mono">
           {f}
@@ -648,12 +677,13 @@ function RunDialog({
       title={t("flows.run.title", { name: flowName })}
       onClose={onClose}
       footer={
+        // [Cancelar] [Empezar], as every dialog: the main action last, on the right.
         <>
-          <Button variant="primary" disabled={!ready} onClick={() => void go()}>
-            {t("flows.run.start")}
-          </Button>
           <Button variant="ghost" onClick={onClose}>
             {t("common.cancel")}
+          </Button>
+          <Button variant="primary" disabled={!ready} onClick={() => void go()}>
+            {t("flows.run.start")}
           </Button>
         </>
       }

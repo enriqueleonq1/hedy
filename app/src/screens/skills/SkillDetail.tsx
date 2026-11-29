@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 
 import type { Project, SkillFinding, SkillOverview, SkillReview } from "../../api/types";
+import { Markdown } from "../../components/Markdown";
 import { Button, ConfirmButton } from "../../components/ui/Button";
 import { Switch } from "../../components/ui/controls";
 import { Select } from "../../components/ui/Select";
@@ -237,9 +238,9 @@ export function SkillDetail({
           <Update before={item.replaces} after={skill} />
         </>
       ) : (
-        <pre className="skill-detail__body" aria-label={t("skillLib.detail.steps")}>
-          {skill.body}
-        </pre>
+        <section className="skill-detail__steps" aria-label={t("skillLib.detail.steps")}>
+          <Markdown text={skill.body} className="skill-detail__body skill__body--md" />
+        </section>
       )}
     </section>
   );

@@ -12,7 +12,7 @@ import { useT } from "../../i18n";
 import { useThemeName, useThemeTokens } from "../../theme/ThemeProvider";
 import { accountPalette, DEFAULT_ACCOUNT_COLOR, themes } from "../../theme/tokens";
 import { revealHidden } from "./citations";
-import { alphaAt, buildSim, extent, nodeOf, remember, settle, settled, tick, type SimNode } from "./graphLayout";
+import { alphaAt, bounds, buildSim, nodeOf, remember, settle, settled, tick, type SimNode } from "./graphLayout";
 
 /** Fill colours (never text): teams, then projects, by order of appearance. */
 const hex = (label: string) => accountPalette.find((c) => c.label === label)?.hex ?? DEFAULT_ACCOUNT_COLOR;
@@ -20,6 +20,12 @@ const hex = (label: string) => accountPalette.find((c) => c.label === label)?.he
 const FALLBACK = themes.dark;
 const TEAM_COLORS = [hex("color.purple"), hex("color.pink")];
 const PROJECT_COLORS = [hex("color.cyan"), hex("color.blue"), hex("color.teal"), hex("color.orange")];
+
+/** Room the title and tools (top) and the legend and count (bottom) take over the canvas. */
+const TOP = 56;
+const BOTTOM = 76;
+/** Up to this many nodes, topics and people are labelled at any zoom. */
+const LABEL_ALL_UNDER = 60;
 
 /** Time for the simulation in each frame while it settles. */
 const FRAME_BUDGET_MS = 9;
@@ -107,9 +113,10 @@ export function MemoryGraphView({ graph, cited, answer, onSelect }: GraphProps) 
           });
     observer?.observe(el);
 
-    // Its extent changes only while it settles.
-    let ext = extent(sim);
-    const scale = () => (Math.min(width, height) * 0.46) / ext.radius;
+    // Its box changes only while it settles. At zoom 1 all of it fits the
+    // room the title, the tools and the legend leave free.
+    let ext = bounds(sim);
+    const scale = () => Math.min((width * 0.86) / ext.w, (Math.max(80, height - TOP - BOTTOM) * 0.86) / ext.h, 2.2);
     let hover: SimNode | null = null;
     let drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | null = null;
     let lastAnswer = -1;
@@ -225,7 +232,7 @@ export function MemoryGraphView({ graph, cited, answer, onSelect }: GraphProps) 
         do tick(sim);
         while (!settled(sim) && performance.now() < until);
         if (settled(sim)) remember(sim);
-        ext = extent(sim);
+        ext = bounds(sim);
       }
       const ready = settled(sim) || alphaAt(sim.ticks) < 0.05;
       const c = cam.current;
@@ -263,7 +270,7 @@ export function MemoryGraphView({ graph, cited, answer, onSelect }: GraphProps) 
       c.z += (c.tz - c.z) * ease;
       const k = scale() * c.z;
       const cx = width / 2;
-      const cy = height / 2;
+      const cy = TOP + (height - TOP - BOTTOM) / 2;
       const drift = reduce ? 0 : 0.7;
       for (const n of sim.nodes) {
         n.sx = cx + (n.x + Math.sin(now * 0.0005 + n.phase) * drift - c.x) * k;
@@ -365,7 +372,7 @@ export function MemoryGraphView({ graph, cited, answer, onSelect }: GraphProps) 
         ctx.arc(qx, qy, 9 + pulse * 14, 0, Math.PI * 2);
         ctx.stroke();
         ctx.globalAlpha = glow;
-        ctx.font = '600 11px "Geist Mono Variable", ui-monospace, monospace';
+        ctx.font = '600 11px "Geist Variable", system-ui, sans-serif';
         ctx.textAlign = "center";
         ctx.fillStyle = tk.ink ?? FALLBACK.ink;
         ctx.fillText(t("ask.graph.question"), qx, qy - 16);
@@ -411,7 +418,7 @@ export function MemoryGraphView({ graph, cited, answer, onSelect }: GraphProps) 
       ctx.textAlign = "center";
       for (const n of sim.nodes) {
         const main = n.node.kind === "team" || n.node.kind === "project" || n.node.kind === "you";
-        if (!n.hub || (!main && c.z < 1.3 && !focus.has(n))) continue;
+        if (!n.hub || (!main && c.z < 1.3 && sim.nodes.length > LABEL_ALL_UNDER && !focus.has(n))) continue;
         ctx.globalAlpha = intro * (focused ? (focus.has(n) ? 1 : 0.12) : 1);
         ctx.fillStyle = main ? (tk.ink ?? FALLBACK.ink) : (tk.muted ?? FALLBACK.muted);
         ctx.font = `${main ? 600 : 500} 11px "Geist Variable", system-ui, sans-serif`;
@@ -496,14 +503,25 @@ export function MemoryGraphView({ graph, cited, answer, onSelect }: GraphProps) 
               : revealHidden(graph.nodes.find((n) => n.group === group && n.kind === "project")?.label ?? group)}
           </li>
         ))}
-        <li>
-          <span className="ask-graph__dot" style={{ background: hex("color.yellow") }} aria-hidden />
-          {t("ask.graph.yours")}
-        </li>
-        <li>
-          <span className="ask-graph__dot" style={{ background: hex("color.green") }} aria-hidden />
-          {t("ask.graph.topics")}
-        </li>
+        {/* Only what is on the map: a project's own may have no notes of yours, people or topics. */}
+        {graph.nodes.some((n) => n.kind === "you") && (
+          <li>
+            <span className="ask-graph__dot" style={{ background: hex("color.yellow") }} aria-hidden />
+            {t("ask.graph.yours")}
+          </li>
+        )}
+        {graph.nodes.some((n) => n.kind === "topic") && (
+          <li>
+            <span className="ask-graph__dot" style={{ background: hex("color.green") }} aria-hidden />
+            {t("ask.graph.topics")}
+          </li>
+        )}
+        {graph.nodes.some((n) => n.kind === "person") && (
+          <li>
+            <span className="ask-graph__dot" style={{ background: tokens.muted ?? FALLBACK.muted }} aria-hidden />
+            {t("ask.graph.people")}
+          </li>
+        )}
       </ul>
       {graph.hiddenNotes > 0 && (
         <p className="ask-graph__hidden">{t("ask.graph.hidden", { n: notes, hidden: graph.hiddenNotes })}</p>

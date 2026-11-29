@@ -1,6 +1,7 @@
 // Asking the memory and its graph (docs/decisions.md §36).
 
 const es = {
+  "ask.graph.people": "Personas del equipo",
   "ask.nav": "Memoria",
   "ask.openProject": "Abrir en su proyecto",
   "ask.title": "Pregunta a tu memoria",
@@ -29,8 +30,8 @@ const es = {
   "ask.place.team": "Equipo {team} · para todo el equipo",
   "ask.place.teamProject": "Equipo {team} · proyecto {project}",
   "ask.place.otherProject": "Equipo {team} · un proyecto que no está en esta computadora",
-  "ask.place.mineProject": "Tuya · proyecto {project}",
-  "ask.place.mine": "Tuya · todos los proyectos",
+  "ask.place.mineProject": "Personal · proyecto {project}",
+  "ask.place.mine": "Personal · todos los proyectos",
   "ask.node.you": "Tú: tus notas para todos los proyectos",
   "ask.node.team": "Equipo",
   "ask.node.project": "Proyecto",
@@ -53,6 +54,7 @@ const es = {
 };
 
 const en: Record<keyof typeof es, string> = {
+  "ask.graph.people": "Team members",
   "ask.nav": "Memory",
   "ask.openProject": "Open in its project",
   "ask.title": "Ask your memory",
@@ -81,8 +83,8 @@ const en: Record<keyof typeof es, string> = {
   "ask.place.team": "Team {team} · for the whole team",
   "ask.place.teamProject": "Team {team} · project {project}",
   "ask.place.otherProject": "Team {team} · a project not on this computer",
-  "ask.place.mineProject": "Yours · project {project}",
-  "ask.place.mine": "Yours · every project",
+  "ask.place.mineProject": "Personal · project {project}",
+  "ask.place.mine": "Personal · every project",
   "ask.node.you": "You: your notes for every project",
   "ask.node.team": "Team",
   "ask.node.project": "Project",

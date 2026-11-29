@@ -106,9 +106,13 @@ pub async fn look_in_code(
     .await
 }
 
+/// The whole memory, or (with `project`) only what that project's tasks read.
 #[tauri::command]
-pub async fn memory_graph(state: State<'_, AppState>) -> CommandResult<MemoryGraph> {
-    blocking(&state, |h| h.memory_graph()).await
+pub async fn memory_graph(
+    state: State<'_, AppState>,
+    project: Option<PathBuf>,
+) -> CommandResult<MemoryGraph> {
+    blocking(&state, move |h| h.memory_graph(project.as_deref())).await
 }
 
 /// The commands with the arguments `tauriApi.ts` sends, through Tauri's IPC
@@ -220,6 +224,28 @@ mod tests {
                 .unwrap()
                 .iter()
                 .any(|l| l["source"] == note["id"] || l["target"] == note["id"])
+        );
+
+        // One project's map, as Memoria asks for it from a project.
+        let other = tmp.path().join("agenda");
+        std::fs::create_dir_all(other.join(".git")).unwrap();
+        hedy.use_account(&other, "claude", None).unwrap();
+        hedy.add_note(Some(&other), "Citas cada 30 min", Category::Convention)
+            .unwrap();
+        let notes = |graph: &Value| -> Vec<String> {
+            graph["nodes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|n| n["kind"] == "note")
+                .map(|n| n["label"].as_str().unwrap().to_owned())
+                .collect()
+        };
+        let one = call("memory_graph", json!({ "project": project })).unwrap();
+        assert_eq!(notes(&one), ["Fondo oscuro #0F1117"]);
+        assert_eq!(
+            notes(&call("memory_graph", json!({ "project": null })).unwrap()).len(),
+            2
         );
     }
 }

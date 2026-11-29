@@ -37,15 +37,14 @@ const es = {
   "skills.form.description": "Cuándo usarla",
   "skills.form.descriptionHint": "Una línea: las IAs la leen para decidir si la necesitan.",
   "skills.form.body": "Pasos (Markdown)",
-  "skills.form.where": "Dónde",
-  "skills.form.project": "Este proyecto",
+  "skills.form.where": "Para",
+  "skills.form.project": "Solo este proyecto",
   "skills.form.global": "Todos tus proyectos",
   "skills.form.saveApprove": "Guardar y aprobar",
   "skills.new.title": "Nueva habilidad",
   "skills.new.save": "Guardar habilidad",
   "skills.new.bodyPlaceholder": "1. npm run build\n2. npm run test:e2e",
 
-  "skills.where.title": "Dónde la leen tus IAs",
   "skills.where.native":
     "Se quedan dentro de Hedy. Claude Code las recibe solo en las sesiones que abre Hedy, como el complemento «hedy» (/hedy:<nombre>). Codex, Gemini CLI, Kimi Code y Antigravity las leen en .agents/skills dentro de la carpeta de cada tarea, excluida de git. Tu proyecto y tus CLIs de siempre no las ven.",
   "skills.where.tools":
@@ -95,15 +94,14 @@ const en: Record<keyof typeof es, string> = {
   "skills.form.description": "When to use it",
   "skills.form.descriptionHint": "One line: the AIs read it to decide whether they need it.",
   "skills.form.body": "Steps (Markdown)",
-  "skills.form.where": "Where",
-  "skills.form.project": "This project",
+  "skills.form.where": "For",
+  "skills.form.project": "This project only",
   "skills.form.global": "All your projects",
   "skills.form.saveApprove": "Save and approve",
   "skills.new.title": "New skill",
   "skills.new.save": "Save skill",
   "skills.new.bodyPlaceholder": "1. npm run build\n2. npm run test:e2e",
 
-  "skills.where.title": "Where your AIs read them",
   "skills.where.native":
     "They stay inside Hedy. Claude Code gets them only in the sessions Hedy starts, as the “hedy” plugin (/hedy:<name>). Codex, Gemini CLI, Kimi Code and Antigravity read them from .agents/skills in each task's folder, kept out of git. Your project and your usual CLIs never see them.",
   "skills.where.tools":

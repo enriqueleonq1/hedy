@@ -4,7 +4,7 @@
 //! this PC: nothing of it is sent anywhere.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
@@ -175,18 +175,50 @@ impl Hedy {
     /// The memory as a graph: every approved note of this PC (protected
     /// projects' too: it is only shown here) and every team's this PC
     /// reads, the newest [`GRAPH_NOTES_MAX`].
-    pub fn memory_graph(&self) -> AppResult<MemoryGraph> {
-        self.memory_graph_within(GRAPH_NOTES_MAX)
+    ///
+    /// With `project`, only what that project's tasks read: its notes, the
+    /// notes for every project unless it is protected (rule 4), and the
+    /// notes of the team its memory lives in. No other project shows.
+    pub fn memory_graph(&self, project: Option<&Path>) -> AppResult<MemoryGraph> {
+        self.memory_graph_within(project, GRAPH_NOTES_MAX)
     }
 
-    pub(crate) fn memory_graph_within(&self, max_notes: usize) -> AppResult<MemoryGraph> {
-        let projects = self.projects()?;
-        let teams: Vec<_> = self.teams()?.into_iter().filter(|t| !t.waiting).collect();
+    pub(crate) fn memory_graph_within(
+        &self,
+        project: Option<&Path>,
+        max_notes: usize,
+    ) -> AppResult<MemoryGraph> {
+        let (projects, teams, mut local) = match project {
+            None => {
+                let projects = self.projects()?;
+                let mut local = self.store.notes(None, false)?;
+                for project in &projects {
+                    local.extend(self.store.notes(Some(&project.path), false)?);
+                }
+                let teams: Vec<_> = self.teams()?.into_iter().filter(|t| !t.waiting).collect();
+                (projects, teams, local)
+            }
+            Some(path) => {
+                let project = self.project_at(path)?;
+                let local = self
+                    .store
+                    .notes(Some(&project.path), Self::with_global(&project))?;
+                let home = match self.store.memory_home(&project.path)? {
+                    Some(MemoryHome::Team(team)) => Some(team),
+                    _ => None,
+                };
+                let teams: Vec<_> = self
+                    .teams()?
+                    .into_iter()
+                    .filter(|t| !t.waiting && home.as_deref() == Some(t.id.as_str()))
+                    .collect();
+                (vec![project], teams, local)
+            }
+        };
         let mut notes: Vec<GraphNote> = Vec::new();
-        let mut local = self.store.notes(None, false)?;
-        for project in &projects {
-            local.extend(self.store.notes(Some(&project.path), false)?);
-        }
+        // Each note once (the global ones come with every project's list).
+        let mut seen = BTreeSet::new();
+        local.retain(|n| seen.insert(n.id));
         for note in local
             .into_iter()
             .filter(|n| n.status == NoteStatus::Approved)
@@ -210,8 +242,18 @@ impl Hedy {
             });
         }
         for team in &teams {
-            // A team this PC cannot read now leaves only its node.
-            for note in self.team_notes(&team.id).unwrap_or_default() {
+            // A team this PC cannot read now leaves only its node. For one
+            // project: the team's own notes and that project's.
+            for note in self
+                .team_notes(&team.id)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|n| {
+                    project.is_none()
+                        || n.team_layer
+                        || n.project.as_deref() == projects.first().map(|p| p.path.as_path())
+                })
+            {
                 let owner = match (&note.project, note.team_layer) {
                     (_, true) => Owner::Team(team.id.clone()),
                     (Some(path), false) if projects.iter().any(|p| &p.path == path) => {
@@ -257,7 +299,13 @@ impl Hedy {
         notes.truncate(max_notes);
 
         let mut g = Builder::default();
-        let you = g.node("you", GraphKind::You, &tr!("Tú", "You"), "you");
+        // "Tú" only where notes of every project are part of it.
+        let with_you = project.is_none() || notes.iter().any(|n| matches!(n.owner, Owner::You));
+        let you = if with_you {
+            g.node("you", GraphKind::You, &tr!("Tú", "You"), "you")
+        } else {
+            "you".to_owned()
+        };
         for project in &projects {
             let id = g.node(
                 &format!("p:{}", project.path.display()),
@@ -369,7 +417,7 @@ mod tests {
             .unwrap();
         f.hedy.approve_note(topic.id).unwrap();
 
-        let g = f.hedy.memory_graph().unwrap();
+        let g = f.hedy.memory_graph(None).unwrap();
         assert_eq!(kinds(&g, GraphKind::You), ["Tú"]);
         assert_eq!(kinds(&g, GraphKind::Project), ["tienda", "agenda"]);
         assert_eq!(kinds(&g, GraphKind::Topic), ["# ui/colores"]);
@@ -391,6 +439,49 @@ mod tests {
     }
 
     #[test]
+    fn a_project_graph_holds_only_what_its_tasks_read_and_never_a_protected_project() {
+        let f = Fixture::new();
+        f.add_claude("Personal");
+        f.add_claude("Trabajo");
+        for dir in ["/code/tienda", "/code/agenda"] {
+            f.fs.add_git_root(dir);
+        }
+        let (tienda, agenda) = (f.dir("/code/tienda"), f.dir("/code/agenda"));
+        f.hedy.use_account(&agenda, "personal", None).unwrap();
+        // Protected: its notes stay its own, and it reads no notes of every project.
+        f.hedy.use_account(&tienda, "trabajo", Some(true)).unwrap();
+        f.hedy
+            .add_note(Some(&tienda), "Precios con IVA", Category::Rule)
+            .unwrap();
+        f.hedy
+            .add_note(Some(&agenda), "Citas cada 30 min", Category::Convention)
+            .unwrap();
+        f.hedy
+            .add_note(None, "Responde en español", Category::Preference)
+            .unwrap();
+
+        let g = f.hedy.memory_graph(Some(&agenda)).unwrap();
+        assert_eq!(kinds(&g, GraphKind::Project), ["agenda"]);
+        assert_eq!(kinds(&g, GraphKind::You), ["Tú"]);
+        let mut notes = kinds(&g, GraphKind::Note);
+        notes.sort_unstable();
+        assert_eq!(notes, ["Citas cada 30 min", "Responde en español"]);
+
+        let g = f.hedy.memory_graph(Some(&tienda)).unwrap();
+        assert_eq!(kinds(&g, GraphKind::Project), ["tienda"]);
+        assert_eq!(kinds(&g, GraphKind::Note), ["Precios con IVA"]);
+        assert!(kinds(&g, GraphKind::You).is_empty());
+        assert!(g.links.iter().all(|l| {
+            g.nodes.iter().any(|n| n.id == l.source) && g.nodes.iter().any(|n| n.id == l.target)
+        }));
+
+        // Everything, on this PC only, still shows both.
+        let all = f.hedy.memory_graph(None).unwrap();
+        assert_eq!(kinds(&all, GraphKind::Note).len(), 3);
+        assert!(f.hedy.memory_graph(Some(&f.dir("/code/nada"))).is_err());
+    }
+
+    #[test]
     fn a_huge_memory_shows_its_newest_notes_and_says_how_many_are_left_out() {
         let f = Fixture::new();
         for i in 0..(GRAPH_NOTES_MAX + 50) {
@@ -399,7 +490,7 @@ mod tests {
                 .add_note(None, &format!("nota {i}"), Category::Convention)
                 .unwrap();
         }
-        let g = f.hedy.memory_graph().unwrap();
+        let g = f.hedy.memory_graph(None).unwrap();
         let notes = kinds(&g, GraphKind::Note);
         assert_eq!(notes.len(), GRAPH_NOTES_MAX);
         assert_eq!(g.hidden_notes, 50);

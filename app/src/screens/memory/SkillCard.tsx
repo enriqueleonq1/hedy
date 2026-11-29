@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { Skill, SkillDraft } from "../../api/types";
+import { Markdown } from "../../components/Markdown";
 import { Button, ConfirmButton } from "../../components/ui/Button";
 import { timeAgo } from "../../format";
 import { useT } from "../../i18n";
@@ -96,7 +97,7 @@ export function SkillCard({
           <p className="skill__description">{skill.description}</p>
           <details className="skill__steps" open={proposed}>
             <summary>{proposed ? t("skills.card.steps") : t("skills.card.showSteps")}</summary>
-            <pre className="skill__body">{skill.body}</pre>
+            <Markdown text={skill.body} className="skill__body skill__body--md" />
           </details>
         </>
       )}
@@ -129,8 +130,9 @@ export function SkillCard({
             </Button>
           </>
         ) : (
-          <>
-            <Button small onClick={() => setEditing(true)}>
+          // As a note's: quiet until pointed at or focused, red only to confirm.
+          <span className="note__actions">
+            <Button small variant="ghost" onClick={() => setEditing(true)}>
               {t("common.edit")}
             </Button>
             <ConfirmButton
@@ -141,7 +143,7 @@ export function SkillCard({
             >
               {t("skills.card.remove")}
             </ConfirmButton>
-          </>
+          </span>
         )}
       </div>
     </li>

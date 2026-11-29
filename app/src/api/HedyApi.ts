@@ -348,7 +348,8 @@ export interface HedyApi {
   /** A question answered only from the notes, each claim citing its own (docs/decisions.md §36). */
   askMemory(question: string, scope: AskScope, account?: string | null): Promise<MemoryAnswer>;
   /** Every note this person can read here, as a graph (only shown on this PC). */
-  memoryGraph(): Promise<MemoryGraph>;
+  /** The whole memory as a graph, or only what `project`'s tasks read (never another project). */
+  memoryGraph(project?: string | null): Promise<MemoryGraph>;
   /**
    * "Revisar con tus reglas": a task's changes against the written rules of
    * its project, each break on an added line citing its note (docs/decisions.md §37).
@@ -366,6 +367,8 @@ export interface HedyApi {
   replaceNote(proposal: number, target: number): Promise<void>;
   /** Forgets a note, or rejects a proposal. */
   forgetNote(id: number): Promise<void>;
+  /** "Sigue vigente": a note to review still holds; it leaves the review list (no use counted). */
+  confirmNote(id: number): Promise<void>;
   /** Resolves a contradiction. */
   keepNote(keep: number, forget: number): Promise<void>;
   dismissContradiction(a: number, b: number): Promise<void>;

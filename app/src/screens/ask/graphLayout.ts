@@ -318,6 +318,22 @@ export function extent(sim: Sim): { x: number; y: number; radius: number } {
   return { x, y, radius: Math.max(40, radii[Math.floor((radii.length - 1) * 0.985)] ?? 1) };
 }
 
+/**
+ * The box the graph fills, in its own units: where the camera looks to show
+ * all of it at once (a lone hub away from the rest stays in view).
+ */
+export function bounds(sim: Sim): { x: number; y: number; w: number; h: number } {
+  if (sim.nodes.length === 0) return { x: 0, y: 0, w: 80, h: 80 };
+  let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const n of sim.nodes) {
+    minX = Math.min(minX, n.x);
+    maxX = Math.max(maxX, n.x);
+    minY = Math.min(minY, n.y);
+    maxY = Math.max(maxY, n.y);
+  }
+  return { x: (minX + maxX) / 2, y: (minY + maxY) / 2, w: Math.max(80, maxX - minX), h: Math.max(80, maxY - minY) };
+}
+
 /** The graph node of a source of an answer, if the graph has it. */
 export function nodeOf(sim: Sim, ref: SourceRef): SimNode | undefined {
   return sim.byId.get(ref.kind === "local" ? `n:${ref.id}` : `n:${ref.team}:${ref.uid}`);

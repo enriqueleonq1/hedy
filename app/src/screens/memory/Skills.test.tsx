@@ -16,7 +16,7 @@ async function setup(api = MockApi.withSampleData()) {
   await user.click(await screen.findByRole("button", { name: /^hedy/ }));
   const sections = await screen.findByRole("navigation", { name: "Secciones del proyecto" });
   await user.click(within(sections).getByRole("button", { name: "Memoria" }));
-  await screen.findByRole("heading", { level: 1, name: "Memoria de hedy" });
+  await screen.findByRole("heading", { level: 1, name: "hedy" });
   await user.click(screen.getByRole("tab", { name: /^Habilidades/ }));
   return { api, user };
 }
@@ -58,7 +58,9 @@ describe("Skills", () => {
     expect(within(own).getByRole("listitem", { name: "publicar-version" })).toBeInTheDocument();
     const global = screen.getByRole("region", { name: "Tuyas · en todos los proyectos" });
     expect(within(global).getByText("todos los proyectos")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Dónde la leen tus IAs" })).toHaveTextContent(".agents/skills");
+    // Where the AIs read them: technical detail, in «Cómo funciona», not beside the list.
+    expect(screen.queryByRole("region", { name: "Dónde la leen tus IAs" })).toBeNull();
+    expect(screen.getByText("Cómo funciona").closest("details")).toHaveTextContent(".agents/skills");
   });
 
   it("approves, rejects, edits before approving and deletes", async () => {
@@ -128,7 +130,7 @@ describe("Skills", () => {
     expect((await api.skills("/code/hedy")).approved.some((s) => s.name === "agregar-endpoint")).toBe(true);
   });
 
-  it("shows the mascot when there are no skills, and protected projects stay apart", async () => {
+  it("offers to write the first skill when there are none, and protected projects stay apart", async () => {
     const api = MockApi.withSampleData();
     api.delayMs = 0;
     for (const skill of (await api.skills("/code/hedy")).approved) await api.removeSkill(skill.id);
@@ -136,9 +138,15 @@ describe("Skills", () => {
     history.replaceState(null, "", `#k=${encodeURIComponent("/code/tienda")}`);
     render(<App api={api} queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />);
     expect(await screen.findByText("Todavía no hay habilidades.")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Durmiendo" })).toBeInTheDocument();
     expect(screen.getByText(/Proyecto protegido: sus habilidades se quedan aquí/)).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "+ Nueva habilidad" }));
+    // The empty state's action and the tab's own open the same dialog.
+    const add = screen.getAllByRole("button", { name: "+ Nueva habilidad" });
+    expect(add).toHaveLength(2);
+    await userEvent.setup().click(add[1]!);
+    const dialog = screen.getByRole("dialog", { name: "Nueva habilidad" });
+    // [Cancelar] [Guardar habilidad] at the dialog's foot, as in every dialog.
+    const foot = within(dialog).getByRole("button", { name: "Guardar habilidad" }).parentElement as HTMLElement;
+    expect(within(foot).getAllByRole("button").map((b) => b.textContent)).toEqual(["Cancelar", "Guardar habilidad"]);
     expect(screen.queryByRole("radio", { name: "Todos tus proyectos" })).not.toBeInTheDocument();
   });
 });

@@ -804,7 +804,7 @@ describe("Composer", () => {
     const menu = screen.getByRole("menu", { name: "Más acciones" });
     expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Nueva tareaCtrl+N", "Abrir en VS Code", "Estado", "Memoria"]);
     await user.click(within(menu).getByRole("menuitem", { name: "Memoria" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Memoria de hedy" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "hedy" })).toBeInTheDocument();
     expect(window.location.hash).toBe(`#m=${encodeURIComponent("/code/hedy")}`);
     expect(screen.getByRole("combobox", { name: "Para" })).toHaveTextContent("hedy");
   });

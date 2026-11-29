@@ -157,6 +157,9 @@ pub trait MemoryRepository: Send + Sync {
     fn revise_note(&self, id: i64, revision: &NoteRevision) -> PortResult<()>;
     fn set_note_status(&self, id: i64, status: NoteStatus) -> PortResult<()>;
     fn delete_note(&self, id: i64) -> PortResult<()>;
+    /// The user said the note still holds: it counts as seen at `at` (no use
+    /// is recorded), so it leaves "para revisar".
+    fn confirm_note(&self, id: i64, at: i64) -> PortResult<()>;
     /// The project's notes, plus global ones when `with_global`. `None`: only global.
     fn notes(&self, project: Option<&Path>, with_global: bool) -> PortResult<Vec<Note>>;
     /// Full-text search, best matches first.

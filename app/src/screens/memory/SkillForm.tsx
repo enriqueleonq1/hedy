@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { SkillDraft } from "../../api/types";
 import { Button } from "../../components/ui/Button";
@@ -14,6 +14,8 @@ export function SkillForm({
   onSubmit,
   onCancel,
   extraSubmit,
+  formId,
+  onReady,
 }: {
   initial: SkillDraft;
   canBeGlobal: boolean;
@@ -23,13 +25,21 @@ export function SkillForm({
   onCancel: () => void;
   /** A second way to submit, such as "Guardar y aprobar". */
   extraSubmit?: { label: string; onSubmit: (draft: SkillDraft) => void };
+  /**
+   * In a dialog: the form's id, for a submit button in the dialog's footer;
+   * the form then draws no buttons of its own and says when it can be sent.
+   */
+  formId?: string;
+  onReady?: (ready: boolean) => void;
 }) {
   const t = useT();
   const [draft, setDraft] = useState(initial);
   const set = (change: Partial<SkillDraft>) => setDraft((d) => ({ ...d, ...change }));
   const ready = draft.name.trim() !== "" && draft.description.trim() !== "" && draft.body.trim() !== "";
+  useEffect(() => onReady?.(ready), [ready, onReady]);
   return (
     <form
+      id={formId}
       className="skill__form"
       onSubmit={(e) => {
         e.preventDefault();
@@ -71,19 +81,21 @@ export function SkillForm({
           />
         </div>
       )}
-      <div className="actions">
-        <Button type="submit" variant={extraSubmit ? "secondary" : "primary"} small disabled={!ready || busy}>
-          {submitLabel}
-        </Button>
-        {extraSubmit && (
-          <Button variant="primary" small disabled={!ready || busy} onClick={() => extraSubmit.onSubmit(draft)}>
-            {extraSubmit.label}
+      {!formId && (
+        <div className="actions">
+          <Button type="submit" variant={extraSubmit ? "secondary" : "primary"} small disabled={!ready || busy}>
+            {submitLabel}
           </Button>
-        )}
-        <Button small variant="ghost" onClick={onCancel}>
-          {t("common.cancel")}
-        </Button>
-      </div>
+          {extraSubmit && (
+            <Button variant="primary" small disabled={!ready || busy} onClick={() => extraSubmit.onSubmit(draft)}>
+              {extraSubmit.label}
+            </Button>
+          )}
+          <Button small variant="ghost" onClick={onCancel}>
+            {t("common.cancel")}
+          </Button>
+        </div>
+      )}
     </form>
   );
 }

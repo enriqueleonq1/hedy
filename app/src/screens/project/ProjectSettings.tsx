@@ -50,25 +50,16 @@ export function ProjectSettings({
 
   return (
     <div className="screen project-settings">
-      <div className="project-settings__head">
-        <button type="button" className="link-button project-settings__back" onClick={() => onNavigate?.({ screen: "workspace", project: path })}>
-          <span aria-hidden>← </span>
-          {t("projectSettings.back", { name: project.name })}
-        </button>
-        <ProjectHead
-          name={project.name}
-          title={t("projectSettings.title", { name: project.name })}
-          path={path}
-          current="settings"
-          onTab={(tab) => onNavigate?.(projectTabView(tab, path))}
-        />
+      {/* The same head as the project's other tabs: the tabs are the way back. */}
+      <ProjectHead name={project.name} path={path} current="settings" onTab={(tab) => onNavigate?.(projectTabView(tab, path))} />
+      <div className="project-settings__cards">
+        <AccountCard project={project} overview={overview} />
+        <WorkingCard project={project} more={<StepsFields project={project} overview={overview} />} />
+        <GeneralCard project={project} />
+        <BlockedFilesCard project={project} />
+        <MemoryHomeCard project={path} />
+        <DangerCard project={project} onRemoved={() => onNavigate?.({ screen: "welcome" })} />
       </div>
-      <AccountCard project={project} overview={overview} />
-      <WorkingCard project={project} more={<StepsFields project={project} overview={overview} />} />
-      <GeneralCard project={project} />
-      <BlockedFilesCard project={project} />
-      <MemoryHomeCard project={path} />
-      <DangerCard project={project} onRemoved={() => onNavigate?.({ screen: "welcome" })} />
     </div>
   );
 }
@@ -171,7 +162,9 @@ function StepsFields({ project, overview }: { project: Project; overview: Overvi
         {project.protected ? t("projectSettings.steps.protected") : t("projectSettings.steps.text")}
       </p>
       <div className="phases">
-        {STEPS.map(({ phase, label: labelKey, optional }) => {
+        {/* Planning is a step only with «Propone un plan» on; the optional ones are
+            extra AI steps, apart from Hedy's checks and the clean-context review above. */}
+        {STEPS.filter(({ phase }) => phase !== "plan" || project.working.plan).map(({ phase, label: labelKey, optional }) => {
           const step = t(labelKey);
           const assigned = project.phases[phase];
           // A required step on the project's own account reads as "Cuenta del proyecto".
@@ -202,6 +195,7 @@ function StepsFields({ project, overview }: { project: Project; overview: Overvi
           ];
           return (
             <div key={phase} className="phase-row">
+              {phase === "tests" && <p className="phases__group">{t("projectSettings.steps.extra")}</p>}
               <span className="phase-row__label">{step}</span>
               <Select
                 label={t("projectSettings.step.accountFor", { step })}

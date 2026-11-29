@@ -155,7 +155,7 @@ describe("The accounts list", () => {
     expect(within(table.closest("section")!).getByRole("button", { name: "Abrir carpeta…" })).toBeEnabled();
 
     await user.click(within(tienda!).getByText("Café Aurora"));
-    expect(await screen.findByRole("heading", { level: 1, name: "Ajustes de tienda" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "tienda" })).toBeInTheDocument();
     expect(window.location.hash).toBe(`#ps=${encodeURIComponent("/code/tienda")}`);
   });
 });

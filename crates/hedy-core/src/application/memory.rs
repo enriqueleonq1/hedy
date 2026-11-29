@@ -359,6 +359,14 @@ impl Hedy {
         Ok(self.store.delete_note(id)?)
     }
 
+    /// "Sigue vigente": an approved note the user still holds true leaves
+    /// "para revisar" until it goes unused again for as long.
+    pub fn confirm_note(&self, id: i64) -> AppResult<Note> {
+        self.note_or_error(id)?;
+        self.store.confirm_note(id, self.clock.now_ms() / 1000)?;
+        self.note_or_error(id)
+    }
+
     /// Resolves a contradiction: keep one note, forget the other.
     pub fn keep_note(&self, keep: i64, forget: i64) -> AppResult<()> {
         self.note_or_error(keep)?;
@@ -849,6 +857,38 @@ mod tests {
         assert!(view.protected);
         let agenda = f.hedy.memory(&f.dir("/code/agenda")).unwrap();
         assert!(agenda.notes.iter().all(|n| n.text != "Regla del trabajo"));
+    }
+
+    #[test]
+    fn a_note_confirmed_as_current_leaves_the_review_list() {
+        let f = setup();
+        let agenda = f.dir("/code/agenda");
+        let note = f
+            .hedy
+            .add_note(
+                Some(&agenda),
+                "El deploy es los viernes",
+                Category::Convention,
+            )
+            .unwrap();
+        f.clock.advance(61 * 24 * 60 * 60);
+        let stale = |f: &Fixture| f.hedy.memory(&agenda).unwrap().stale;
+        assert_eq!(
+            stale(&f).iter().map(|n| n.id).collect::<Vec<_>>(),
+            [note.id]
+        );
+
+        let confirmed = f.hedy.confirm_note(note.id).unwrap();
+        assert!(stale(&f).is_empty());
+        // Not a use: the count stays.
+        assert_eq!(confirmed.uses, 0);
+        // Unused for as long again, it asks again.
+        f.clock.advance(61 * 24 * 60 * 60);
+        assert_eq!(stale(&f).len(), 1);
+        assert!(matches!(
+            f.hedy.confirm_note(9999),
+            Err(AppError::NoteNotFound(9999))
+        ));
     }
 
     #[test]
