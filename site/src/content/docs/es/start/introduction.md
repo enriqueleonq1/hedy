@@ -43,7 +43,8 @@ Le sacarás más provecho a Hedy si:
 - **Nunca cambia de cuenta solo.** Ante un límite, te pregunta.
 - **No tiene servidor.** Todo corre en tu computadora, sin telemetría y sin cuenta con nosotros.
 
-Por ahora Hedy funciona en Linux.
+Por ahora, Hedy funciona en distribuciones de Linux basadas en Arch. Otras distros, macOS y Windows
+están en desarrollo; mira [Instalación](/hedy/es/start/installation/).
 
 ## Siguientes pasos
 

@@ -10,7 +10,7 @@ Claude Code, Codex, Gemini CLI, Kimi Code and Antigravity, plus DeepSeek, GLM, K
 by API key. As many accounts as you have, without mixing them up.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-7c5cff)](LICENSE)
-![Platform](https://img.shields.io/badge/platform-Linux-555)
+![Platform](https://img.shields.io/badge/platform-Arch%20Linux-555)
 [![Release](https://img.shields.io/github/v/release/enriqueleonq1/hedy?color=7c5cff&label=release)](https://github.com/enriqueleonq1/hedy/releases)
 [![Docs](https://img.shields.io/badge/docs-English%20%C2%B7%20Espa%C3%B1ol-7c5cff)](https://enriqueleonq1.github.io/hedy/)
 
@@ -116,16 +116,16 @@ These are enforced in code, not just written down:
 
 ## Install
 
-Hedy is Linux-only for now. You'll need the CLIs you want to use already installed (`claude`,
-`codex`, `gemini`…) and `git`; `gh` is optional, for pull requests.
+For now, Hedy is available only for **Arch-based Linux distributions** (Arch, CachyOS, EndeavourOS,
+Manjaro…). Other Linux distributions, macOS and Windows are a work in progress. You'll need the
+CLIs you want to use already installed (`claude`, `codex`, `gemini`…) and `git`; `gh` is optional,
+for pull requests.
 
 Each [release](https://github.com/enriqueleonq1/hedy/releases) has:
 
-- `Hedy_*_amd64.deb` for Debian, Ubuntu 22.04+ and Linux Mint 21+: `sudo apt install ./Hedy_*_amd64.deb`
-- `Hedy_*.AppImage` for anywhere else: `chmod +x Hedy_*.AppImage` and open it
 - an Arch package (`hedy-*.pkg.tar.zst`): `sudo pacman -U hedy-*.pkg.tar.zst`, app and command
 - `hedy-cli-*-x86_64-linux.tar.gz`, the `hedy` command on its own: put it on your `PATH`
-  (`~/.local/bin` works). The `.deb` and the AppImage include the app only.
+  (`~/.local/bin` works)
 
 From source (Rust as pinned in `rust-toolchain.toml`, Node 20+ and the
 [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)):

@@ -1,12 +1,21 @@
 ---
 title: Instalación
-description: Instala la app de Hedy y el comando hedy en Linux, revisa tu configuración y mantenla al día.
+description: Instala la app de Hedy y el comando hedy en Linux basado en Arch, revisa tu configuración y mantenla al día.
 ---
 
-import { Tabs, TabItem, Aside } from "@astrojs/starlight/components";
+import { Aside } from "@astrojs/starlight/components";
+import Platforms from "../../../../components/Platforms.astro";
 
-Hedy funciona en Linux (x86_64). Cada [versión](https://github.com/enriqueleonq1/hedy/releases)
-trae la app de escritorio, un paquete para Arch y el comando `hedy` por separado.
+Por ahora, Hedy está disponible solo para **distribuciones de Linux basadas en Arch** (x86_64):
+Arch, CachyOS, EndeavourOS, Manjaro y similares. Otras distros de Linux, macOS y Windows están en
+desarrollo.
+
+<Platforms lang="es" />
+
+<Aside type="caution" title="¿No usas una distro basada en Arch?">
+El soporte para Debian, Ubuntu, Fedora y otras distros, macOS y Windows viene en camino. Sigue las
+[versiones](https://github.com/enriqueleonq1/hedy/releases) para saber cuándo llega.
+</Aside>
 
 ## Requisitos
 
@@ -21,23 +30,9 @@ trae la app de escritorio, un paquete para Arch y el comando `hedy` por separado
 
 ## Instalar
 
-<Tabs syncKey="distro">
-<TabItem label="Debian / Ubuntu">
-
-Para Debian, Ubuntu 22.04+ y Linux Mint 21+. Descarga `Hedy_*_amd64.deb` de la versión e
-instálalo:
-
-```sh
-sudo apt install ./Hedy_*_amd64.deb
-```
-
-El `.deb` trae solo la app. Para tener también el comando `hedy`, instálalo desde el
-[archivo de la CLI](#solo-el-comando-hedy).
-
-</TabItem>
-<TabItem label="Arch / CachyOS">
-
-Descarga `hedy-*.pkg.tar.zst` de la versión. Instala la app y el comando `hedy`:
+Descarga `hedy-*.pkg.tar.zst` de la
+[última versión](https://github.com/enriqueleonq1/hedy/releases/latest). Instala la app y el
+comando `hedy`:
 
 ```sh
 sudo pacman -U hedy-*.pkg.tar.zst
@@ -51,26 +46,10 @@ makepkg -f
 sudo pacman -U hedy-*.pkg.tar.zst
 ```
 
-</TabItem>
-<TabItem label="AppImage">
-
-Para cualquier otra distribución. Descarga `Hedy_*.AppImage`, hazlo ejecutable y ábrelo:
-
-```sh
-chmod +x Hedy_*.AppImage
-./Hedy_*.AppImage
-```
-
-El AppImage trae solo la app. Para tener también el comando `hedy`, instálalo desde el
-[archivo de la CLI](#solo-el-comando-hedy).
-
-</TabItem>
-</Tabs>
-
 ### Solo el comando `hedy`
 
-Cada versión trae `hedy-cli-<versión>-x86_64-linux.tar.gz`, con el binario `hedy` dentro.
-Extráelo en una carpeta de tu `PATH`:
+Si solo quieres la terminal, cada versión trae `hedy-cli-<versión>-x86_64-linux.tar.gz`, con el
+binario `hedy` dentro. Extráelo en una carpeta de tu `PATH`:
 
 ```sh
 mkdir -p ~/.local/bin
@@ -80,7 +59,7 @@ hedy --version
 
 ### Desde el código
 
-Necesitas Rust (stable), Node.js 20+ y los
+En una distro basada en Arch, necesitas Rust (stable), Node.js 20+ y los
 [requisitos de Tauri](https://v2.tauri.app/start/prerequisites/). Desde un clon del repositorio:
 
 ```sh
@@ -110,9 +89,7 @@ sesión con los comandos de la propia CLI.
 
 Hedy no se actualiza solo. Para actualizar, instala la nueva versión igual que la instalaste:
 
-- **.deb:** `sudo apt install ./Hedy_*_amd64.deb` con el archivo nuevo.
-- **Arch:** `sudo pacman -U` con el paquete nuevo, o `git pull` y otra vez `makepkg -f`.
-- **AppImage:** reemplaza el archivo viejo por el nuevo.
+- **Paquete de Arch:** `sudo pacman -U` con el paquete nuevo, o `git pull` y otra vez `makepkg -f`.
 - **Archivo de la CLI:** extrae el `hedy` nuevo sobre el viejo.
 - **Desde el código:** `git pull` y otra vez `cargo install --path crates/hedy-cli --force`.
 

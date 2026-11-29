@@ -44,7 +44,8 @@ You'll get the most out of Hedy if you:
 - **It never switches accounts on its own.** On a limit, it asks you.
 - **It has no server.** Everything runs on your computer, with no telemetry and no account with us.
 
-Hedy runs on Linux for now.
+For now, Hedy runs on Arch-based Linux distributions. Other distros, macOS and Windows are a work
+in progress; see [Installation](/hedy/start/installation/).
 
 ## Next steps
 
