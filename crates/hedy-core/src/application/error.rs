@@ -24,6 +24,8 @@ pub enum AppError {
         projects: Vec<PathBuf>,
     },
     #[error("{}", self.message())]
+    ReassignToItself(AccountId),
+    #[error("{}", self.message())]
     NoAccountResolved,
     #[error("{}", self.message())]
     NotASubscription(AccountId),
@@ -390,6 +392,10 @@ impl AppError {
                     "account «{account}» is assigned to {projects}; assign them another one before removing it"
                 )
             }
+            Self::ReassignToItself(account) => tr!(
+                "los proyectos de «{account}» tienen que pasar a otra cuenta",
+                "the projects of «{account}» have to move to another account"
+            ),
             Self::NoAccountResolved => tr!(
                 "este proyecto no tiene cuenta y no hay cuenta por defecto (usa `hedy use <cuenta>`)",
                 "this project has no account and there is no default account (use `hedy use <account>`)"

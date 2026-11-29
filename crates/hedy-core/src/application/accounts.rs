@@ -7,7 +7,7 @@ use super::{AppError, AppResult, Hedy, Setting};
 use crate::domain::plan_usage::{BalanceApi, KeyCheck};
 use crate::domain::{
     Account, AccountId, Color, ConfigFolder, Credentials, DomainError, LaunchPurpose, LaunchSpec,
-    LoginState, ModelFit, Provider, model_fit,
+    LoginState, ModelFit, Project, Provider, model_fit,
 };
 
 /// Internal state, not a user setting: the address one API-key account calls
@@ -280,6 +280,43 @@ impl Hedy {
         Ok((account, fit))
     }
 
+    /// Moves every project that uses `from` (as its account or on a step) to
+    /// `to`, so `from` can be removed. A step keeps its model only when both
+    /// accounts are of the same provider. Returns the projects moved.
+    pub fn reassign_account(&self, from: &str, to: &str) -> AppResult<Vec<Project>> {
+        let old = self.account(from)?;
+        let new = self.account(to)?;
+        if old.id == new.id {
+            return Err(AppError::ReassignToItself(old.id));
+        }
+        let same_provider = old.provider == new.provider;
+        let mut moved = Vec::new();
+        for project in self.projects()? {
+            let on_steps = project.phases.values().any(|a| a.account == old.id);
+            if project.account.as_ref() == Some(&old.id) {
+                // Steps on the project's account follow it there.
+                self.use_account(&project.path, new.id.as_str(), None)?;
+            } else if !on_steps {
+                continue;
+            }
+            let project = self.project_at(&project.path)?;
+            let mut phases = project.phases.clone();
+            for assignment in phases.values_mut().filter(|a| a.account == old.id) {
+                assignment.account = new.id.clone();
+                if !same_provider {
+                    assignment.model = None;
+                }
+            }
+            let project = if phases == project.phases {
+                project
+            } else {
+                self.set_project_phases(&project.path, phases)?
+            };
+            moved.push(project);
+        }
+        Ok(moved)
+    }
+
     /// Unregisters the account. Its folder (and the login inside) is left untouched.
     pub fn remove_account(&self, id: &str) -> AppResult<Account> {
         let account = self.account(id)?;
@@ -489,6 +526,57 @@ mod tests {
         assert_eq!(f.hedy.remove_account("kimi").unwrap(), kimi);
         assert_eq!(f.secrets.get("kimi"), None);
         assert_eq!(f.hedy.setting(Setting::DefaultAccount).unwrap(), None);
+    }
+
+    #[test]
+    fn reassigning_moves_the_projects_and_their_steps_then_removing_works() {
+        use crate::domain::{Assignment, Phase};
+        let f = Fixture::new();
+        f.add_claude("Personal");
+        f.add_claude("Trabajo");
+        f.add_codex("Codex");
+        f.hedy
+            .use_account(&f.dir("/code/a"), "personal", None)
+            .unwrap();
+        f.hedy
+            .use_account(&f.dir("/code/b"), "codex", None)
+            .unwrap();
+        let review = |account: &str| Assignment {
+            account: AccountId::new(account).unwrap(),
+            model: Some("opus".into()),
+        };
+        f.hedy
+            .set_project_phases(
+                &f.dir("/code/b"),
+                [(Phase::Review, review("personal"))].into(),
+            )
+            .unwrap();
+        f.hedy
+            .use_account(&f.dir("/code/c"), "codex", None)
+            .unwrap();
+
+        assert!(matches!(
+            f.hedy.reassign_account("personal", "personal"),
+            Err(AppError::ReassignToItself(_))
+        ));
+        let moved = f.hedy.reassign_account("personal", "trabajo").unwrap();
+        let paths: Vec<_> = moved.iter().map(|p| p.path.clone()).collect();
+        assert_eq!(paths, [f.dir("/code/a"), f.dir("/code/b")]);
+        let a = f.hedy.project_for(&f.dir("/code/a")).unwrap().unwrap();
+        assert_eq!(a.account.unwrap().as_str(), "trabajo");
+        let b = f.hedy.project_for(&f.dir("/code/b")).unwrap().unwrap();
+        assert_eq!(
+            b.account.unwrap().as_str(),
+            "codex",
+            "its own account stays"
+        );
+        assert_eq!(b.phases[&Phase::Review], review("trabajo"));
+        f.hedy.remove_account("personal").unwrap();
+
+        // To another provider, a step goes back to its default model.
+        f.hedy.reassign_account("trabajo", "codex").unwrap();
+        let b = f.hedy.project_for(&f.dir("/code/b")).unwrap().unwrap();
+        assert_eq!(b.phases[&Phase::Review].model, None);
     }
 
     #[test]
