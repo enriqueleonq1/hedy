@@ -15,6 +15,7 @@ mod slash;
 mod spinner;
 mod style;
 mod sync;
+mod task;
 mod team;
 mod usage;
 
@@ -25,7 +26,7 @@ use hedy_core::adapters::{self, HedyPaths};
 
 use cli::{
     AccountCommand, Cli, Command, ConfigCommand, FlowCommand, MemoryCommand, RolesCommand,
-    SkillsCommand, SyncCommand, TeamCommand, TemplateCommand,
+    SkillsCommand, SyncCommand, TaskCommand, TeamCommand, TemplateCommand,
 };
 use style::Style;
 
@@ -113,21 +114,42 @@ fn run(cli: Cli) -> Result<ExitCode> {
             account,
             protect,
         } => commands::new_project(&hedy, &dir, &name, parent, account, protect),
-        Command::Tasks => commands::tasks(&hedy),
+        Command::Tasks { json, project, all } => commands::tasks(
+            &hedy,
+            &dir,
+            commands::TasksOptions {
+                json,
+                project: project.as_deref(),
+                all,
+            },
+        ),
+        Command::Task(command) => return task_command(&hedy, &dir, command),
         Command::Do {
             request,
+            continue_task,
             plan,
             direct,
             model,
         } => {
             // How the task ended is the exit code (`hedy do --help`).
-            let outcome = flow_run::run_do(
-                &hedy,
-                &dir,
-                &request,
-                (plan || direct).then_some(plan),
-                model,
-            )?;
+            let outcome = match (continue_task, request.as_slice()) {
+                (true, [text]) => flow_run::run_say(&hedy, &dir, None, text)?,
+                (true, [task, text]) => flow_run::run_say(&hedy, &dir, Some(task), text)?,
+                (false, [request]) => flow_run::run_do(
+                    &hedy,
+                    &dir,
+                    request,
+                    (plan || direct).then_some(plan),
+                    model,
+                )?,
+                _ => anyhow::bail!(
+                    "{}",
+                    hedy_core::tr!(
+                        "una sola petición entre comillas; para seguir una tarea: `hedy do -c [TAREA] \"…\"`",
+                        "one request in quotes; to continue a task: `hedy do -c [TASK] \"…\"`"
+                    )
+                ),
+            };
             return Ok(outcome.code());
         }
         Command::Summary { week: _, days } => commands::summary(&hedy, days.unwrap_or(7)),
@@ -472,4 +494,37 @@ fn write_stdout(bytes: &[u8]) -> Result<()> {
         Err(e) if e.kind() != ErrorKind::BrokenPipe => Err(e.into()),
         _ => Ok(()),
     }
+}
+
+/// `hedy task …`: each command's exit code is its own (`hedy task accept --help`).
+fn task_command(
+    hedy: &hedy_core::application::Hedy,
+    dir: &std::path::Path,
+    command: TaskCommand,
+) -> Result<ExitCode> {
+    match command {
+        TaskCommand::Show { task } => task::show(hedy, dir, task.as_deref())?,
+        TaskCommand::Diff {
+            task,
+            stat,
+            no_pager,
+        } => task::diff(hedy, dir, task.as_deref(), stat, no_pager)?,
+        TaskCommand::Accept { task, message, yes } => {
+            return task::accept(hedy, dir, task.as_deref(), message, yes);
+        }
+        TaskCommand::Discard { task, yes } => {
+            return task::discard(hedy, dir, task.as_deref(), yes);
+        }
+        TaskCommand::Stop { task } => task::stop(hedy, dir, task.as_deref())?,
+        TaskCommand::Prune { yes } => return task::prune(hedy, yes),
+        TaskCommand::Say { text } => {
+            let outcome = match text.as_slice() {
+                [text] => flow_run::run_say(hedy, dir, None, text)?,
+                [task, text] => flow_run::run_say(hedy, dir, Some(task), text)?,
+                _ => unreachable!("clap takes one or two"),
+            };
+            return Ok(outcome.code());
+        }
+    }
+    Ok(ExitCode::SUCCESS)
 }

@@ -9,8 +9,8 @@ use std::path::Path;
 
 use anyhow::Result;
 use hedy_core::application::{AppError, Hedy, RuleCheck, RuleTarget};
+use hedy_core::domain::Category;
 use hedy_core::domain::rule_check::RuleBreak;
-use hedy_core::domain::{Category, TaskId};
 use hedy_core::tr;
 use serde_json::json;
 
@@ -33,7 +33,7 @@ pub struct ReviewOptions {
 
 pub fn review(hedy: &Hedy, dir: &Path, options: ReviewOptions) -> Result<()> {
     let target = if let Some(task) = &options.task {
-        RuleTarget::Task(TaskId::new(task.as_str()))
+        RuleTarget::Task(crate::task::resolve(hedy, dir, Some(task))?.id)
     } else if options.staged {
         RuleTarget::Staged(dir.to_owned())
     } else if let Some(revs) = &options.revs {

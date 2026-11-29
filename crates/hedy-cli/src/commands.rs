@@ -657,22 +657,135 @@ fn ending_mark(s: &Style, ending: Ending) -> (String, String) {
 
 const TASK_TITLE_WIDTH: usize = 46;
 
-/// `hedy tasks`: what every project's AIs are doing, what needs the user first.
-pub fn tasks(hedy: &Hedy) -> Result<()> {
+/// What `hedy tasks` shows.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct TasksOptions<'a> {
+    pub json: bool,
+    /// Only this project (its name or folder).
+    pub project: Option<&'a str>,
+    /// Every project, even inside one.
+    pub all: bool,
+}
+
+fn ending_key(ending: Ending) -> &'static str {
+    match ending {
+        Ending::Changes => "changes",
+        Ending::Unchanged => "unchanged",
+        Ending::Stopped { .. } => "stopped",
+    }
+}
+
+/// The project `--project` names: its name, or a folder in it.
+fn named_project(hedy: &Hedy, dir: &Path, name: &str) -> Result<Project> {
+    if let Some(project) = hedy.projects()?.into_iter().find(|p| p.name == name) {
+        return Ok(project);
+    }
+    match hedy.project_for(&dir.join(name)).ok().flatten() {
+        Some(project) => Ok(project),
+        None => bail!(
+            "{}",
+            tr!(
+                "no hay un proyecto «{name}»: usa su nombre (mira `hedy status`) o su carpeta",
+                "there is no project «{name}»: use its name (see `hedy status`) or its folder"
+            )
+        ),
+    }
+}
+
+/// `hedy tasks`: what the AIs are doing, what needs the user first, each
+/// task with its short id. Inside a project, only its tasks (unless `--all`).
+pub fn tasks(hedy: &Hedy, dir: &Path, options: TasksOptions) -> Result<()> {
     let s = Style::for_stdout();
     // Runs of a trial whose `hedy skills try` was killed are not shown as
     // waiting forever.
     hedy.tidy_orphan_trials();
-    let board = hedy.activity()?;
+    let mut board = hedy.activity()?;
+    let scope = match (options.all, options.project) {
+        (true, _) => None,
+        (false, Some(name)) => Some(named_project(hedy, dir, name)?.path),
+        (false, None) => hedy.project_for(dir).ok().flatten().map(|p| p.path),
+    };
+    let elsewhere = |board: &[TaskActivity], needing: bool| {
+        scope.as_ref().map_or(0, |path| {
+            board
+                .iter()
+                .filter(|a| a.task.project != *path && (!needing || a.state.needs_you()))
+                .count()
+        })
+    };
+    let (others, others_need_you) = (elsewhere(&board, false), elsewhere(&board, true));
+    if let Some(path) = &scope {
+        board.retain(|a| a.task.project == *path);
+    }
+    let ids: Vec<&hedy_core::domain::TaskId> = board.iter().map(|a| &a.task.id).collect();
+    let shorts = hedy.short_task_ids(&ids)?;
+    // A task in review says how it got there: changes, none, or stopped.
+    let endings: Vec<Option<Ending>> = board
+        .iter()
+        .map(|item| {
+            (item.state == TaskState::Review)
+                .then(|| hedy.task_report(&item.task.id).ok()?.ending)
+                .flatten()
+        })
+        .collect();
+
+    if options.json {
+        let items: Vec<serde_json::Value> = board
+            .iter()
+            .zip(&shorts)
+            .zip(&endings)
+            .map(|((item, short), ending)| {
+                serde_json::json!({
+                    "id": item.task.id.as_str(),
+                    "short": short,
+                    "title": item.task.title,
+                    "project": item.task.project.display().to_string(),
+                    "project_name": item.project_name,
+                    "state": item.state,
+                    "status": item.task.status,
+                    "ending": ending.map(ending_key),
+                    "needs_you": item.state.needs_you(),
+                    "mode": item.task.mode,
+                    "account": item.task.account.as_str(),
+                    "model": item.task.model,
+                    "agent": item.agent,
+                    "branch": item.task.workspace.as_ref().map(|w| w.branch.clone()),
+                    "created_at": item.task.created_at,
+                    "updated_at": item.updated_at,
+                })
+            })
+            .collect();
+        println!(
+            "{}",
+            crate::team::safe_json(&serde_json::Value::Array(items))?
+        );
+        return Ok(());
+    }
+
     if board.is_empty() {
-        let mut text = vec![tr!(
-            "No hay tareas en curso ni de las últimas {RECENT_HOURS} h.",
-            "No running tasks, and none in the last {RECENT_HOURS} h."
-        )];
-        if s.enabled() {
+        let mut text = vec![if scope.is_some() {
+            tr!(
+                "No hay tareas de este proyecto en curso ni de las últimas {RECENT_HOURS} h.",
+                "No tasks of this project running, and none in the last {RECENT_HOURS} h."
+            )
+        } else {
+            tr!(
+                "No hay tareas en curso ni de las últimas {RECENT_HOURS} h.",
+                "No running tasks, and none in the last {RECENT_HOURS} h."
+            )
+        }];
+        if others > 0 {
+            text.push(hint(
+                &s,
+                &tr!(
+                    "Otros proyectos tienen {others}: `hedy tasks --all`.",
+                    "Other projects have {others}: `hedy tasks --all`."
+                ),
+            ));
+        } else if s.enabled() {
             text.push(s.muted(tr!(
-                "Pídele algo a una IA desde la app de Hedy y aparecerá aquí.",
-                "Ask an AI for something in the Hedy app and it will show up here."
+                "Pídele algo a una IA con `hedy do \"…\"` o desde la app de Hedy y aparecerá aquí.",
+                "Ask an AI for something with `hedy do \"…\"` or in the Hedy app and it will show up here."
             )));
         }
         mascot::print_beside(&s, Mood::Sleepy, &text);
@@ -683,26 +796,30 @@ pub fn tasks(hedy: &Hedy) -> Result<()> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs() as i64);
-    let needs_you: Vec<&TaskActivity> = board.iter().filter(|a| a.state.needs_you()).collect();
-    let working: Vec<&TaskActivity> = board
+    let rows: Vec<(&TaskActivity, &String, Option<Ending>)> = board
         .iter()
-        .filter(|a| a.state == TaskState::Working)
+        .zip(&shorts)
+        .zip(endings.iter().copied())
+        .map(|((item, short), ending)| (item, short, ending))
         .collect();
-    let recent: Vec<&TaskActivity> = board.iter().filter(|a| !a.state.is_active()).collect();
+    let needs_you: Vec<_> = rows.iter().filter(|r| r.0.state.needs_you()).collect();
+    let working: Vec<_> = rows
+        .iter()
+        .filter(|r| r.0.state == TaskState::Working)
+        .collect();
+    let recent: Vec<_> = rows.iter().filter(|r| !r.0.state.is_active()).collect();
+    let widest_short = shorts.iter().map(|s| s.chars().count()).max().unwrap_or(0);
 
-    let row = |item: &TaskActivity| {
-        // A task in review says how it got there: changes, none, or stopped.
-        let ending = (item.state == TaskState::Review)
-            .then(|| hedy.task_report(&item.task.id).ok()?.ending)
-            .flatten();
+    let row = |(item, short, ending): &(&TaskActivity, &String, Option<Ending>)| {
         let (mark, label) = match ending {
-            Some(ending) => ending_mark(&s, ending),
+            Some(ending) => ending_mark(&s, *ending),
             None => state_mark(&s, item.state),
         };
         let title = fit(&item.task.title, TASK_TITLE_WIDTH);
         let title_len = title.chars().count();
         println!(
-            "  {mark} {}  {label}",
+            "  {mark} {}  {}  {label}",
+            pad(&s.command(short), short.chars().count(), widest_short),
             pad(&s.bold(title), title_len, TASK_TITLE_WIDTH)
         );
         let account = accounts.iter().find(|a| a.id == item.task.account);
@@ -724,7 +841,11 @@ pub fn tasks(hedy: &Hedy) -> Result<()> {
             s.muted(phase_label(item.phase)),
             s.muted(time),
         ];
-        println!("    {}", details.join(&s.muted(" · ")));
+        println!(
+            "  {}{}",
+            " ".repeat(widest_short + 3),
+            details.join(&s.muted(" · "))
+        );
         if s.enabled() {
             println!();
         }
@@ -749,21 +870,37 @@ pub fn tasks(hedy: &Hedy) -> Result<()> {
             row(item);
         }
     }
-    if !needs_you.is_empty() {
-        println!(
-            "  {} {}",
-            s.accent("→"),
-            hint(
-                &s,
-                &tr!(
-                    "Respóndeles desde la app de Hedy: ahí están el plan, el permiso o el límite.",
-                    "Answer them in the Hedy app: the plan, the permission or the limit is there."
-                )
-            )
-        );
-        if s.enabled() {
-            println!();
-        }
+    let mut hints = Vec::new();
+    if let Some(first) = needs_you.first() {
+        let short = first.1;
+        hints.push(tr!(
+            "Respóndeles en la app de Hedy (ahí están el plan, el permiso o el límite), o detén una con `hedy task stop {short}`.",
+            "Answer them in the Hedy app (the plan, the permission or the limit is there), or stop one with `hedy task stop {short}`."
+        ));
+    }
+    if let Some(first) = recent.iter().find(|r| {
+        matches!(
+            r.2,
+            Some(Ending::Changes) | Some(Ending::Stopped { changes: true })
+        )
+    }) {
+        let short = first.1;
+        hints.push(tr!(
+            "Revisa una con `hedy task show {short}`, `hedy task diff {short}` o `hedy task accept {short}`.",
+            "Review one with `hedy task show {short}`, `hedy task diff {short}` or `hedy task accept {short}`."
+        ));
+    }
+    if others_need_you > 0 {
+        hints.push(tr!(
+            "{others_need_you} de otros proyectos te necesitan: `hedy tasks --all`.",
+            "{others_need_you} in other projects need you: `hedy tasks --all`."
+        ));
+    }
+    for text in &hints {
+        println!("  {} {}", s.accent("→"), hint(&s, text));
+    }
+    if !hints.is_empty() && s.enabled() {
+        println!();
     }
     Ok(())
 }

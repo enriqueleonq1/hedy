@@ -19,7 +19,8 @@ use std::fs::File;
 use std::io::{BufRead, BufReader, IsTerminal, Write};
 use std::path::Path;
 use std::process::ExitCode;
-use std::sync::{Arc, mpsc};
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Arc, Mutex, Once, mpsc};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
@@ -30,6 +31,7 @@ use hedy_core::tr;
 
 use crate::commands::{project_here, refuse_in_agent_session, tokens, usd};
 use crate::style::Style;
+use crate::task::{self as task_cmd, AcceptEnd};
 use crate::team::clean;
 
 /// How often the wait looks at the task, in case it ended elsewhere.
@@ -62,17 +64,21 @@ pub enum Outcome {
 }
 
 impl Outcome {
-    pub fn code(self) -> ExitCode {
-        ExitCode::from(match self {
+    pub fn number(self) -> u8 {
+        match self {
             Self::Done => 0,
             Self::Failed => 1,
             Self::Waiting => 2,
             Self::Stopped => 130,
-        })
+        }
+    }
+
+    pub fn code(self) -> ExitCode {
+        ExitCode::from(self.number())
     }
 }
 
-enum Signal {
+pub(crate) enum Signal {
     Event(TaskId, AgentEvent),
     Updated(TaskId, TaskStatus),
     /// A line typed by the user (`None`: the input closed).
@@ -101,7 +107,7 @@ enum Question {
 
 /// Where questions are asked and answered: the terminal itself, or the
 /// controlling terminal (`/dev/tty`) when stdin or stdout go elsewhere.
-struct Terminal {
+pub(crate) struct Terminal {
     /// Taken by the thread that reads the answers, once the first is asked.
     input: Option<Box<dyn BufRead + Send>>,
     /// Where questions are written when stdout is not the terminal.
@@ -109,6 +115,16 @@ struct Terminal {
 }
 
 impl Terminal {
+    /// Where to ask the user something after the task, only when someone is
+    /// typing: a script (`< /dev/null`, a test) is never kept waiting.
+    pub(crate) fn interactive() -> Option<Self> {
+        if std::io::stdin().is_terminal() {
+            Self::open()
+        } else {
+            None
+        }
+    }
+
     /// `None`: there is no terminal to ask (CI, a service, `setsid`).
     fn open() -> Option<Self> {
         let (stdin_tty, stdout_tty) = (
@@ -197,7 +213,7 @@ fn clean_lines(text: &str) -> String {
     text.lines().map(clean).collect::<Vec<_>>().join("\n")
 }
 
-fn yes(line: &str) -> bool {
+pub(crate) fn yes(line: &str) -> bool {
     matches!(
         line.trim().to_lowercase().as_str(),
         "s" | "si" | "sí" | "y" | "yes"
@@ -205,7 +221,7 @@ fn yes(line: &str) -> bool {
 }
 
 /// Columns of the terminal, from `COLUMNS` (80 if unknown), kept readable.
-fn width() -> usize {
+pub(crate) fn width() -> usize {
     std::env::var("COLUMNS")
         .ok()
         .and_then(|c| c.parse::<usize>().ok())
@@ -215,7 +231,7 @@ fn width() -> usize {
 
 /// `text` wrapped to `width` columns, at most `max` lines (the last one
 /// says there is more).
-fn wrap(text: &str, width: usize, max: usize) -> Vec<String> {
+pub(crate) fn wrap(text: &str, width: usize, max: usize) -> Vec<String> {
     let mut lines = Vec::new();
     for paragraph in text.lines() {
         let mut line = String::new();
@@ -429,7 +445,7 @@ impl Screen {
     }
 
     /// Tokens, cost (when an API key paid) and the task, under the last line.
-    fn counts(&mut self, report: Option<&TaskReport>, id: &TaskId) {
+    fn counts(&mut self, report: Option<&TaskReport>, id: &str) {
         let mut parts = Vec::new();
         if let Some(report) = report {
             let total = report.usage.total_tokens();
@@ -448,16 +464,125 @@ impl Screen {
     }
 }
 
+/// What Ctrl+C does now: it goes to the followed task, ends the command
+/// (at a question read on this thread, which it cannot interrupt), or is
+/// left to a pager (as git does).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OnInterrupt {
+    Forward,
+    Exit(u8),
+    Ignore,
+}
+
+static ON_INTERRUPT: AtomicU8 = AtomicU8::new(0);
+static EXIT_CODE: AtomicU8 = AtomicU8::new(130);
+static INTERRUPTS: Mutex<Option<mpsc::Sender<Signal>>> = Mutex::new(None);
+
+impl OnInterrupt {
+    fn current() -> Self {
+        match ON_INTERRUPT.load(Ordering::SeqCst) {
+            1 => Self::Exit(EXIT_CODE.load(Ordering::SeqCst)),
+            2 => Self::Ignore,
+            _ => Self::Forward,
+        }
+    }
+
+    /// Sets what Ctrl+C does and returns what it did before.
+    pub(crate) fn set(self) -> Self {
+        let before = Self::current();
+        let mode = match self {
+            Self::Forward => 0,
+            Self::Exit(code) => {
+                EXIT_CODE.store(code, Ordering::SeqCst);
+                1
+            }
+            Self::Ignore => 2,
+        };
+        ON_INTERRUPT.store(mode, Ordering::SeqCst);
+        before
+    }
+}
+
+/// Catches Ctrl+C once for the whole command (a handler can only be set once).
+pub(crate) fn catch_interrupts() -> Result<()> {
+    static ONCE: Once = Once::new();
+    let mut result = Ok(());
+    ONCE.call_once(|| {
+        result = ctrlc::set_handler(|| match OnInterrupt::current() {
+            OnInterrupt::Forward => {
+                if let Some(tx) = INTERRUPTS.lock().ok().and_then(|t| t.clone()) {
+                    let _ = tx.send(Signal::Interrupt);
+                }
+            }
+            OnInterrupt::Exit(code) => {
+                println!();
+                std::process::exit(i32::from(code));
+            }
+            OnInterrupt::Ignore => {}
+        });
+    });
+    result.context("Ctrl+C")
+}
+
 /// Hedy with its task events coming here, and Ctrl+C.
 fn listen(hedy: &Hedy) -> Result<(Hedy, mpsc::Sender<Signal>, mpsc::Receiver<Signal>)> {
     let (tx, rx) = mpsc::channel();
     let hedy = hedy.clone().with_task_events(Arc::new(Forward(tx.clone())));
-    let interrupt = tx.clone();
-    ctrlc::set_handler(move || {
-        let _ = interrupt.send(Signal::Interrupt);
-    })
-    .context("Ctrl+C")?;
+    if let Ok(mut interrupts) = INTERRUPTS.lock() {
+        *interrupts = Some(tx.clone());
+    }
+    catch_interrupts()?;
+    OnInterrupt::Forward.set();
     Ok((hedy, tx, rx))
+}
+
+/// A question asked in the terminal: read here, or through the thread that
+/// already reads answers while a task is followed.
+pub(crate) struct Prompt<'a> {
+    terminal: &'a mut Terminal,
+    answers: Option<&'a mpsc::Receiver<Signal>>,
+}
+
+impl<'a> Prompt<'a> {
+    pub(crate) fn new(terminal: &'a mut Terminal) -> Self {
+        Self {
+            terminal,
+            answers: None,
+        }
+    }
+
+    fn following(terminal: &'a mut Terminal, answers: &'a mpsc::Receiver<Signal>) -> Self {
+        Self {
+            terminal,
+            answers: Some(answers),
+        }
+    }
+
+    /// The line typed after `question`; `None`: the input closed (Ctrl+D)
+    /// or Ctrl+C.
+    pub(crate) fn ask(&mut self, question: &str) -> Option<String> {
+        self.terminal.show(question);
+        if let Some(input) = self.terminal.input.as_mut() {
+            let mut line = String::new();
+            return match input.read_line(&mut line) {
+                Ok(n) if n > 0 => Some(line.trim_end_matches(['\n', '\r']).to_owned()),
+                _ => None,
+            };
+        }
+        let answers = self.answers?;
+        loop {
+            match answers.recv() {
+                Ok(Signal::Line(line)) => return line,
+                Ok(Signal::Interrupt) | Err(_) => return None,
+                Ok(_) => {}
+            }
+        }
+    }
+
+    /// Nothing else reads the keyboard, so a pager may.
+    pub(crate) fn keyboard_free(&self) -> bool {
+        self.terminal.input.is_some()
+    }
 }
 
 /// `hedy do`: a task with one AI and the project's way of working; `plan`
@@ -493,7 +618,102 @@ pub fn run_do(
         }
         _ => {}
     }
-    follow(&hedy, task, &name, terminal, true, tx, rx)
+    let id = task.id.clone();
+    let mut terminal = terminal;
+    let outcome = follow(&hedy, task, &name, &mut terminal, true, &tx, &rx)?;
+    after_task(&hedy, &id, outcome, &mut terminal, &tx, &rx)
+}
+
+/// `hedy task say` and `hedy do -c`: a follow-up to a task, followed here
+/// like `hedy do` (its session goes on where the CLI can resume it).
+pub fn run_say(hedy: &Hedy, dir: &Path, reference: Option<&str>, text: &str) -> Result<Outcome> {
+    refuse_in_agent_session()?;
+    let task = task_cmd::resolve(hedy, dir, reference)?;
+    let mut terminal = Terminal::open();
+    let (hedy, tx, rx) = listen(hedy)?;
+    hedy.send_message(&task.id, text)?;
+    let task = hedy.task(&task.id)?;
+    let short = hedy.short_task_id(&task.id);
+    let name = tr!("Sigue la tarea {short}", "Going on with task {short}");
+    let id = task.id.clone();
+    let outcome = follow(&hedy, task, &name, &mut terminal, true, &tx, &rx)?;
+    after_task(&hedy, &id, outcome, &mut terminal, &tx, &rx)
+}
+
+/// After a followed task: in a terminal, one line of keys to look at its
+/// diff, accept it or go on; otherwise (a script, a pipe) the commands that
+/// do the same. The exit code stays the task's, unless it was accepted.
+fn after_task(
+    hedy: &Hedy,
+    id: &TaskId,
+    mut outcome: Outcome,
+    terminal: &mut Option<Terminal>,
+    tx: &mpsc::Sender<Signal>,
+    rx: &mpsc::Receiver<Signal>,
+) -> Result<Outcome> {
+    let s = Style::for_stdout();
+    let interactive = std::io::stdin().is_terminal();
+    loop {
+        let task = hedy.task(id)?;
+        let report = hedy.task_report(id).ok();
+        let ending = report.as_ref().and_then(|r| r.ending);
+        let changes = report
+            .as_ref()
+            .and_then(|r| r.files_changed)
+            .is_some_and(|n| n > 0);
+        let short = hedy.short_task_id(id);
+        let menu = interactive && outcome == Outcome::Done && task.status == TaskStatus::Review;
+        let Some(term) = terminal.as_mut().filter(|_| menu) else {
+            task_cmd::print_next_steps(&s, &task, &short, ending);
+            return Ok(outcome);
+        };
+        let keys = if changes {
+            tr!(
+                "[d] diff  [a] aceptar  [c] seguir  [q] salir ›",
+                "[d] diff  [a] accept  [c] go on  [q] quit ›"
+            )
+        } else {
+            tr!("[c] seguir  [q] salir ›", "[c] go on  [q] quit ›")
+        };
+        // A question read on this thread cannot see Ctrl+C: it ends the command.
+        let reads_here = term.input.is_some();
+        if reads_here {
+            OnInterrupt::Exit(outcome.number()).set();
+        }
+        let mut prompt = Prompt::following(term, rx);
+        let answer = prompt.ask(&s.command(&keys));
+        let choice = answer.as_deref().map(|a| a.trim().to_lowercase());
+        match choice.as_deref() {
+            Some("d") if changes => {
+                let paged = prompt.keyboard_free();
+                task_cmd::show_diff(hedy, &task, false, paged)?;
+            }
+            Some("a") if changes => {
+                match task_cmd::accept_flow(hedy, &task, None, false, Some(&mut prompt))? {
+                    AcceptEnd::Accepted => return Ok(Outcome::Done),
+                    AcceptEnd::Cancelled | AcceptEnd::NeedsYou | AcceptEnd::Nothing => {}
+                }
+            }
+            Some("c") => {
+                let text = prompt.ask(&tr!("¿Qué más? ›", "What else? ›"));
+                let Some(text) = text.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty()) else {
+                    continue;
+                };
+                OnInterrupt::Forward.set();
+                hedy.send_message(id, &text)?;
+                let task = hedy.task(id)?;
+                let name = tr!("Sigue la tarea {short}", "Going on with task {short}");
+                outcome = follow(hedy, task, &name, terminal, true, tx, rx)?;
+            }
+            Some("") | Some("q") | None => {
+                if answer.is_none() {
+                    println!();
+                }
+                return Ok(outcome);
+            }
+            Some(_) => {}
+        }
+    }
 }
 
 pub fn run(
@@ -546,7 +766,15 @@ pub fn run(
         .as_ref()
         .map(|r| r.flow.name.clone())
         .unwrap_or_default();
-    follow(&hedy, task, &name, terminal, false, tx, rx)
+    let id = task.id.clone();
+    let mut terminal = terminal;
+    let outcome = follow(&hedy, task, &name, &mut terminal, false, &tx, &rx)?;
+    let s = Style::for_stdout();
+    if let Ok(task) = hedy.task(&id) {
+        let ending = hedy.task_report(&id).ok().and_then(|r| r.ending);
+        task_cmd::print_next_steps(&s, &task, &hedy.short_task_id(&id), ending);
+    }
+    Ok(outcome)
 }
 
 /// Prints the task as it goes and asks its questions here until it ends.
@@ -555,10 +783,10 @@ fn follow(
     hedy: &Hedy,
     task: Task,
     name: &str,
-    mut terminal: Option<Terminal>,
+    terminal: &mut Option<Terminal>,
     one_ai: bool,
-    tx: mpsc::Sender<Signal>,
-    rx: mpsc::Receiver<Signal>,
+    tx: &mpsc::Sender<Signal>,
+    rx: &mpsc::Receiver<Signal>,
 ) -> Result<Outcome> {
     let mut screen = Screen::new();
     let s = screen.s;
@@ -568,6 +796,7 @@ fn follow(
         s.muted(format!("· {}", clean(&task.title)))
     ));
     let id = task.id.clone();
+    let short = hedy.short_task_id(&id);
     // One question at a time, in the order they came.
     let mut waiting: VecDeque<(Question, String)> = VecDeque::new();
     let mut asking: Option<Question> = None;
@@ -593,8 +822,8 @@ fn follow(
             (TaskStatus::Review, false, Some(Ending::Stopped { .. })) => (
                 s.warn("■"),
                 tr!(
-                    "Detenida antes de terminar: la tarea queda para revisar en la app.",
-                    "Stopped before the end: the task stays for review in the app."
+                    "Detenida antes de terminar: la tarea queda para revisar.",
+                    "Stopped before the end: the task stays for review."
                 ),
                 Outcome::Stopped,
             ),
@@ -608,40 +837,30 @@ fn follow(
             ),
             (TaskStatus::Review, false, _) => {
                 let done = match changed {
-                    Some(1) => tr!(
-                        "Listo: 1 archivo cambiado; revísalo en la app o con `hedy tasks`.",
-                        "Done: 1 file changed; review it in the app or with `hedy tasks`."
-                    ),
-                    Some(n) if n > 1 => tr!(
-                        "Listo: {n} archivos cambiados; revísalos en la app o con `hedy tasks`.",
-                        "Done: {n} files changed; review them in the app or with `hedy tasks`."
-                    ),
-                    _ => tr!(
-                        "Listo: revisa los cambios en la app, o con `hedy tasks`.",
-                        "Done: review the changes in the app, or with `hedy tasks`."
-                    ),
+                    Some(1) => tr!("Listo: 1 archivo cambiado.", "Done: 1 file changed."),
+                    Some(n) if n > 1 => {
+                        tr!("Listo: {n} archivos cambiados.", "Done: {n} files changed.")
+                    }
+                    _ => tr!("Listo.", "Done."),
                 };
                 (s.ok("■"), done, Outcome::Done)
             }
             (TaskStatus::Review, true, _) => (
                 s.warn("■"),
                 tr!(
-                    "Se detuvo antes de terminar: lee el aviso y revisa los cambios en la app.",
-                    "It stopped before the end: read the notice and review the changes in the app."
+                    "Se detuvo antes de terminar: lee el aviso y revisa los cambios.",
+                    "It stopped before the end: read the notice and review the changes."
                 ),
                 Outcome::Failed,
             ),
             _ => (
                 s.warn("■"),
-                tr!(
-                    "Se detuvo con un error: míralo en la app.",
-                    "It stopped with an error: see it in the app."
-                ),
+                tr!("Se detuvo con un error.", "It stopped with an error."),
                 Outcome::Failed,
             ),
         };
         screen.print(format!("{mark} {done}"));
-        screen.counts(report.as_ref(), &id);
+        screen.counts(report.as_ref(), &short);
         outcome
     };
     // Ctrl+C, Ctrl+D or a closed terminal: the task stops, nothing answered.
@@ -652,12 +871,12 @@ fn follow(
             "\n{} {}",
             s.warn("■"),
             tr!(
-                "Detenido: la tarea queda para revisar en la app.",
-                "Stopped: the task stays for review in the app."
+                "Detenido: la tarea queda para revisar.",
+                "Stopped: the task stays for review."
             )
         ));
         let report = hedy.task_report(&id).ok();
-        screen.counts(report.as_ref(), &id);
+        screen.counts(report.as_ref(), &short);
         Outcome::Stopped
     };
     loop {
@@ -666,7 +885,7 @@ fn follow(
                 if still_open(&question) {
                     screen.before_question();
                     if let Some(terminal) = terminal.as_mut() {
-                        terminal.listen(&tx);
+                        terminal.listen(tx);
                         terminal.show(&text);
                     }
                     asking = Some(question);
@@ -897,7 +1116,7 @@ fn follow(
                             )
                         ));
                         let report = hedy.task_report(&id).ok();
-                        screen.counts(report.as_ref(), &id);
+                        screen.counts(report.as_ref(), &short);
                         return Ok(Outcome::Waiting);
                     }
                     waiting.push_back((

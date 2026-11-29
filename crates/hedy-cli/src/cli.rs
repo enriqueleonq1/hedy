@@ -45,6 +45,10 @@ impl Cli {
             ))
             .mut_subcommand("ask", |ask| ask.after_help(ask_examples()))
             .mut_subcommand("do", |task| task.after_help(follow_notes()))
+            .mut_subcommand("task", |task| {
+                task.mut_subcommand("say", |say| say.after_help(follow_notes()))
+                    .mut_subcommand("accept", |accept| accept.after_help(accept_notes()))
+            })
             .mut_subcommand("flow", |flow| {
                 flow.mut_subcommand("run", |run| run.after_help(follow_notes()))
             })
@@ -103,6 +107,28 @@ Exit codes:\n  \
 1    failed, or stopped on an error\n  \
 2    waits for your answer (plan, permission or approval), or there was no terminal to ask you\n  \
 130  you stopped it (Ctrl+C, Ctrl+D or closing the terminal)"
+    )
+}
+
+/// The help of a `[TAREA]` argument of `hedy task …`.
+fn task_ref_help() -> String {
+    tr!(
+        "La tarea: su id corto (de hedy tasks), su id o last (por defecto: la última del proyecto)",
+        "The task: its short id (from hedy tasks), its id or last (by default: the project's latest)"
+    )
+}
+
+/// The end of `hedy task accept --help`: its exit codes.
+fn accept_notes() -> String {
+    tr!(
+        "Códigos de salida:\n  \
+0  aceptada, o la cancelaste\n  \
+1  error, o no había cambios que aceptar\n  \
+2  necesita algo de ti (un conflicto, tu carpeta en otra rama, confirmar sin terminal): dice qué hacer",
+        "Exit codes:\n  \
+0  accepted, or you cancelled it\n  \
+1  an error, or there were no changes to accept\n  \
+2  it needs something from you (a conflict, your folder on another branch, confirming without a terminal): it says what to do"
     )
 }
 
@@ -229,8 +255,137 @@ fn help_texts() -> Vec<(&'static str, &'static str, String)> {
             "tasks",
             "",
             tr!(
-                "Tareas en curso y recientes de todos los proyectos; primero las que te necesitan",
-                "Show running and recent tasks across projects, those that need you first"
+                "Tareas en curso y recientes, con su id corto; primero las que te necesitan. Dentro de un proyecto, solo las suyas",
+                "Show running and recent tasks with their short id, those that need you first. Inside a project, only its own"
+            ),
+        ),
+        (
+            "tasks",
+            "json",
+            tr!(
+                "En JSON, para scripts (campos estables)",
+                "As JSON, for scripts (stable fields)"
+            ),
+        ),
+        (
+            "tasks",
+            "project",
+            tr!(
+                "Solo las de este proyecto (su nombre o su carpeta)",
+                "Only those of this project (its name or its folder)"
+            ),
+        ),
+        (
+            "tasks",
+            "all",
+            tr!(
+                "Las de todos los proyectos, aunque estés dentro de uno",
+                "Those of every project, even inside one"
+            ),
+        ),
+        (
+            "task",
+            "",
+            tr!(
+                "Una tarea desde la terminal: verla, su diff, aceptarla, descartarla, detenerla o seguirla",
+                "One task from the terminal: show it, its diff, accept, discard, stop or continue it"
+            ),
+        ),
+        (
+            "task show",
+            "",
+            tr!(
+                "Qué hizo una tarea: estado, cuenta, archivos, sus últimas palabras, tokens y qué sigue",
+                "What a task did: state, account, files, its last words, tokens and what comes next"
+            ),
+        ),
+        ("task show", "task", task_ref_help()),
+        (
+            "task diff",
+            "",
+            tr!(
+                "Los cambios de una tarea, con colores y paginados como git",
+                "A task's changes, colored and paged as git does"
+            ),
+        ),
+        ("task diff", "task", task_ref_help()),
+        (
+            "task diff",
+            "stat",
+            tr!(
+                "Solo cuánto cambió cada archivo",
+                "Only how much each file changed"
+            ),
+        ),
+        (
+            "task diff",
+            "no_pager",
+            tr!("Sin paginador", "Without a pager"),
+        ),
+        (
+            "task accept",
+            "",
+            tr!(
+                "Acepta los cambios de una tarea: commit, merge en su rama base y borra su copia y su rama",
+                "Accept a task's changes: commit, merge into its base branch and remove its copy and branch"
+            ),
+        ),
+        ("task accept", "task", task_ref_help()),
+        (
+            "task accept",
+            "message",
+            tr!(
+                "Mensaje del commit (por defecto, el que propone Hedy)",
+                "Commit message (by default, the one Hedy proposes)"
+            ),
+        ),
+        ("task accept", "yes", tr!("Sin preguntar", "Without asking")),
+        (
+            "task discard",
+            "",
+            tr!(
+                "Descarta una tarea: borra su copia y su rama",
+                "Discard a task: remove its copy and branch"
+            ),
+        ),
+        ("task discard", "task", task_ref_help()),
+        (
+            "task discard",
+            "yes",
+            tr!("Sin preguntar", "Without asking"),
+        ),
+        (
+            "task stop",
+            "",
+            tr!(
+                "Detiene una tarea en marcha; queda para revisar",
+                "Stop a running task; it stays for review"
+            ),
+        ),
+        ("task stop", "task", task_ref_help()),
+        (
+            "task prune",
+            "",
+            tr!(
+                "Borra copias y ramas que dejaron tareas cerradas o que ya no existen; nunca trabajo sin integrar",
+                "Remove copies and branches left by closed or gone tasks; never unmerged work"
+            ),
+        ),
+        ("task prune", "yes", tr!("Sin preguntar", "Without asking")),
+        (
+            "task say",
+            "",
+            tr!(
+                "Le pide algo más a una tarea y la sigue aquí, como hedy do",
+                "Ask a task for something else and follow it here, like hedy do"
+            ),
+        ),
+        (
+            "task say",
+            "text",
+            tr!(
+                "Qué más tiene que hacer; antes, la tarea (por defecto, last)",
+                "What else it has to do; before it, the task (by default, last)"
             ),
         ),
         (
@@ -244,7 +399,18 @@ fn help_texts() -> Vec<(&'static str, &'static str, String)> {
         (
             "do",
             "request",
-            tr!("Qué tiene que hacer", "What it has to do"),
+            tr!(
+                "Qué tiene que hacer; con -c, antes la tarea a seguir (por defecto, last)",
+                "What it has to do; with -c, the task to continue before it (by default, last)"
+            ),
+        ),
+        (
+            "do",
+            "continue_task",
+            tr!(
+                "Sigue una tarea con este pedido, en su misma sesión y copia",
+                "Continue a task with this request, in its same session and copy"
+            ),
         ),
         (
             "do",
@@ -504,8 +670,8 @@ fn help_texts() -> Vec<(&'static str, &'static str, String)> {
             "review",
             "task",
             tr!(
-                "Los cambios de una tarea de Hedy (su id, de hedy tasks)",
-                "A Hedy task's changes (its id, from hedy tasks)"
+                "Los cambios de una tarea de Hedy (su id corto de hedy tasks, o last)",
+                "A Hedy task's changes (its short id from hedy tasks, or last)"
             ),
         ),
         (
@@ -2014,6 +2180,8 @@ fn value_names() -> Vec<(&'static str, String)> {
         ("from", tr!("ORIGEN", "SOURCE")),
         ("id", tr!("ID", "ID")),
         ("command", tr!("COMANDO", "COMMAND")),
+        ("request", tr!("PEDIDO", "REQUEST")),
+        ("message", tr!("MENSAJE", "MESSAGE")),
     ]
 }
 
@@ -2124,10 +2292,27 @@ pub enum Command {
         protect: bool,
     },
 
-    Tasks,
+    Tasks {
+        #[arg(long)]
+        json: bool,
+        #[arg(long, conflicts_with = "all")]
+        project: Option<String>,
+        #[arg(long)]
+        all: bool,
+    },
+
+    #[command(subcommand)]
+    Task(TaskCommand),
 
     Do {
-        request: String,
+        #[arg(required = true, num_args = 1..=2)]
+        request: Vec<String>,
+        #[arg(
+            long = "continue",
+            short = 'c',
+            conflicts_with_all = ["plan", "direct", "model"]
+        )]
+        continue_task: bool,
         #[arg(long, conflicts_with = "direct")]
         plan: bool,
         #[arg(long)]
@@ -2268,6 +2453,44 @@ pub enum Command {
     Completions {
         #[arg(hide_possible_values = true)]
         shell: Shell,
+    },
+}
+
+/// `hedy task …`: one task, by its short id, its full id or `last`.
+#[derive(Debug, Subcommand)]
+pub enum TaskCommand {
+    Show {
+        task: Option<String>,
+    },
+    Diff {
+        task: Option<String>,
+        #[arg(long)]
+        stat: bool,
+        #[arg(long)]
+        no_pager: bool,
+    },
+    Accept {
+        task: Option<String>,
+        #[arg(long, short)]
+        message: Option<String>,
+        #[arg(long, short)]
+        yes: bool,
+    },
+    Discard {
+        task: Option<String>,
+        #[arg(long, short)]
+        yes: bool,
+    },
+    Stop {
+        task: Option<String>,
+    },
+    Prune {
+        #[arg(long, short)]
+        yes: bool,
+    },
+    Say {
+        #[arg(required = true, num_args = 1..=2)]
+        text: Vec<String>,
     },
 }
 
