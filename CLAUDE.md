@@ -35,7 +35,12 @@ Verified facts live in `docs/decisions.md`; read it before touching adapters.
   `hedy account url <id> <url|--clear>`; saving its key tries it for free (docs/decisions.md §62)
 - Accounts only used through a VPN (docs/decisions.md §63): `hedy account vpn <id> [on|off]`;
   `hedy doctor` shows the VPN when one is asked for
-- Running and recent tasks across projects: `hedy tasks`
+- Running and recent tasks with short ids (inside a project, only its own): `hedy tasks`
+  (`--all`, `--project <name>`, `--json`); one task by short id, full id or `last` (default):
+  `hedy task show|diff [--stat] [--no-pager]|accept [-m …] [--yes]|discard [--yes]|stop [t]`,
+  `hedy task say [t] "<text>"` (= `hedy do -c [t] "<text>"`), `hedy task prune [--yes]`
+  (copies and branches closed or gone tasks left); `hedy do` in a terminal ends with
+  `[d] diff [a] aceptar [c] seguir [q] salir`
 - A task with one AI and the project's way of working (docs/decisions.md §60), followed in the
   terminal: `hedy do "<request>" [--plan|--direct] [--model M]` (Enter approves its plan, text
   corrects it); in the app, a project's settings → «Cómo trabaja en este proyecto»
