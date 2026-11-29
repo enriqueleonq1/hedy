@@ -11,7 +11,7 @@ async function openAccounts(api = MockApi.withSampleData()) {
   history.replaceState(null, "", "#accounts");
   render(<App api={api} queryClient={new QueryClient()} />);
   const user = userEvent.setup();
-  await screen.findByRole("heading", { name: /Tus cuentas/ });
+  await screen.findByRole("heading", { level: 1, name: "Cuentas" });
   return { api, user };
 }
 

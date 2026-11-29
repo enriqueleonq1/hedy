@@ -13,7 +13,7 @@ async function openAccounts(api = MockApi.withSampleData()) {
   history.replaceState(null, "", "#accounts");
   render(<App api={api} queryClient={new QueryClient()} />);
   const user = userEvent.setup();
-  await screen.findByRole("heading", { name: /Tus cuentas/ });
+  await screen.findByRole("heading", { level: 1, name: "Cuentas" });
   return { api, user };
 }
 
@@ -89,6 +89,14 @@ describe("The accounts list", () => {
     await user.type(url, "https://api.moonshot.cn/v1");
     await user.tab();
     expect(setSetting).toHaveBeenCalledWith("api_url.kimi", "https://api.moonshot.cn/v1");
+    // The price, as two numbers kept in the setting's "input/output" form; one alone is not saved.
+    await user.type(within(kimi).getByRole("textbox", { name: "Entrada" }), "0,60");
+    await user.tab();
+    expect(within(kimi).getByRole("alert")).toHaveTextContent("Escribe los dos precios");
+    expect(setSetting).not.toHaveBeenCalledWith(expect.stringMatching(/^api_price/), expect.anything());
+    await user.type(within(kimi).getByRole("textbox", { name: "Salida" }), "2.50");
+    await user.tab();
+    expect(setSetting).toHaveBeenCalledWith("api_price.kimi", "0.6/2.5");
     // Subscriptions have no such section.
     expect(within(screen.getByRole("article", { name: "Claude personal" })).queryByRole("button", { name: "Avanzado" })).toBeNull();
   });
@@ -168,6 +176,10 @@ describe("Adding an account", () => {
     expect(groups()).toEqual(["Google", "Kimi"]);
     expect(within(dialog).getByRole("radio", { name: /^Gemini/ })).toBeChecked();
     expect(within(dialog).getByRole("radio", { name: /^Gemini/ })).toHaveFocus();
+    // The name starts as the provider's, so it can be created as is.
+    expect(within(dialog).getByLabelText("Nombre")).toHaveValue("Gemini");
+    expect(within(dialog).getByRole("button", { name: "Crear y guardar key" })).toBeEnabled();
+    await user.clear(within(dialog).getByLabelText("Nombre"));
     expect(within(dialog).getByRole("button", { name: "Crear y guardar key" })).toBeDisabled();
   });
 
@@ -175,7 +187,8 @@ describe("Adding an account", () => {
     const api = new MockApi();
     const add = vi.spyOn(api, "addAccount");
     const { user } = await openAccounts(api);
-    await user.click(screen.getByRole("button", { name: "+ Agregar cuenta" }));
+    // With no accounts yet, the empty state has the one way in.
+    await user.click(screen.getByRole("button", { name: "Agregar mi primera cuenta" }));
     const dialog = screen.getByRole("dialog", { name: "Agregar cuenta" });
     const found = await within(dialog).findByRole("button", { name: /^Claude Code\s*Usar la sesión abierta en ~\/\.claude$/ });
     // Offered before the question about paying.

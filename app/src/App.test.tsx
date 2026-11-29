@@ -178,7 +178,7 @@ describe("Inicio", () => {
     expect(screen.queryByRole("radiogroup", { name: "Mostrar" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Nueva tarea" })).not.toBeInTheDocument();
     await user.click(add);
-    expect(await screen.findByRole("heading", { name: "Tus cuentas y modelos" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Cuentas" })).toBeInTheDocument();
   });
 
   it("offers the two ways to start when there are no projects", async () => {
@@ -212,7 +212,8 @@ describe("Accounts", () => {
     expect(within(card).getByText("Anthropic · Team")).toBeInTheDocument();
     expect(within(card).getByText("Conectada")).toBeInTheDocument();
     expect(within(card).getByText(/carpeta por defecto de la CLI/)).toBeInTheDocument();
-    expect(within(card).getByRole("listitem")).toHaveTextContent("tienda");
+    expect(within(card).getByText("Proyectos:")).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "tienda" })).toHaveAttribute("href", `#ps=${encodeURIComponent("/code/tienda")}`);
     const personal = screen.getByRole("article", { name: "Claude personal" });
     expect(within(personal).getByText("182k tokens")).toBeInTheDocument();
     expect(within(personal).getByText("Tokens en Hedy esta semana")).toBeInTheDocument();
@@ -278,6 +279,7 @@ describe("Accounts", () => {
     const dialog = screen.getByRole("dialog", { name: "Agregar cuenta" });
     await user.click(within(dialog).getByRole("button", { name: /^Con una API key/ }));
     await user.click(within(dialog).getByRole("radio", { name: /API key de Google/ }));
+    await user.clear(within(dialog).getByLabelText("Nombre"));
     await user.type(within(dialog).getByLabelText("Nombre"), "Gemini personal");
     await user.click(within(dialog).getByRole("button", { name: "Crear y guardar key" }));
 
@@ -392,7 +394,7 @@ describe("Settings", () => {
     expect(current()).toHaveTextContent("Avanzado");
 
     await go("Cuentas");
-    expect(await screen.findByRole("heading", { level: 1, name: "Tus cuentas y modelos" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Cuentas" })).toBeInTheDocument();
     expect(window.location.hash).toBe("#accounts");
     expect(current()).toHaveTextContent("Cuentas");
 
@@ -415,8 +417,8 @@ describe("Settings", () => {
     ["#settings/advanced", "Avanzado", "Avanzado"],
     ["#sync", "Sincronización", "Sincronización"],
     ["#teams", "Equipos", "Equipos"],
-    ["#accounts", "Cuentas", "Tus cuentas y modelos"],
-    ["#a=claude-trabajo", "Cuentas", "Tus cuentas y modelos"],
+    ["#accounts", "Cuentas", "Cuentas"],
+    ["#a=claude-trabajo", "Cuentas", "Cuentas"],
     ["#settings/nothing-here", "General", "General"],
   ])("lands %s on its section", async (hash, item, title) => {
     renderAt(hash);
@@ -523,7 +525,7 @@ describe("Settings", () => {
     expect(screen.queryByRole("textbox", { name: "Kimi: dirección" })).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Gemini: precio" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Ir a Cuentas" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Tus cuentas y modelos" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Cuentas" })).toBeInTheDocument();
     expect(window.location.hash).toBe("#accounts");
   });
 

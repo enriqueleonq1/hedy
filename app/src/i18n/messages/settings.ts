@@ -52,9 +52,11 @@ const es = {
   "settings.apiUrlHint": "Déjalo vacío para usar la dirección oficial. Kimi Code o la región de China tienen las suyas.",
   "settings.apiUrl": "{name}: dirección",
   "settings.priceHint":
-    "Precio para estimar el costo de las tareas por API: entrada/salida en USD por millón de tokens, como lo publica el proveedor (por ejemplo, 0.60/2.50). Sin precio, Hedy solo cuenta tokens.",
+    "En USD por millón de tokens, como lo publica el proveedor (por ejemplo, 0.60 y 2.50). Sirve para estimar el costo de las tareas; sin precio, Hedy solo cuenta tokens.",
   "settings.price": "{name}: precio",
-  "settings.pricePlaceholder": "entrada/salida",
+  "settings.priceInput": "Entrada",
+  "settings.priceOutput": "Salida",
+  "settings.priceBoth": "Escribe los dos precios, en números (por ejemplo, 0.60 y 2.50).",
   "settings.notifications": "Avisos",
   "settings.notifications.toggle": "Avisarme cuando una tarea me necesita o termina",
   "settings.notifications.hint":
@@ -142,9 +144,11 @@ const en: Record<keyof typeof es, string> = {
   "settings.apiUrlHint": "Leave empty to use the official URL. Kimi Code and the China region have their own.",
   "settings.apiUrl": "{name}: URL",
   "settings.priceHint":
-    "Price used to estimate the cost of API tasks: input/output in USD per million tokens, as the provider publishes it (for example, 0.60/2.50). Without a price, Hedy only counts tokens.",
+    "In USD per million tokens, as the provider publishes it (for example, 0.60 and 2.50). Used to estimate the cost of tasks; without a price, Hedy only counts tokens.",
   "settings.price": "{name}: price",
-  "settings.pricePlaceholder": "input/output",
+  "settings.priceInput": "Input",
+  "settings.priceOutput": "Output",
+  "settings.priceBoth": "Write both prices, as numbers (for example, 0.60 and 2.50).",
   "settings.notifications": "Notifications",
   "settings.notifications.toggle": "Tell me when a task needs me or finishes",
   "settings.notifications.hint":

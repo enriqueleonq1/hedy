@@ -64,23 +64,84 @@ export function ApiAdvanced({ account, overview }: { account: Account; overview:
             />
           )}
         </Field>
-        <Field label={t("settings.price", { name })} hint={t("settings.priceHint")}>
-          {(id) => (
-            <input
-              id={id}
-              className="mono"
-              key={price}
-              defaultValue={price}
-              placeholder={t("settings.pricePlaceholder")}
-              spellCheck={false}
-              onBlur={(e) =>
-                e.target.value.trim() !== price &&
-                setSetting.mutate({ key: `api_price.${provider}`, value: e.target.value.trim() || null })
-              }
-            />
-          )}
-        </Field>
+        <PriceFields
+          key={price}
+          name={name}
+          price={price}
+          onSave={(value) => setSetting.mutate({ key: `api_price.${provider}`, value })}
+        />
       </div>
     </div>
+  );
+}
+
+/** "0,60" or "0.60" as a price: a number, zero or more. */
+function priceNumber(text: string): number | null {
+  const value = Number(text.trim().replace(",", "."));
+  return text.trim() !== "" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+/**
+ * The price as two numbers, input and output in USD per million tokens, kept
+ * in the setting's "input/output" form. Saved on leaving a field once both are
+ * numbers (or both empty, which clears it); otherwise it says what is missing.
+ */
+function PriceFields({ name, price, onSave }: { name: string; price: string; onSave: (value: string | null) => void }) {
+  const t = useT();
+  const id = useId();
+  const [savedIn = "", savedOut = ""] = price.split("/").map((part) => part.trim());
+  const [input, setInput] = useState(savedIn);
+  const [output, setOutput] = useState(savedOut);
+  const [problem, setProblem] = useState(false);
+  const save = () => {
+    if (input.trim() === "" && output.trim() === "") {
+      setProblem(false);
+      if (price) onSave(null);
+      return;
+    }
+    const a = priceNumber(input);
+    const b = priceNumber(output);
+    setProblem(a === null || b === null);
+    if (a === null || b === null) return;
+    const value = `${a}/${b}`;
+    if (value !== price) onSave(value);
+  };
+  const field = (label: string, value: string, set: (v: string) => void) => (
+    <label className="price-fields__field">
+      <span className="small muted">{label}</span>
+      <span className="price-fields__input">
+        <input
+          className="mono"
+          inputMode="decimal"
+          value={value}
+          placeholder="0.00"
+          spellCheck={false}
+          aria-label={label}
+          aria-describedby={`${id}-hint`}
+          aria-invalid={problem || undefined}
+          onChange={(e) => set(e.target.value)}
+          onBlur={save}
+        />
+        <span className="small muted">USD</span>
+      </span>
+    </label>
+  );
+  return (
+    <fieldset className="field price-fields">
+      <legend className="field__label">{t("settings.price", { name })}</legend>
+      <div className="price-fields__row">
+        {field(t("settings.priceInput"), input, setInput)}
+        {field(t("settings.priceOutput"), output, setOutput)}
+      </div>
+      {problem ? (
+        <p id={`${id}-hint`} className="small error-text" role="alert">
+          {t("settings.priceBoth")}
+        </p>
+      ) : (
+        <p id={`${id}-hint`} className="hint">
+          {t("settings.priceHint")}
+        </p>
+      )}
+    </fieldset>
   );
 }

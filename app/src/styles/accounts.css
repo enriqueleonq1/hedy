@@ -75,9 +75,23 @@
 .account-plan__paused-link:hover { text-decoration: underline; }
 .account-plan__paused-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-xs); }
 
+.account-card__projects { margin: 0; font-size: var(--text-callout); }
+.account-card__project { color: var(--ink); text-decoration: none; font-weight: 500; }
+.account-card__project:hover { color: var(--action-text); text-decoration: underline; }
+.account-card__project:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-xs); }
+.accounts__how { display: grid; gap: var(--space-2); margin-top: calc(-1 * var(--space-2)); }
+.accounts__how .disclosure--quiet { margin-top: 0; }
+.accounts__how p { max-width: 72ch; }
+
 .account-advanced { display: grid; gap: var(--space-2); }
 .account-advanced__body { display: grid; gap: var(--space-3); }
 .account-advanced__body[hidden] { display: none; }
+.price-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+.price-fields > legend { padding: 0; margin-bottom: 6px; }
+.price-fields__row { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.price-fields__field { display: grid; gap: 4px; }
+.price-fields__input { display: inline-flex; align-items: center; gap: var(--space-2); }
+.price-fields__input input { width: 110px; }
 
 /* Adding an account: how it is paid, then the provider. */
 .pay-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-3); }

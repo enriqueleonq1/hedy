@@ -114,59 +114,61 @@ export function Settings({
   }, []);
 
   return (
-    <div className="screen settings settings--indexed">
-      <nav className="settings__index" aria-label={t("settings.index")}>
-        <input
-          type="search"
-          className="settings__search"
-          aria-label={t("settings.search")}
-          placeholder={t("settings.search")}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        {INDEX.map(({ group, items }) => {
-          const shown = items.filter((item) => matches(group, item));
-          if (shown.length === 0) return null;
-          return (
-            <div key={group ?? "main"} className="settings__index-group">
-              {group && <span className="settings__index-title">{t(group)}</span>}
-              {shown.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="settings__index-item"
-                  aria-current={item.id === section ? "page" : undefined}
-                  onClick={() => onSection(item.id)}
-                >
-                  {t(item.label)}
-                </button>
-              ))}
-            </div>
-          );
-        })}
-        {needle && !INDEX.some((g) => g.items.some((item) => matches(g.group, item))) && (
-          <p className="small muted">{t("settings.noMatch")}</p>
-        )}
-      </nav>
-      <div className="settings__content">
-        {section !== "accounts" && current && (
-          <h1 ref={title} tabIndex={-1}>
-            {t(current.label)}
-          </h1>
-        )}
-        {section === "general" && <GeneralSection overview={overview} />}
-        {section === "accounts" && <AccountsScreen overview={overview} focus={account} />}
-        {section === "appearance" && <AppearanceSection overview={overview} gallery={gallery} />}
-        {section === "saving" && (
-          <>
-            <ContextSaving overview={overview} />
-            <CodeMap overview={overview} />
-          </>
-        )}
-        {section === "templates" && <TemplatesSection overview={overview} />}
-        {section === "sync" && <SyncSection />}
-        {section === "teams" && <TeamsSection />}
-        {section === "advanced" && <AdvancedSection overview={overview} onAccounts={() => onSection("accounts")} />}
+    <div className="settings-host">
+      <div className="screen settings settings--indexed">
+        <nav className="settings__index" aria-label={t("settings.index")}>
+          <input
+            type="search"
+            className="settings__search"
+            aria-label={t("settings.search")}
+            placeholder={t("settings.search")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {INDEX.map(({ group, items }) => {
+            const shown = items.filter((item) => matches(group, item));
+            if (shown.length === 0) return null;
+            return (
+              <div key={group ?? "main"} className="settings__index-group">
+                {group && <span className="settings__index-title">{t(group)}</span>}
+                {shown.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="settings__index-item"
+                    aria-current={item.id === section ? "page" : undefined}
+                    onClick={() => onSection(item.id)}
+                  >
+                    {t(item.label)}
+                  </button>
+                ))}
+              </div>
+            );
+          })}
+          {needle && !INDEX.some((g) => g.items.some((item) => matches(g.group, item))) && (
+            <p className="small muted">{t("settings.noMatch")}</p>
+          )}
+        </nav>
+        <div className="settings__content">
+          {section !== "accounts" && current && (
+            <h1 ref={title} tabIndex={-1}>
+              {t(current.label)}
+            </h1>
+          )}
+          {section === "general" && <GeneralSection overview={overview} />}
+          {section === "accounts" && <AccountsScreen overview={overview} focus={account} />}
+          {section === "appearance" && <AppearanceSection overview={overview} gallery={gallery} />}
+          {section === "saving" && (
+            <>
+              <ContextSaving overview={overview} />
+              <CodeMap overview={overview} />
+            </>
+          )}
+          {section === "templates" && <TemplatesSection overview={overview} />}
+          {section === "sync" && <SyncSection />}
+          {section === "teams" && <TeamsSection />}
+          {section === "advanced" && <AdvancedSection overview={overview} onAccounts={() => onSection("accounts")} />}
+        </div>
       </div>
     </div>
   );

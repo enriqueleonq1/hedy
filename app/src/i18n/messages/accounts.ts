@@ -2,10 +2,12 @@
 // accounts, keys and projects, the projects table and the week's spend.
 
 const es = {
-  "accounts.title": "Tus cuentas y modelos",
-  "accounts.subtitle": "Claude, ChatGPT, Kimi y los que agregues. Cada proyecto decide con qué cuenta trabaja.",
+  "accounts.title": "Cuentas",
+  "accounts.subtitle": "Tus suscripciones y API keys. Cada proyecto decide con qué cuenta trabaja.",
+  "accounts.emptyTitle": "Agrega tu primera cuenta",
+  "accounts.card.projects": "Proyectos:",
   "accounts.empty":
-    "Agrega tu primera cuenta. Las de suscripción (Claude, Codex) inician sesión con el login oficial de su CLI; Hedy nunca ve tus credenciales.",
+    "Una suscripción (Claude, ChatGPT, Kimi Code…) inicia sesión con el login oficial de su CLI; Hedy nunca ve tus credenciales.",
 
   "accounts.card.default": "por defecto",
   "accounts.note":
@@ -132,7 +134,6 @@ const es = {
 
   "accounts.table.empty": "Todavía no hay proyectos.",
   "accounts.table.needsAccount": "Agrega una cuenta primero: cada proyecto trabaja con una.",
-  "accounts.add.namePlaceholder": "Claude del trabajo",
   "accounts.table.project": "Proyecto",
   "accounts.table.steps": "Quién hace cada paso",
   "accounts.table.protectedYes": "Sí",
@@ -147,10 +148,12 @@ const es = {
 };
 
 const en: Record<keyof typeof es, string> = {
-  "accounts.title": "Your accounts and models",
-  "accounts.subtitle": "Claude, ChatGPT, Kimi and any others you add. Each project picks the account it works with.",
+  "accounts.title": "Accounts",
+  "accounts.subtitle": "Your subscriptions and API keys. Each project picks the account it works with.",
+  "accounts.emptyTitle": "Add your first account",
+  "accounts.card.projects": "Projects:",
   "accounts.empty":
-    "Add your first account. Subscription accounts (Claude, Codex) sign in through their CLI's official login; Hedy never sees your credentials.",
+    "A subscription (Claude, ChatGPT, Kimi Code…) signs in through its CLI's official login; Hedy never sees your credentials.",
 
   "accounts.card.default": "default",
   "accounts.note":
@@ -277,7 +280,6 @@ const en: Record<keyof typeof es, string> = {
 
   "accounts.table.empty": "No projects yet.",
   "accounts.table.needsAccount": "Add an account first: every project works with one.",
-  "accounts.add.namePlaceholder": "Work Claude",
   "accounts.table.project": "Project",
   "accounts.table.steps": "Who does each step",
   "accounts.table.protectedYes": "Yes",

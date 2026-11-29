@@ -757,27 +757,31 @@ input[type="radio"]:disabled { opacity: 0.5; cursor: not-allowed; }
   height: 26px;
   margin: 7px 0;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--line);
-  background: var(--panel-2);
+  border: 1px solid var(--line-strong);
+  background: var(--line-strong);
   cursor: pointer;
   flex: none;
 }
 
 .switch::after { content: ""; position: absolute; inset: -8px -2px; }
 
+/* Off reads as off, not disabled: a light thumb with a soft shadow on a gray track (as on Apple's). */
 .switch__thumb {
   position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 18px;
-  height: 18px;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background: var(--muted);
+  background: var(--action-ink);
+  box-shadow: 0 1px 3px var(--shadow-color), 0 0 0 0.5px var(--shadow-color);
   transition: transform 0.15s ease;
 }
 
 .switch[aria-checked="true"] { background: var(--action); border-color: var(--action); }
-.switch[aria-checked="true"] .switch__thumb { transform: translateX(20px); background: var(--action-ink); }
+.switch[aria-checked="true"] .switch__thumb { transform: translateX(20px); }
+.switch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .switch__thumb { transition: none; } }
 .switch:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .segmented {
@@ -1183,9 +1187,29 @@ input[type="radio"]:disabled { opacity: 0.5; cursor: not-allowed; }
   cursor: pointer;
 }
 
+.kind { position: relative; padding-right: 34px; }
 .kind input { position: absolute; opacity: 0; pointer-events: none; }
-.kind:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
-.kind--selected { border-color: var(--action); box-shadow: 0 0 0 1px var(--action) inset; }
+.kind:hover { border-color: var(--line-strong); }
+/* Focus is the outer ring; the choice is a tinted fill, a violet edge and a check. */
+.kind:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
+.kind--selected,
+.kind--selected:hover { border-color: var(--action); background: var(--selection); }
+.kind__check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  color: var(--action-ink);
+}
+.kind--selected .kind__check { background: var(--action); border-color: var(--action); }
+.kind:not(.kind--selected) .kind__check .icon { opacity: 0; }
+.kind__check .icon { width: 11px; height: 11px; }
+.dialog__footer-start { margin-right: auto; }
 .kind__title { font-weight: 600; }
 .kind__detail { font-size: var(--text-caption); color: var(--muted); }
 
@@ -2831,8 +2855,11 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
 .ask-source__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: 6px; }
 
 /* Ajustes: the index on the side, one section at a time. */
+/* The host is the container the layout answers to, whatever the sidebar's width. */
+.settings-host { container: settings / inline-size; }
 .settings--indexed { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--space-6); align-items: start; max-width: 1080px; }
-.settings__index { position: sticky; top: 0; display: grid; gap: var(--space-3); }
+/* Sticks where it starts (the screen's top padding), not cut against the edge. */
+.settings__index { position: sticky; top: var(--space-6); display: grid; gap: var(--space-3); }
 .settings__search { width: 100%; }
 .settings__index-group { display: grid; gap: 2px; }
 .settings__index-title { padding: 6px 10px 2px; font: 600 var(--text-eyebrow) var(--font-ui); letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; color: var(--muted); }
@@ -2852,10 +2879,15 @@ a.link-button { display: inline-flex; align-items: center; text-decoration: none
 .settings__index-item:hover { color: var(--ink); background: var(--panel-2); }
 .settings__index-item[aria-current="page"] { color: var(--ink); background: var(--selection); }
 .settings__content { display: grid; gap: var(--space-4); min-width: 0; }
-.settings__content > .screen { padding: 0; }
-@media (max-width: 760px) {
-  .settings--indexed { grid-template-columns: minmax(0, 1fr); }
-  .settings__index { position: static; }
+.settings__content > .screen { padding: 0; margin: 0; width: 100%; max-width: none; }
+/* Narrow: the index becomes a row of tabs over the section, so the content keeps its width. */
+@container settings (max-width: 920px) {
+  .settings--indexed { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  .settings__index { position: static; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-bottom: var(--space-3); border-bottom: 1px solid var(--line); }
+  .settings__search { flex: 1 1 100%; margin-bottom: var(--space-1); }
+  .settings__index-group { display: contents; }
+  .settings__index-title { display: none; }
+  .settings__index-item { width: auto; white-space: nowrap; }
 }
 .memory-hub__map > .ask-node { position: absolute; left: var(--space-4); bottom: var(--space-4); max-width: 420px; background: var(--panel); box-shadow: var(--shadow-pop); }
 .nav-badge--quiet { border-color: var(--line); background: var(--panel-2); color: var(--muted); }
