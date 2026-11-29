@@ -7,6 +7,13 @@
 //! project's way of working (docs/decisions.md §60): its plan is approved with
 //! Enter or corrected by writing, and Hedy's checks are printed.
 //!
+//! In a terminal (stdin and stdout, no `--json`) keys are read one by one
+//! (`keys`): a line under the output takes a message for the agent while it
+//! works (queued for the end of its turn, as the app's «En cola»), Shift+Tab
+//! cycles this task's permission mode, Ctrl+G writes in the editor, and a
+//! permission request shows what it would create, edit or run with `[s] sí
+//! · [N] no · [t] todo en esta tarea` (Enter is the capital one).
+//!
 //! Questions are asked in the terminal even when the output goes elsewhere
 //! (`hedy do … | tee log`), through `/dev/tty`. With no terminal at all
 //! nothing is answered for the user: a plan or an approval waits for the app,
@@ -38,7 +45,11 @@ use hedy_core::domain::{
 };
 use hedy_core::tr;
 
-use crate::commands::{ending_key, project_here, refuse_in_agent_session, tokens, usd};
+use crate::commands::{
+    ending_key, permission_mode_text, project_here, refuse_in_agent_session, tokens, usd,
+};
+use crate::keys::{self, Asking, Edit, InputLine, Key, KeyMode, Pick, Typed};
+use crate::permission::{self, Action, Line};
 use crate::style::Style;
 use crate::task::{self as task_cmd, AcceptEnd};
 use crate::team::clean;
@@ -57,6 +68,9 @@ const MESSAGE_LINES: usize = 6;
 const SUMMARY_LINES: usize = 24;
 /// Reads in a row shown before the rest are only counted.
 const READS_SHOWN: usize = 3;
+/// How long each look at the keyboard (and then at the task) waits, with
+/// single keys.
+const KEY_WAIT: Duration = Duration::from_millis(50);
 
 /// How a followed task ended, which is the command's exit code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -171,12 +185,7 @@ pub fn read_request(given: Option<&str>) -> Result<String> {
                 "\n# Escribe qué tiene que hacer la IA. Las líneas que empiezan con # no se envían.\n# Guarda y cierra el editor para empezar; vacío, no se hace nada.\n",
                 "\n# Write what the AI has to do. Lines starting with # are not sent.\n# Save and close the editor to start; left empty, nothing is done.\n"
             );
-            let written = crate::editor::edit(&hint, "md")?;
-            written
-                .lines()
-                .filter(|line| !line.starts_with('#'))
-                .collect::<Vec<_>>()
-                .join("\n")
+            strip_comments(&crate::editor::edit(&hint, "md")?)
         }
     };
     let text = text.trim();
@@ -296,6 +305,9 @@ pub(crate) struct Terminal {
     input: Option<Box<dyn BufRead + Send>>,
     /// Where questions are written when stdout is not the terminal.
     tty: Option<File>,
+    /// Single keys (a terminal on both sides, no `--json`): answers and the
+    /// line to the agent are read here, never on another thread.
+    keys: Option<KeyMode>,
 }
 
 impl Terminal {
@@ -303,15 +315,20 @@ impl Terminal {
     /// typing: a script (`< /dev/null`, a test) is never kept waiting.
     pub(crate) fn interactive() -> Option<Self> {
         if std::io::stdin().is_terminal() {
-            Self::open(false)
+            Self::open_with(false, false)
         } else {
             None
         }
     }
 
+    /// Where a followed task asks: with single keys when it can.
+    fn open(json: bool) -> Option<Self> {
+        Self::open_with(json, true)
+    }
+
     /// `None`: there is no terminal to ask (CI, a service, `setsid`).
     /// With `json`, questions never go to stdout, which carries only NDJSON.
-    fn open(json: bool) -> Option<Self> {
+    fn open_with(json: bool, keys: bool) -> Option<Self> {
         let (stdin_tty, stdout_tty) = (
             std::io::stdin().is_terminal(),
             std::io::stdout().is_terminal(),
@@ -320,6 +337,7 @@ impl Terminal {
             return Some(Self {
                 input: Some(Box::new(BufReader::new(std::io::stdin()))),
                 tty: None,
+                keys: if keys { KeyMode::enter() } else { None },
             });
         }
         let tty = std::fs::OpenOptions::new()
@@ -335,7 +353,18 @@ impl Terminal {
         Some(Self {
             input: Some(input),
             tty: (!stdout_tty || json).then_some(tty),
+            keys: None,
         })
+    }
+
+    /// Whether answers are single keys read on this thread.
+    fn keyed(&self) -> bool {
+        self.keys.is_some()
+    }
+
+    /// The terminal as it was while the guard lives (a pager, an editor).
+    pub(crate) fn pause(&self) -> Option<keys::Pause> {
+        self.keys.as_ref().map(KeyMode::pause)
     }
 
     /// Writes a question, without a line break: the answer follows it.
@@ -356,6 +385,12 @@ impl Terminal {
 
     /// A question answered before the task starts.
     fn read_line(&mut self, question: &str) -> Result<String> {
+        if self.keyed() {
+            return match key_line(question, false) {
+                Some(line) => Ok(line.trim().to_owned()),
+                None => bail!("{}", tr!("no se ejecutó nada", "nothing was run")),
+            };
+        }
         self.show(question);
         let mut line = String::new();
         let input = self.input.as_mut().context("stdin")?;
@@ -369,6 +404,9 @@ impl Terminal {
     /// mid-question. Only once something is asked: nothing reads the terminal
     /// of a task that asks nothing.
     fn listen(&mut self, tx: &mpsc::Sender<Signal>) {
+        if self.keyed() {
+            return;
+        }
         let Some(mut input) = self.input.take() else {
             return;
         };
@@ -393,7 +431,138 @@ impl Terminal {
     }
 }
 
-/// Text shown as it was written, line by line, each line cleaned.
+/// Columns `text` takes on the screen: its characters without the color
+/// sequences.
+fn visible_len(text: &str) -> usize {
+    let mut count = 0;
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c == '\x1b' {
+            for c in chars.by_ref() {
+                if c.is_ascii_alphabetic() {
+                    break;
+                }
+            }
+        } else {
+            count += 1;
+        }
+    }
+    count
+}
+
+/// Moves the cursor to `column` of the line it is on.
+fn to_column(column: usize) -> String {
+    if column == 0 {
+        "\r".to_owned()
+    } else {
+        format!("\r\x1b[{column}C")
+    }
+}
+
+/// What was written in the editor, without the lines starting with `#`.
+fn strip_comments(text: &str) -> String {
+    text.lines()
+        .filter(|line| !line.starts_with('#'))
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim()
+        .to_owned()
+}
+
+/// Opens the editor with `hint` (lines that are not sent) and returns what
+/// was written, `None` when it was left empty or could not open.
+fn write_in_editor(hint: &str) -> Result<Option<String>> {
+    let before = OnInterrupt::Ignore.set();
+    let written = crate::editor::edit(hint, "md");
+    before.set();
+    Ok(Some(strip_comments(&written?)).filter(|text| !text.is_empty()))
+}
+
+/// A line written after `question` with single keys (`None`: Ctrl+D on an
+/// empty line, or the terminal is gone). With `editor`, Ctrl+G writes it in
+/// the editor instead.
+fn key_line(question: &str, editor: bool) -> Option<String> {
+    let mut out = std::io::stdout();
+    // Lines before the last are written once; the last one is redrawn.
+    let (above, prompt) = match question.rfind('\n') {
+        Some(at) => (&question[..=at], &question[at + 1..]),
+        None => ("", question),
+    };
+    let _ = write!(out, "{above}");
+    let start = visible_len(prompt) + 1;
+    let mut line = InputLine::default();
+    loop {
+        let room = keys::columns().saturating_sub(start + 1).max(1);
+        let (shown, column) = line.view(room);
+        let _ = write!(
+            out,
+            "\r\x1b[2K{prompt} {shown}{}",
+            to_column(start + column)
+        );
+        let _ = out.flush();
+        let key = keys::wait_key();
+        match key {
+            None | Some(Key::Ctrl('c')) => {
+                let _ = writeln!(out);
+                return None;
+            }
+            Some(Key::Ctrl('d')) if line.is_empty() => {
+                let _ = writeln!(out);
+                return None;
+            }
+            Some(Key::Ctrl('g')) if editor => {
+                let _ = writeln!(out);
+                let hint = tr!(
+                    "\n# Escribe tu mensaje. Las líneas que empiezan con # no se envían.\n# Vacío, no se envía nada.\n",
+                    "\n# Write your message. Lines starting with # are not sent.\n# Left empty, nothing is sent.\n"
+                );
+                let pause = KeyMode::pause_now();
+                let written = write_in_editor(&format!("{}{hint}", line.text()));
+                drop(pause);
+                match written {
+                    Ok(Some(text)) => return Some(text),
+                    Ok(None) => {}
+                    Err(e) => {
+                        let _ = writeln!(out, "{} {e}", Style::for_stdout().warn("!"));
+                    }
+                }
+                let _ = write!(out, "{above}");
+            }
+            Some(key) => {
+                if let Edit::Submit(text) = line.edit(&key) {
+                    let _ = writeln!(out);
+                    return Some(text);
+                }
+            }
+        }
+    }
+}
+
+/// One key out of `options` after `question` (Enter: `default`).
+fn key_choice(question: &str, options: &[char], default: Option<char>) -> Pick {
+    let mut out = std::io::stdout();
+    let _ = write!(out, "{question} ");
+    let _ = out.flush();
+    loop {
+        let Some(key) = keys::wait_key() else {
+            let _ = writeln!(out);
+            return Pick::Closed;
+        };
+        match keys::pick(&key, options, default) {
+            Pick::Other => continue,
+            Pick::Option(c) => {
+                let _ = writeln!(out, "{c}");
+                return Pick::Option(c);
+            }
+            other => {
+                let _ = writeln!(out);
+                return other;
+            }
+        }
+    }
+}
+
+/// Text shown as it was written, line by line, each line cleaned./// Text shown as it was written, line by line, each line cleaned.
 fn clean_lines(text: &str) -> String {
     text.lines().map(clean).collect::<Vec<_>>().join("\n")
 }
@@ -470,6 +639,171 @@ fn asked(tool: &str, summary: &str) -> String {
     }
 }
 
+/// A permission answered by a line or a key: `t` (or "todo", "all") allows
+/// it for the rest of the task, yes allows it once, anything else denies.
+fn permission_answer(line: &str) -> Decision {
+    match line.trim().to_lowercase().as_str() {
+        "t" | "todo" | "a" | "all" => Decision::AllowForTask,
+        answer if yes(answer) => Decision::Allow,
+        _ => Decision::Deny,
+    }
+}
+
+fn decision_words(decision: Decision) -> String {
+    match decision {
+        Decision::Allow => tr!("permitido", "allowed"),
+        Decision::AllowForTask => tr!(
+            "permitido en el resto de esta tarea",
+            "allowed for the rest of this task"
+        ),
+        Decision::Deny => tr!("rechazado", "denied"),
+    }
+}
+
+/// A permission request as shown: who wants to do what, and its preview.
+fn permission_block(s: &Style, who: &str, view: &permission::View) -> String {
+    let verb = view.action.verb();
+    let mut lines = Vec::new();
+    if view.action == Action::Run {
+        lines.push(format!(
+            "  {} {}",
+            s.warn("?"),
+            s.bold(tr!("{who} quiere {verb}:", "{who} wants to {verb}:"))
+        ));
+        lines.push(format!("    {} {}", s.muted("$"), view.target));
+    } else {
+        let target = &view.target;
+        lines.push(format!(
+            "  {} {}",
+            s.warn("?"),
+            s.bold(tr!(
+                "{who} quiere {verb} {target}",
+                "{who} wants to {verb} {target}"
+            ))
+        ));
+    }
+    for line in &view.lines {
+        lines.push(match line {
+            Line::Added(text) => format!("    {}", s.ok(format!("+ {text}"))),
+            Line::Removed(text) => format!("    {}", s.error(format!("- {text}"))),
+            Line::Plain(text) => format!("      {text}"),
+            Line::More(n) => format!(
+                "    {}",
+                s.muted(tr!("… {n} líneas más", "… {n} more lines"))
+            ),
+        });
+    }
+    lines.join("\n")
+}
+
+/// A key typed while a task is followed with single keys: what it changes
+/// now (the line, the queue, the mode), or the signal it makes (an answer,
+/// a stop).
+fn on_typed(
+    hedy: &Hedy,
+    id: &TaskId,
+    key: &Key,
+    screen: &mut Screen,
+    terminal: Option<&Terminal>,
+) -> Option<Signal> {
+    let s = screen.s;
+    let footer = screen.footer.as_mut()?;
+    let asking = footer.asking;
+    match keys::on_key(key, asking, &mut footer.input) {
+        Typed::Nothing => None,
+        Typed::Redraw => {
+            screen.draw_footer();
+            None
+        }
+        Typed::Answer(text) => Some(Signal::Line(Some(text))),
+        Typed::AllowForTask => Some(Signal::Line(Some("t".into()))),
+        Typed::Stop => Some(Signal::Interrupt),
+        Typed::Queue(text) => {
+            queue(hedy, id, &text, screen);
+            None
+        }
+        Typed::CycleMode => {
+            let mode = next_mode(footer.mode);
+            match hedy.set_task_permissions(id, mode) {
+                Ok(task) => {
+                    footer.mode = task.permissions;
+                    let what = permission_mode_text(task.permissions);
+                    screen.line(format!(
+                        "{} {}",
+                        s.accent("⇄"),
+                        tr!("esta tarea, {what}", "this task, {what}")
+                    ));
+                }
+                Err(e) => screen.line(format!("{} {e}", s.warn("!"))),
+            }
+            None
+        }
+        Typed::Editor => {
+            let draft = footer.input.text();
+            let hint = match asking {
+                Asking::Plan => tr!(
+                    "\n# Escribe cómo corregir el plan. Las líneas que empiezan con # no se envían.\n# Vacío, no se envía nada.\n",
+                    "\n# Write how to correct the plan. Lines starting with # are not sent.\n# Left empty, nothing is sent.\n"
+                ),
+                Asking::Approval => tr!(
+                    "\n# Escribe qué cambiar. Las líneas que empiezan con # no se envían.\n# Vacío, no se envía nada.\n",
+                    "\n# Write what to change. Lines starting with # are not sent.\n# Left empty, nothing is sent.\n"
+                ),
+                _ => tr!(
+                    "\n# Escribe tu mensaje para la IA: le llega al terminar su turno.\n# Las líneas que empiezan con # no se envían. Vacío, no se envía nada.\n",
+                    "\n# Write your message for the AI: it gets it when its turn ends.\n# Lines starting with # are not sent. Left empty, nothing is sent.\n"
+                ),
+            };
+            screen.clear();
+            let written = {
+                let _pause = terminal.and_then(Terminal::pause);
+                write_in_editor(&format!("{draft}{hint}"))
+            };
+            match written {
+                Ok(Some(text)) => {
+                    if let Some(footer) = screen.footer.as_mut() {
+                        footer.input.clear();
+                    }
+                    if asking == Asking::Nothing {
+                        queue(hedy, id, &text, screen);
+                        None
+                    } else {
+                        Some(Signal::Line(Some(text)))
+                    }
+                }
+                Ok(None) => {
+                    screen.line(s.muted(tr!(
+                        "  (vacío: no se envió nada)",
+                        "  (empty: nothing was sent)"
+                    )));
+                    None
+                }
+                Err(e) => {
+                    screen.line(format!("{} {e}", s.warn("!")));
+                    None
+                }
+            }
+        }
+    }
+}
+
+/// A message for the agent: queued while its turn runs (it gets it when
+/// the turn ends), or sent now when it is idle.
+fn queue(hedy: &Hedy, id: &TaskId, text: &str, screen: &mut Screen) {
+    let s = screen.s;
+    let shown = clean_lines(text).replace('\n', " ⏎ ");
+    match hedy.queue_message(id, text) {
+        Ok(left) if left.iter().any(|m| m.text == text.trim()) => {
+            if let Some(footer) = screen.footer.as_mut() {
+                footer.queued = left.len();
+            }
+            screen.line(s.muted(tr!("  en cola: {shown}", "  queued: {shown}")));
+        }
+        Ok(_) => screen.line(s.muted(tr!("  enviado: {shown}", "  sent: {shown}"))),
+        Err(e) => screen.line(format!("{} {e}", s.warn("!"))),
+    }
+}
+
 /// The lines of a followed task: one per step, the agent's messages dimmed,
 /// and a spinner while nothing happens (only in a terminal with colors).
 struct Screen {
@@ -493,6 +827,55 @@ struct Screen {
     width: usize,
     /// `--json`: nothing for people on stdout; notices go to stderr.
     json: bool,
+    /// With single keys: the lines under the output (what the agent does,
+    /// and the line to write to it or the keys of a question).
+    footer: Option<Footer>,
+    /// When the footer was last drawn, so the spinner moves at its pace.
+    drawn_at: Instant,
+}
+
+/// The bottom of the screen while a task is followed with single keys.
+struct Footer {
+    input: InputLine,
+    asking: Asking,
+    /// This task's permission mode, which Shift+Tab changes.
+    mode: PermissionMode,
+    /// Messages written here that wait for the end of the agent's turn.
+    queued: usize,
+    /// Lines on the screen now.
+    drawn: usize,
+}
+
+/// The mode after `mode`, as Shift+Tab cycles them.
+fn next_mode(mode: PermissionMode) -> PermissionMode {
+    match mode {
+        PermissionMode::Manual => PermissionMode::AcceptEdits,
+        PermissionMode::AcceptEdits => PermissionMode::Auto,
+        PermissionMode::Auto => PermissionMode::Manual,
+    }
+}
+
+/// Erases `lines` drawn lines, the cursor on the last one; it ends at the
+/// start of the first.
+fn erase(lines: usize) -> String {
+    let mut out = String::new();
+    if lines > 0 {
+        out.push_str("\r\x1b[2K");
+        for _ in 1..lines {
+            out.push_str("\x1b[1A\x1b[2K");
+        }
+    }
+    out
+}
+
+/// `text` cut to `width` characters.
+fn fit(text: &str, width: usize) -> String {
+    if text.chars().count() <= width {
+        return text.to_owned();
+    }
+    let mut cut: String = text.chars().take(width.saturating_sub(1)).collect();
+    cut.push('…');
+    cut
 }
 
 impl Screen {
@@ -516,10 +899,125 @@ impl Screen {
             error: None,
             shown_message: None,
             width: width(),
+            footer: None,
+            drawn_at: Instant::now(),
         }
     }
 
+    /// The footer for single keys, with the task's permission mode.
+    fn keyed(&mut self, mode: PermissionMode) {
+        self.footer = Some(Footer {
+            input: InputLine::default(),
+            asking: Asking::Nothing,
+            mode,
+            queued: 0,
+            drawn: 0,
+        });
+    }
+
+    /// The footer goes, for what follows the task.
+    fn close_footer(&mut self) {
+        self.clear();
+        self.footer = None;
+    }
+
+    /// What the footer waits for now; drawn again when it changed.
+    fn set_asking(&mut self, asking: Asking) {
+        if let Some(footer) = self.footer.as_mut()
+            && footer.asking != asking
+        {
+            footer.asking = asking;
+            footer.input.clear();
+            self.draw_footer();
+        }
+    }
+
+    /// Draws the footer again, in one write.
+    fn draw_footer(&mut self) {
+        let s = self.s;
+        let frames = crate::spinner::FRAMES;
+        let frame = frames[self.frame % frames.len()];
+        let doing = self
+            .doing
+            .clone()
+            .unwrap_or_else(|| tr!("trabajando…", "working…"));
+        let Some(footer) = self.footer.as_mut() else {
+            return;
+        };
+        let width = keys::columns().saturating_sub(1).max(20);
+        let mut out = erase(footer.drawn);
+        let mut lines = 0;
+        if footer.asking == Asking::Nothing {
+            let mut label = doing;
+            if footer.queued > 0 {
+                let n = footer.queued;
+                label.push_str(&tr!(" · {n} en cola", " · {n} queued"));
+            }
+            let label = fit(&label, width.saturating_sub(4));
+            out.push_str(&format!("  {} {}\r\n", s.accent(frame), s.muted(label)));
+            lines += 1;
+        }
+        let mode = permissions_word(footer.mode);
+        let (prompt, hint) = match footer.asking {
+            Asking::Permission => (
+                tr!(
+                    "  [s] sí · [N] no · [t] todo en esta tarea › ",
+                    "  [y] yes · [N] no · [t] all in this task › "
+                ),
+                tr!("Shift+Tab: modo {mode}", "Shift+Tab: mode {mode}"),
+            ),
+            Asking::Plan => (
+                "› ".to_owned(),
+                tr!(
+                    "[Enter] aprobar · escribe para corregir · Ctrl+G: editor",
+                    "[Enter] approve · write to correct it · Ctrl+G: editor"
+                ),
+            ),
+            Asking::Approval => (
+                "› ".to_owned(),
+                tr!(
+                    "s: aprobar · escribe qué cambiar · [Enter] no · Ctrl+G: editor",
+                    "y: approve · write what to change · [Enter] no · Ctrl+G: editor"
+                ),
+            ),
+            Asking::Nothing => (
+                "› ".to_owned(),
+                tr!(
+                    "escribe para dirigir · Shift+Tab: modo {mode} · Ctrl+G: editor · Ctrl+C: detener",
+                    "type to steer · Shift+Tab: mode {mode} · Ctrl+G: editor · Ctrl+C: stop"
+                ),
+            ),
+        };
+        let start = prompt.chars().count();
+        let room = width.saturating_sub(start).max(1);
+        if footer.asking == Asking::Permission {
+            out.push_str(&s.bold(&prompt));
+            out.push_str(&s.muted(fit(&hint, room)));
+            out.push_str(&to_column(start));
+        } else if footer.input.is_empty() {
+            out.push_str(&s.accent(&prompt));
+            out.push_str(&s.muted(fit(&hint, room)));
+            out.push_str(&to_column(start));
+        } else {
+            let (shown, column) = footer.input.view(room);
+            out.push_str(&s.accent(&prompt));
+            out.push_str(&shown);
+            out.push_str(&to_column(start + column));
+        }
+        footer.drawn = lines + 1;
+        self.drawn_at = Instant::now();
+        print!("{out}");
+        let _ = std::io::stdout().flush();
+    }
+
     fn clear(&mut self) {
+        if let Some(footer) = self.footer.as_mut()
+            && footer.drawn > 0
+        {
+            print!("{}", erase(footer.drawn));
+            let _ = std::io::stdout().flush();
+            footer.drawn = 0;
+        }
         if self.shown {
             print!("\r\x1b[2K");
             let _ = std::io::stdout().flush();
@@ -534,6 +1032,9 @@ impl Screen {
         }
         self.clear();
         println!("{text}");
+        if self.footer.is_some() {
+            self.draw_footer();
+        }
     }
 
     /// Something the user must know (nobody to ask, a stop): a step on the
@@ -606,6 +1107,13 @@ impl Screen {
     }
 
     fn tick(&mut self) {
+        if self.footer.is_some() {
+            if self.drawn_at.elapsed() >= TICK {
+                self.frame += 1;
+                self.draw_footer();
+            }
+            return;
+        }
         if !self.spin || self.quiet_since.elapsed() < QUIET {
             return;
         }
@@ -720,6 +1228,8 @@ pub(crate) fn catch_interrupts() -> Result<()> {
                 }
             }
             OnInterrupt::Exit(code) => {
+                // Ends without unwinding: the terminal goes back as it was first.
+                crate::keys::restore();
                 println!();
                 std::process::exit(i32::from(code));
             }
@@ -766,6 +1276,9 @@ impl<'a> Prompt<'a> {
     /// The line typed after `question`; `None`: the input closed (Ctrl+D)
     /// or Ctrl+C.
     pub(crate) fn ask(&mut self, question: &str) -> Option<String> {
+        if self.terminal.keyed() {
+            return key_line(question, false);
+        }
         self.terminal.show(question);
         if let Some(input) = self.terminal.input.as_mut() {
             let mut line = String::new();
@@ -782,6 +1295,41 @@ impl<'a> Prompt<'a> {
                 Ok(_) => {}
             }
         }
+    }
+
+    /// A longer answer, which Ctrl+G writes in the editor (with single keys).
+    fn ask_long(&mut self, question: &str) -> Option<String> {
+        if self.terminal.keyed() {
+            return key_line(question, true);
+        }
+        self.ask(question)
+    }
+
+    /// One of `options` (lowercase letters): a single key, or the first
+    /// letter of the line typed. Enter picks `default`.
+    pub(crate) fn choose(
+        &mut self,
+        question: &str,
+        options: &[char],
+        default: Option<char>,
+    ) -> Pick {
+        if self.terminal.keyed() {
+            return key_choice(question, options, default);
+        }
+        let Some(answer) = self.ask(question) else {
+            println!();
+            return Pick::Closed;
+        };
+        let answer = answer.trim().to_lowercase();
+        match answer.chars().next() {
+            None => default.map_or(Pick::Leave, Pick::Option),
+            Some(c) => keys::pick(&Key::Char(c), options, None),
+        }
+    }
+
+    /// The terminal as it was while the guard lives (a pager, an editor).
+    pub(crate) fn pause(&self) -> Option<keys::Pause> {
+        self.terminal.pause()
     }
 
     /// Nothing else reads the keyboard, so a pager may.
@@ -926,13 +1474,19 @@ fn after_task(
             task_cmd::print_next_steps(&s, &task, &short, ending);
             return Ok(outcome);
         };
-        let keys = if changes {
-            tr!(
-                "[d] diff  [a] aceptar  [c] seguir  [q] salir ›",
-                "[d] diff  [a] accept  [c] go on  [q] quit ›"
+        let (keys, options): (String, &[char]) = if changes {
+            (
+                tr!(
+                    "[d] diff · [a] aceptar · [c] seguir · [Q] salir ›",
+                    "[d] diff · [a] accept · [c] go on · [Q] quit ›"
+                ),
+                &['d', 'a', 'c', 'q'],
             )
         } else {
-            tr!("[c] seguir  [q] salir ›", "[c] go on  [q] quit ›")
+            (
+                tr!("[c] seguir · [Q] salir ›", "[c] go on · [Q] quit ›"),
+                &['c', 'q'],
+            )
         };
         // A question read on this thread cannot see Ctrl+C: it ends the command.
         let reads_here = term.input.is_some();
@@ -940,21 +1494,29 @@ fn after_task(
             OnInterrupt::Exit(outcome.number()).set();
         }
         let mut prompt = Prompt::following(term, rx);
-        let answer = prompt.ask(&s.command(&keys));
-        let choice = answer.as_deref().map(|a| a.trim().to_lowercase());
-        match choice.as_deref() {
-            Some("d") if changes => {
+        match prompt.choose(&s.command(&keys), options, Some('q')) {
+            Pick::Option('d') => {
                 let paged = prompt.keyboard_free();
+                // The pager reads the keyboard itself.
+                let _pause = prompt.pause();
                 task_cmd::show_diff(hedy, &task, false, paged)?;
             }
-            Some("a") if changes => {
+            Pick::Option('a') => {
                 match task_cmd::accept_flow(hedy, &task, None, false, Some(&mut prompt))? {
                     AcceptEnd::Accepted => return Ok(Outcome::Done),
                     AcceptEnd::Cancelled | AcceptEnd::NeedsYou | AcceptEnd::Nothing => {}
                 }
             }
-            Some("c") => {
-                let text = prompt.ask(&tr!("¿Qué más? ›", "What else? ›"));
+            Pick::Option('c') => {
+                let question = if prompt.terminal.keyed() {
+                    tr!(
+                        "¿Qué más? (Ctrl+G: editor) ›",
+                        "What else? (Ctrl+G: editor) ›"
+                    )
+                } else {
+                    tr!("¿Qué más? ›", "What else? ›")
+                };
+                let text = prompt.ask_long(&question);
                 let Some(text) = text.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty()) else {
                     continue;
                 };
@@ -964,13 +1526,8 @@ fn after_task(
                 let name = tr!("Sigue la tarea {short}", "Going on with task {short}");
                 outcome = follow_task(hedy, task, &name, terminal, how, tx, rx)?;
             }
-            Some("") | Some("q") | None => {
-                if answer.is_none() {
-                    println!();
-                }
-                return Ok(outcome);
-            }
-            Some(_) => {}
+            Pick::Option(_) | Pick::Leave | Pick::Closed => return Ok(outcome),
+            Pick::Other => {}
         }
     }
 }
@@ -1070,6 +1627,12 @@ fn follow_task(
     ));
     let id = task.id.clone();
     let short = hedy.short_task_id(&id);
+    // With single keys: a line to write to the agent under the output.
+    let keyed = !json && terminal.as_ref().is_some_and(Terminal::keyed);
+    if keyed {
+        screen.keyed(task.permissions);
+        screen.draw_footer();
+    }
     // One question at a time, in the order they came.
     let mut waiting: VecDeque<(Question, String)> = VecDeque::new();
     let mut asking: Option<Question> = None;
@@ -1087,6 +1650,7 @@ fn follow_task(
             .is_ok_and(|t| t.status == TaskStatus::WaitingApproval),
     };
     let finish = |screen: &mut Screen, status: TaskStatus, trouble: bool| -> Outcome {
+        screen.close_footer();
         let report = hedy.task_report(&id).ok();
         screen.end(report.as_ref());
         let changed = report.as_ref().and_then(|r| r.files_changed);
@@ -1134,11 +1698,18 @@ fn follow_task(
         };
         screen.print(format!("{mark} {done}"));
         screen.counts(report.as_ref(), &short);
+        if keyed && hedy.queued(&id).is_ok_and(|q| !q.is_empty()) {
+            screen.print(s.muted(tr!(
+                "  Lo que escribiste quedó en cola: envíalo con `hedy task say {short}` o desde la app.",
+                "  What you wrote stays queued: send it with `hedy task say {short}` or from the app."
+            )));
+        }
         outcome
     };
     // Ctrl+C, Ctrl+D or a closed terminal: the task stops, nothing answered.
     let stop = |screen: &mut Screen| -> Outcome {
         let _ = hedy.stop_task(&id);
+        screen.close_footer();
         screen.before_question();
         screen.print(format!(
             "\n{} {}",
@@ -1156,21 +1727,44 @@ fn follow_task(
         if asking.is_none() {
             while let Some((question, text)) = waiting.pop_front() {
                 if still_open(&question) {
-                    screen.before_question();
-                    if let Some(terminal) = terminal.as_mut() {
-                        terminal.listen(tx);
-                        terminal.show(&text);
+                    if keyed {
+                        // The question's text is on the screen: the footer asks.
+                        if !text.is_empty() {
+                            screen.line(&text);
+                        }
+                    } else {
+                        screen.before_question();
+                        if let Some(terminal) = terminal.as_mut() {
+                            terminal.listen(tx);
+                            terminal.show(&text);
+                        }
                     }
                     asking = Some(question);
                     break;
                 }
             }
         }
-        if asking.is_none() {
+        screen.set_asking(match &asking {
+            None => Asking::Nothing,
+            Some(Question::Permission(_)) => Asking::Permission,
+            Some(Question::Plan(_)) if one_ai => Asking::Plan,
+            Some(Question::Plan(_) | Question::Approval) => Asking::Approval,
+        });
+        if asking.is_none() || keyed {
             screen.tick();
         }
-        let wait = if screen.spin { TICK } else { POLL };
-        let signal = rx.recv_timeout(wait);
+        let signal = if keyed {
+            // Keys first, on this thread, then what the task did.
+            let typed = keys::read_key(KEY_WAIT)
+                .and_then(|key| on_typed(hedy, &id, &key, &mut screen, terminal.as_ref()));
+            match typed {
+                Some(signal) => Ok(signal),
+                None => rx.recv_timeout(KEY_WAIT),
+            }
+        } else {
+            let wait = if screen.spin { TICK } else { POLL };
+            rx.recv_timeout(wait)
+        };
         // With `--json`, each of the task's events as it comes.
         if json
             && let Ok(Signal::Event(event_id, event)) = &signal
@@ -1190,17 +1784,27 @@ fn follow_task(
                 screen.quiet_since = Instant::now();
                 match asking.take() {
                     Some(Question::Permission(request_id)) => {
-                        let decision = if yes(&line) {
-                            Decision::Allow
-                        } else {
-                            Decision::Deny
-                        };
+                        let decision = permission_answer(&line);
+                        if keyed {
+                            screen.line(s.muted(format!("  → {}", decision_words(decision))));
+                        }
                         let _ = hedy.answer_permission(&id, &request_id, decision);
                     }
                     Some(Question::Plan(request_id)) => {
                         // With one AI, Enter approves and anything written corrects it.
                         let approve = yes(&line) || (one_ai && line.trim().is_empty());
                         let feedback = (!approve).then_some(line.trim());
+                        if keyed {
+                            let said = match feedback {
+                                None => tr!("plan aprobado", "plan approved"),
+                                Some("") => tr!("plan no aprobado", "plan not approved"),
+                                Some(text) => {
+                                    let text = clean(text);
+                                    tr!("corrección: {text}", "correction: {text}")
+                                }
+                            };
+                            screen.line(s.muted(format!("  → {said}")));
+                        }
                         let _ = hedy.answer_plan(&id, &request_id, approve, feedback);
                     }
                     Some(Question::Approval) => {
@@ -1236,6 +1840,20 @@ fn follow_task(
                     ));
                 }
                 AgentEvent::Message { text } => screen.message(clean_lines(&text)),
+                // What was written here while it worked reaches the agent.
+                AgentEvent::UserMessage { text, .. }
+                    if screen.footer.as_ref().is_some_and(|f| f.queued > 0) =>
+                {
+                    if let Some(footer) = screen.footer.as_mut() {
+                        footer.queued = 0;
+                    }
+                    let first = clean(text.lines().next().unwrap_or(""));
+                    screen.line(format!(
+                        "{} {}",
+                        s.ok("↳"),
+                        s.muted(tr!("entregado: {first}", "delivered: {first}"))
+                    ));
+                }
                 AgentEvent::ToolStarted { detail, .. } => {
                     screen.doing = Some(clean(&detail)).filter(|d| !d.is_empty());
                 }
@@ -1345,10 +1963,14 @@ fn follow_task(
                         ));
                         return Ok(Outcome::Waiting);
                     }
-                    let question = tr!(
-                        "¿Lo apruebas? [s / escribe qué cambiar]",
-                        "Do you approve it? [y / write what to change]"
-                    );
+                    let question = if keyed {
+                        String::new()
+                    } else {
+                        tr!(
+                            "¿Lo apruebas? [s] sí · escribe qué cambiar · [Enter] no ›",
+                            "Do you approve it? [y] yes · write what to change · [Enter] no ›"
+                        )
+                    };
                     // With `--json` the work is not on the screen: it comes with the question.
                     let question = if json {
                         format!("{shown}\n{question}")
@@ -1384,15 +2006,18 @@ fn follow_task(
                         ));
                         return Ok(Outcome::Waiting);
                     }
-                    let question = if one_ai {
+                    let question = if keyed {
+                        // The plan is on the screen; the footer says the keys.
+                        String::new()
+                    } else if one_ai {
                         tr!(
-                            "Corrige el plan, o Enter para aprobarlo ›",
-                            "Correct the plan, or Enter to approve it ›"
+                            "[Enter] aprobar · escribe para corregir ›",
+                            "[Enter] approve · write to correct it ›"
                         )
                     } else {
                         tr!(
-                            "¿Apruebas el plan? [s / escribe qué cambiar]",
-                            "Approve the plan? [y / write what to change]"
+                            "¿Apruebas el plan? [s] sí · escribe qué cambiar · [Enter] no ›",
+                            "Approve the plan? [y] yes · write what to change · [Enter] no ›"
                         )
                     };
                     let question = if json {
@@ -1406,7 +2031,7 @@ fn follow_task(
                     request_id,
                     tool,
                     summary,
-                    ..
+                    input,
                 } if hedy.is_permission_pending(&id, &request_id) => {
                     let who = if agent.is_empty() {
                         tr!("La IA", "The AI")
@@ -1441,20 +2066,40 @@ fn follow_task(
                         screen.counts(report.as_ref(), &short);
                         return Ok(Outcome::Waiting);
                     }
-                    waiting.push_back((
-                        Question::Permission(request_id),
-                        tr!(
-                            "  {who} pide {what}. ¿Permitir? [s/N]",
-                            "  {who} asks {what}. Allow? [y/N]"
-                        ),
-                    ));
+                    let work_dir = hedy.task(&id).map(|t| t.work_dir()).ok();
+                    let exists = |path: &str| {
+                        let path = Path::new(path);
+                        if path.is_absolute() {
+                            path.exists()
+                        } else {
+                            work_dir.as_ref().is_some_and(|dir| dir.join(path).exists())
+                        }
+                    };
+                    let view = permission::view(&tool, &summary, &input, exists);
+                    let mut text = permission_block(&s, &who, &view);
+                    if !keyed {
+                        text.push('\n');
+                        text.push_str(&tr!(
+                            "  ¿Permitir? [s] sí · [N] no · [t] todo en esta tarea ›",
+                            "  Allow? [y] yes · [N] no · [t] all in this task ›"
+                        ));
+                    }
+                    waiting.push_back((Question::Permission(request_id), text));
                 }
                 // Answered elsewhere (the app, a rule): no longer asked here.
-                AgentEvent::PermissionResolved { request_id, .. } => {
+                AgentEvent::PermissionResolved {
+                    request_id,
+                    decision,
+                    ..
+                } => {
                     if matches!(&asking, Some(Question::Permission(r) | Question::Plan(r)) if *r == request_id)
                     {
                         asking = None;
-                        screen.print("");
+                        if keyed {
+                            screen.line(s.muted(format!("  → {}", decision_words(decision))));
+                        } else {
+                            screen.print("");
+                        }
                     }
                 }
                 AgentEvent::Error { message } => {
@@ -1482,7 +2127,9 @@ fn follow_task(
                 // An approval answered in the app.
                 TaskStatus::Running if matches!(asking, Some(Question::Approval)) => {
                     asking = None;
-                    screen.print("");
+                    if !keyed {
+                        screen.print("");
+                    }
                 }
                 _ => {}
             },

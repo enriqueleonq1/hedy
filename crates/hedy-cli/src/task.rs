@@ -16,6 +16,7 @@ use hedy_core::tr;
 
 use crate::commands::{age_label, refuse_in_agent_session, short_path, tokens, usd};
 use crate::flow_run::{OnInterrupt, Prompt, Terminal, catch_interrupts, width, wrap, yes};
+use crate::keys::Pick;
 use crate::spinner;
 use crate::style::{Style, pad};
 use crate::team::clean;
@@ -600,20 +601,15 @@ pub(crate) fn accept_flow(
             "[Enter] aceptar · e escribir otro mensaje · r sugerir con IA · q cancelar ›",
             "[Enter] accept · e write another message · r suggest with AI · q cancel ›"
         );
-        let answer = prompt.ask(&s.muted(keys));
-        match answer
-            .as_deref()
-            .map(|a| a.trim().to_lowercase())
-            .as_deref()
-        {
-            Some("") => break,
-            Some("e") => {
+        match prompt.choose(&s.muted(keys), &['a', 'e', 'r', 'q'], Some('a')) {
+            Pick::Option('a') => break,
+            Pick::Option('e') => {
                 let typed = prompt.ask(&tr!("Mensaje ›", "Message ›"));
                 if let Some(typed) = typed.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty()) {
                     message = typed;
                 }
             }
-            Some("r") => {
+            Pick::Option('r') => {
                 let suggested = spinner::while_running(
                     &tr!(
                         "Pidiendo un mensaje a la cuenta de la tarea (gasta unos pocos tokens)…",
@@ -626,7 +622,7 @@ pub(crate) fn accept_flow(
                     Err(e) => println!("{} {e}", s.warn("!")),
                 }
             }
-            Some("q") | None => {
+            Pick::Option(_) | Pick::Leave | Pick::Closed => {
                 println!(
                     "{}",
                     s.muted(tr!(
@@ -636,7 +632,7 @@ pub(crate) fn accept_flow(
                 );
                 return Ok(AcceptEnd::Cancelled);
             }
-            Some(_) => {}
+            Pick::Other => {}
         }
     }
     match hedy.accept_task_with(&task.id, Some(&message)) {
