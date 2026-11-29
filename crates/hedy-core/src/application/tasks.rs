@@ -132,6 +132,8 @@ impl Hedy {
 
     /// The adapter and launch for an account, or why it cannot work yet.
     pub(super) fn backend(&self, account: &Account) -> AppResult<(AgentBackend, LaunchSpec)> {
+        // Every agent of an account that asks for a VPN starts here.
+        self.ensure_vpn(&[account])?;
         if account.credentials == Credentials::ApiKey {
             let key = self
                 .secrets
@@ -141,6 +143,9 @@ impl Hedy {
             let backend = AgentBackend::OpenAiCompatible {
                 base_url,
                 api_key: Secret::new(key),
+                require_vpn: self
+                    .account_needs_vpn(account)?
+                    .then(|| account.name.clone()),
             };
             return Ok((backend, LaunchSpec::program("", vec![])));
         }
@@ -798,7 +803,14 @@ impl Hedy {
         // Whatever set it (a phase, a flow's seat, a handoff), a model never
         // reaches a CLI as one of its options.
         check_model(stage.model.as_deref())?;
-        let (backend, launch) = self.backend(account)?;
+        // A task needs a VPN when any of its accounts asks for one.
+        self.ensure_task_vpn(task)?;
+        let (mut backend, launch) = self.backend(account)?;
+        if let AgentBackend::OpenAiCompatible { require_vpn, .. } = &mut backend
+            && require_vpn.is_none()
+        {
+            *require_vpn = self.task_vpn_account(task)?.map(|a| a.name);
+        }
         // An agent that takes no images or PDFs (a later phase, a handoff)
         // is told they exist instead of getting them.
         if !images.is_empty() && !self.agents.image_support(&backend).accepts() {
@@ -1593,6 +1605,8 @@ impl Hedy {
         attachments: Vec<Attachment>,
     ) -> AppResult<()> {
         let id = &task.id.clone();
+        // Nothing reaches an agent of a task that needs a VPN without one.
+        self.ensure_task_vpn(task)?;
         // The user (or the renewed limit) sets the task going: no more waiting.
         if task.wait.take().is_some() {
             self.store.save_task(task)?;
@@ -2600,7 +2614,7 @@ mod tests {
         start().unwrap();
         let request = f.agents.last_request();
         assert!(
-            matches!(&request.backend, AgentBackend::OpenAiCompatible { base_url, api_key }
+            matches!(&request.backend, AgentBackend::OpenAiCompatible { base_url, api_key, .. }
             if base_url == "https://api.moonshot.ai/v1" && api_key.expose() == "sk-1")
         );
         assert!(

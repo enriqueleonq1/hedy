@@ -218,6 +218,8 @@ impl Hedy {
             .secrets
             .api_key(&account.id)?
             .ok_or_else(|| AppError::MissingApiKey(account.id.clone()))?;
+        // Trying the key is a call to the provider too.
+        self.ensure_vpn(&[&account])?;
         let base_url = self.api_url_of(&account)?;
         let balance = BalanceApi::of(account.provider, &base_url);
         let url = KeyCheck::url(balance, &base_url);
@@ -270,6 +272,7 @@ impl Hedy {
             self.secrets.delete_api_key(&account.id)?;
             self.store.set_setting(&api_url_key(&account.id), None)?;
         }
+        self.forget_account_vpn(&account.id)?;
         if self.default_account_id()?.as_ref() == Some(&account.id) {
             self.store
                 .set_setting(&Setting::DefaultAccount.key(), None)?;

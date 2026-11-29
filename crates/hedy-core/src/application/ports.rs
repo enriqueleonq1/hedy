@@ -588,6 +588,12 @@ pub trait UsageProbe: Send + Sync {
     ) -> PortResult<(u16, String)>;
 }
 
+/// Whether the Internet is reached through a VPN (docs/decisions.md §63).
+pub trait NetworkProbe: Send + Sync {
+    /// Asked right before anything that must not leave without one.
+    fn vpn(&self) -> crate::domain::network::VpnState;
+}
+
 /// Result of merging a task branch into its base branch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MergeOutcome {
@@ -781,6 +787,9 @@ pub enum AgentBackend {
     OpenAiCompatible {
         base_url: String,
         api_key: Secret,
+        /// Every request waits for a VPN first: the name of the account
+        /// that asks for one, if any (docs/decisions.md §63).
+        require_vpn: Option<String>,
     },
     /// An official CLI that speaks the Agent Client Protocol (Gemini CLI,
     /// Kimi Code, Antigravity). `launch` already holds its ACP arguments.

@@ -1635,6 +1635,26 @@ pub struct Fixture {
     pub host: Arc<FakeHost>,
     pub themes: Arc<FakeThemes>,
     pub sync: Arc<FakeSyncRemote>,
+    pub network: Arc<FakeNetwork>,
+}
+
+/// The VPN as a test sets it (none by default).
+#[derive(Default)]
+pub struct FakeNetwork(Mutex<crate::domain::network::VpnState>);
+
+impl FakeNetwork {
+    pub fn set_vpn(&self, active: bool) {
+        *self.0.lock().unwrap() = crate::domain::network::VpnState {
+            active,
+            interface: Some(if active { "wg0" } else { "wlan0" }.into()),
+        };
+    }
+}
+
+impl super::ports::NetworkProbe for FakeNetwork {
+    fn vpn(&self) -> crate::domain::network::VpnState {
+        self.0.lock().unwrap().clone()
+    }
 }
 
 /// Themes kept in memory, by id.
@@ -1680,6 +1700,7 @@ impl Fixture {
         let store = Arc::new(MemoryStore::default());
         let clock = Arc::new(FakeClock(AtomicI64::new(1_700_000_000_000)));
         let probe = Arc::new(FakeUsageProbe::default());
+        let network = Arc::new(FakeNetwork::default());
         let source = Arc::new(FakeSource::default());
         let host = Arc::new(FakeHost::default());
         let themes = Arc::new(FakeThemes::default());
@@ -1700,6 +1721,7 @@ impl Fixture {
             themes: themes.clone(),
             sync_remote: sync.clone(),
             sync_crypto: Arc::new(crate::adapters::VaultCrypto),
+            network: network.clone(),
         });
         let notices = Arc::new(RecordedNotices::default());
         let hedy = hedy.with_task_events(notices.clone());
@@ -1719,6 +1741,7 @@ impl Fixture {
             host,
             themes,
             sync,
+            network,
         }
     }
 
@@ -1745,6 +1768,7 @@ impl Fixture {
             themes: self.themes.clone(),
             sync_remote: sync,
             sync_crypto: Arc::new(crate::adapters::VaultCrypto),
+            network: self.network.clone(),
         })
     }
 

@@ -11,6 +11,7 @@ mod git_code;
 mod images;
 pub mod invite;
 mod keyring;
+mod network;
 mod paths;
 mod process;
 mod pty;
@@ -31,6 +32,7 @@ pub use codex::CodexLauncher;
 pub use fs::LocalFileSystem;
 pub use git::GitCli;
 pub use keyring::KeyringSecretStore;
+pub use network::SystemNetworkProbe;
 pub use paths::HedyPaths;
 pub use process::SystemProcessRunner;
 pub use process::find_program;
@@ -196,7 +198,7 @@ fn build(paths: &HedyPaths, claude: ClaudeCodeLauncher) -> PortResult<Hedy> {
         agents: Arc::new(AgentRouter {
             claude,
             codex: CodexLauncher,
-            api: ApiAgentLauncher,
+            api: ApiAgentLauncher::default(),
             acp: AcpLauncher,
         }),
         clock: Arc::new(SystemClock),
@@ -206,6 +208,7 @@ fn build(paths: &HedyPaths, claude: ClaudeCodeLauncher) -> PortResult<Hedy> {
         themes: Arc::new(JsonThemeStore::new(paths.themes_dir())),
         sync_remote: Arc::new(GitSyncRemote),
         sync_crypto: Arc::new(VaultCrypto),
+        network: Arc::new(SystemNetworkProbe),
     });
     // The setting is read from the store: a failure keeps the system language.
     if hedy.apply_language().is_err() {

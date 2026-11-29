@@ -198,6 +198,9 @@ impl Hedy {
 
     /// The provider's balance endpoint, with the key from the keyring.
     fn read_api_balance(&self, account: &Account, now: i64) -> Result<PlanUsage, UsageProblem> {
+        if self.ensure_vpn(&[account]).is_err() {
+            return Err(UsageProblem::Unavailable);
+        }
         let base_url = self
             .api_url_of(account)
             .map_err(|_| UsageProblem::Unavailable)?;

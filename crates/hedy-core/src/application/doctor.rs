@@ -184,6 +184,7 @@ impl Hedy {
         checks.extend(self.check_default_account(&accounts)?);
         checks.extend(self.check_hedy()?);
         checks.extend(self.check_environment());
+        checks.extend(self.check_vpn()?);
         checks.sort_by_key(|c| c.area);
         Ok(DoctorReport { checks })
     }
@@ -294,6 +295,47 @@ impl Hedy {
                 ),
             ),
         })
+    }
+
+    /// The VPN, only when some account works only with one (docs/decisions.md §63).
+    fn check_vpn(&self) -> AppResult<Option<Check>> {
+        let mut asking = Vec::new();
+        for account in self.accounts()? {
+            if self.account_needs_vpn(&account)? {
+                asking.push(account.name);
+            }
+        }
+        if asking.is_empty() {
+            return Ok(None);
+        }
+        let names = asking.join(", ");
+        let vpn = self.vpn_state();
+        let route = match &vpn.interface {
+            Some(interface) => tr!("sale por {interface}", "traffic leaves by {interface}"),
+            None => tr!("sin conexión", "no connection"),
+        };
+        let interface = vpn.interface.unwrap_or_default();
+        Ok(Some(if vpn.active {
+            Check::new(
+                CheckArea::Environment,
+                "VPN",
+                CheckLevel::Ok,
+                tr!(
+                    "activa · {interface} (la piden: {names})",
+                    "on · {interface} (asked by: {names})"
+                ),
+            )
+        } else {
+            Check::new(
+                CheckArea::Environment,
+                "VPN",
+                CheckLevel::Warning,
+                tr!(
+                    "no detecto ninguna ({route}): {names} no trabajará hasta que la actives",
+                    "none detected ({route}): {names} will not work until you turn it on"
+                ),
+            )
+        }))
     }
 
     fn check_account(&self, account: &Account, cli_installed: bool) -> AppResult<Vec<Check>> {

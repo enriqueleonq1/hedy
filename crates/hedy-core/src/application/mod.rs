@@ -26,6 +26,7 @@ mod launch;
 mod memory;
 mod memory_home;
 mod metrics;
+mod network;
 mod one_shot;
 mod outputs;
 mod plan_usage;
@@ -111,9 +112,9 @@ pub use themes::NewTheme;
 
 use crate::domain::TaskId;
 use ports::{
-    AgentLauncher, Clock, CodeHost, CodeReader, CodeWriter, FileSystem, Git, NoTaskEvents,
-    ProcessRunner, SecretStore, SourceControl, Store, SyncCrypto, SyncRemote, TaskEvents,
-    ThemeStore, UsageProbe,
+    AgentLauncher, Clock, CodeHost, CodeReader, CodeWriter, FileSystem, Git, NetworkProbe,
+    NoTaskEvents, ProcessRunner, SecretStore, SourceControl, Store, SyncCrypto, SyncRemote,
+    TaskEvents, ThemeStore, UsageProbe,
 };
 
 /// Everything the use cases need from the outside world.
@@ -133,6 +134,7 @@ pub struct Ports {
     pub themes: Arc<dyn ThemeStore>,
     pub sync_remote: Arc<dyn SyncRemote>,
     pub sync_crypto: Arc<dyn SyncCrypto>,
+    pub network: Arc<dyn NetworkProbe>,
 }
 
 /// Application facade used by every driving adapter (the CLI and the app).
@@ -153,6 +155,7 @@ pub struct Hedy {
     themes: Arc<dyn ThemeStore>,
     sync_remote: Arc<dyn SyncRemote>,
     sync_crypto: Arc<dyn SyncCrypto>,
+    network: Arc<dyn NetworkProbe>,
     events: Arc<dyn TaskEvents>,
     /// Running agent sessions, by task.
     live: Arc<Mutex<HashMap<TaskId, tasks::LiveTask>>>,
@@ -189,6 +192,7 @@ impl Hedy {
             themes: ports.themes,
             sync_remote: ports.sync_remote,
             sync_crypto: ports.sync_crypto,
+            network: ports.network,
             events: Arc::new(NoTaskEvents),
             live: Arc::default(),
             sessions: Arc::default(),

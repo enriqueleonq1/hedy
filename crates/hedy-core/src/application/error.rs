@@ -34,6 +34,8 @@ pub enum AppError {
     #[error("{}", self.message())]
     InvalidApiUrl(String),
     #[error("{}", self.message())]
+    VpnRequired { account: String },
+    #[error("{}", self.message())]
     DefaultCannotBeProtected(AccountId),
     #[error("{}", self.message())]
     InvalidSettingValue { key: String, value: String },
@@ -392,6 +394,10 @@ impl AppError {
                 "account «{id}» is a subscription: it uses no API key"
             ),
             Self::EmptyApiKey => tr!("la API key está vacía", "the API key is empty"),
+            Self::VpnRequired { account } => tr!(
+                "{account} solo trabaja con VPN y no detecto ninguna activa. Actívala y vuelve a intentarlo.",
+                "{account} only works with a VPN and none is active. Turn it on and try again."
+            ),
             Self::InvalidApiUrl(url) => tr!(
                 "«{url}» no es una dirección: empieza por https://",
                 "«{url}» is not an address: start it with https://"

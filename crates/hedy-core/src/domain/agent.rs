@@ -94,6 +94,11 @@ pub enum AgentEvent {
         utilization: Option<f64>,
         resets_at: Option<i64>,
     },
+    /// The VPN a task needs went away: nothing more was sent and the turn
+    /// stopped (docs/decisions.md §63). `account` is the one asking for it.
+    VpnLost {
+        account: String,
+    },
     /// A flow reached a step where the user approves what the roles before
     /// it did (docs/decisions.md §42).
     FlowApproval {

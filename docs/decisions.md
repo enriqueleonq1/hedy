@@ -4810,3 +4810,32 @@ key of either.
   (`api.deepseek.com/anthropic`, `api.z.ai/api/anthropic`) that Claude Code could use through
   `ANTHROPIC_BASE_URL` and a key. Hedy strips those variables on purpose (billing rule), and
   that mode would put a third-party key inside Claude Code; left out.
+
+## 63. Accounts that only work through a VPN (Nov 29, 2026)
+
+**Ask.** Some accounts (DeepSeek, for example) must only ever be used through a VPN; others
+(Claude) work either way. When a task uses both, the VPN rule wins.
+
+- **Hedy never runs or configures a VPN.** It asks the system which interface carries traffic
+  to the Internet, sending nothing: `ip route get 1.1.1.1` on Linux (it follows the policy
+  routing WireGuard, Proton and `wg-quick` use, which a look at the main table's default route
+  misses) and `route -n get 1.1.1.1` on macOS. The interface is a tunnel when its ARPHRD type is
+  NONE/PPP/IPIP/SIT/GRE (`/sys/class/net/<if>/type`), its uevent says `DEVTYPE=wireguard`, or its
+  name looks like one (`wg`, `tun`, `tap`, `ppp`, `utun`, `ipsec`, `proton`, `nordlynx`,
+  `mullvad`, `tailscale`, `vpn`). Elsewhere (Windows) or on a failure: no VPN detected. No public
+  IP lookup (rule 8). Checked against a commercial VPN over WireGuard with policy routing:
+  `ip route get` answers `dev <tunnel> table <n>` while the main table still points at Wi-Fi.
+- **Per account**, internal state `account.<id>.vpn` = `on` (like `account.<id>.api_url`);
+  `hedy account vpn <id> on|off`, or the account card's «Usar solo con VPN».
+- **Per task**: it needs a VPN when its account or any step's account asks for one, so Claude's
+  plan waits too when DeepSeek implements.
+- **Where it is checked (strict, no override):** every agent start (`backend`, so tasks,
+  phases, reviews, handoffs, flows and one-shots), every message delivered to a task, a key
+  check and a balance read, and **right before each HTTP request of the API agent**
+  (`AgentBackend::OpenAiCompatible.require_vpn`): a VPN lost mid-turn sends nothing more, emits
+  `AgentEvent::VpnLost` and ends the turn.
+- **CLI agents** (Claude Code, Codex, ACP) make their own calls. While the app runs (and while
+  `hedy do`/`hedy flow run` follow a task) `enforce_vpn` asks every 2 s (1 s in the terminal)
+  and stops each running task that needs a VPN when there is none, with `VpnLost`. A call made
+  in that window can still leave; a stricter gate (a local proxy refusing each connection) is
+  possible for CLIs that honour `HTTPS_PROXY` and is left for later.

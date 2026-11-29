@@ -14,11 +14,12 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+use super::network::SystemNetworkProbe;
 use super::paths::relative;
 use super::process::command;
 use crate::application::ports::{
-    AgentBackend, AgentLauncher, AgentRequest, AgentSession, EventSink, MemoryTools, PortError,
-    PortResult, Secret, SkillTools,
+    AgentBackend, AgentLauncher, AgentRequest, AgentSession, EventSink, MemoryTools, NetworkProbe,
+    PortError, PortResult, Secret, SkillTools,
 };
 use crate::domain::agent::looks_like_tests;
 use crate::domain::permissions::{BlockedFiles, normalize, protected_file_reason};
@@ -30,7 +31,19 @@ use crate::domain::{
 use crate::experiments::{self, Experiment};
 use crate::tr;
 
-pub struct ApiAgentLauncher;
+/// `vpn` answers whether a VPN is up, asked before each request of an
+/// agent whose task needs one (docs/decisions.md §63).
+pub struct ApiAgentLauncher {
+    pub vpn: Arc<dyn NetworkProbe>,
+}
+
+impl Default for ApiAgentLauncher {
+    fn default() -> Self {
+        Self {
+            vpn: Arc::new(SystemNetworkProbe),
+        }
+    }
+}
 
 /// Tool rounds in one turn before giving up.
 const MAX_ROUNDS: usize = 60;
@@ -72,7 +85,12 @@ pub struct ApiSession {
 
 impl AgentLauncher for ApiAgentLauncher {
     fn start(&self, request: AgentRequest, events: EventSink) -> PortResult<Box<dyn AgentSession>> {
-        let AgentBackend::OpenAiCompatible { base_url, api_key } = request.backend.clone() else {
+        let AgentBackend::OpenAiCompatible {
+            base_url,
+            api_key,
+            require_vpn,
+        } = request.backend.clone()
+        else {
             return Err(PortError::new(
                 "el agente por API necesita una URL y una API key",
             ));
@@ -102,6 +120,8 @@ impl AgentLauncher for ApiAgentLauncher {
                 .into(),
             url: format!("{}/chat/completions", base_url.trim_end_matches('/')),
             key: api_key,
+            require_vpn,
+            vpn: Arc::clone(&self.vpn),
             model,
             cwd,
             shared,
@@ -178,6 +198,9 @@ struct Agent {
     http: ureq::Agent,
     url: String,
     key: Secret,
+    /// The account asking for a VPN: no request leaves without one.
+    require_vpn: Option<String>,
+    vpn: Arc<dyn NetworkProbe>,
     model: String,
     /// The task folder, canonical.
     cwd: PathBuf,
@@ -611,6 +634,19 @@ impl Agent {
     }
 
     fn complete(&self) -> Result<Value, End> {
+        // Right before the request, never earlier: the VPN may have gone
+        // since the last one. Nothing is sent without it.
+        if let Some(account) = &self.require_vpn
+            && !self.vpn.vpn().active
+        {
+            self.emit(AgentEvent::VpnLost {
+                account: account.clone(),
+            });
+            return Err(End::Failed(tr!(
+                "La VPN se cayó: no llamé a {account}.",
+                "The VPN went down: {account} was not called."
+            )));
+        }
         let body = json!({
             "model": self.model,
             "messages": self.messages,
@@ -1168,6 +1204,7 @@ mod tests {
             backend: AgentBackend::OpenAiCompatible {
                 base_url: url,
                 api_key: Secret::new("sk-test"),
+                require_vpn: None,
             },
             launch: LaunchSpec::program("", vec![]).in_dir(dir.to_owned()),
             mode,
@@ -1186,7 +1223,7 @@ mod tests {
             blocked: BlockedFiles::suggested(),
             board: None,
         };
-        let session = ApiAgentLauncher
+        let session = ApiAgentLauncher::default()
             .start(request, Arc::new(move |e| drop(tx.lock().unwrap().send(e))))
             .unwrap();
         (session, rx)
@@ -1270,6 +1307,95 @@ mod tests {
     }
 
     /// An agent on `dir` that is only used to call its tools.
+    /// The VPN as a test sets it.
+    struct FixedVpn(AtomicBool);
+
+    impl NetworkProbe for FixedVpn {
+        fn vpn(&self) -> crate::domain::network::VpnState {
+            crate::domain::network::VpnState {
+                active: self.0.load(Ordering::SeqCst),
+                interface: None,
+            }
+        }
+    }
+
+    /// A task that needs a VPN sends nothing without one: the check runs
+    /// right before each request, so a VPN lost mid-turn stops it there.
+    #[test]
+    fn no_request_leaves_without_the_vpn_it_needs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().canonicalize().unwrap();
+        std::fs::write(dir.join("a.txt"), "hola").unwrap();
+        let (url, seen) = serve(vec![
+            reply(
+                "Leo.",
+                json!([call("c1", "read_file", json!({"path": "a.txt"}))]),
+            ),
+            reply("Listo.", json!(null)),
+        ]);
+        let vpn = Arc::new(FixedVpn(AtomicBool::new(true)));
+        let launcher = ApiAgentLauncher { vpn: vpn.clone() };
+        let (tx, rx) = mpsc::channel();
+        let tx = Mutex::new(tx);
+        let reading = Arc::new(AtomicBool::new(false));
+        let gate = Arc::clone(&reading);
+        let probe = Arc::clone(&vpn);
+        let request = AgentRequest {
+            images: Vec::new(),
+            backend: AgentBackend::OpenAiCompatible {
+                base_url: url,
+                api_key: Secret::new("sk-test"),
+                require_vpn: Some("DeepSeek".into()),
+            },
+            launch: LaunchSpec::program("", vec![]).in_dir(dir.clone()),
+            mode: TaskMode::Project,
+            phase: Phase::Implement,
+            plan_first: false,
+            model: Some("deepseek-v4-pro".into()),
+            prompt: "Lee a.txt".into(),
+            resume: None,
+            memory: None,
+            mcp: vec![],
+            conversation: false,
+            no_shell: false,
+            no_tools: false,
+            plugins: Vec::new(),
+            output: None,
+            blocked: BlockedFiles::suggested(),
+            board: None,
+        };
+        // The VPN goes once the first answer arrives: the next request must not leave.
+        let _session = launcher
+            .start(
+                request,
+                Arc::new(move |e: AgentEvent| {
+                    if matches!(e, AgentEvent::Message { .. }) && !gate.swap(true, Ordering::SeqCst)
+                    {
+                        probe.0.store(false, Ordering::SeqCst);
+                    }
+                    drop(tx.lock().unwrap().send(e));
+                }),
+            )
+            .unwrap();
+        let events = until(&rx, |e| matches!(e, AgentEvent::Finished { .. }));
+        assert!(
+            reading.load(Ordering::SeqCst),
+            "the first answer came with the VPN up"
+        );
+        assert_eq!(
+            seen.lock().unwrap().len(),
+            1,
+            "only the request made with the VPN up"
+        );
+        assert!(events.contains(&AgentEvent::VpnLost {
+            account: "DeepSeek".into()
+        }));
+        assert!(matches!(
+            events.last(),
+            Some(AgentEvent::Finished { ok: false, .. })
+        ));
+    }
+
     /// DeepSeek and GLM answer 400 unless a tool call's `reasoning_content`
     /// comes back in every later request (docs/decisions.md §62).
     #[test]
@@ -1305,6 +1431,8 @@ mod tests {
             http: ureq::Agent::new_with_defaults(),
             url: String::new(),
             key: Secret::new("x"),
+            require_vpn: None,
+            vpn: Arc::new(SystemNetworkProbe),
             model: String::new(),
             cwd: dir.canonicalize().unwrap(),
             shared: Vec::new(),
@@ -1569,6 +1697,7 @@ mod tests {
             backend: AgentBackend::OpenAiCompatible {
                 base_url: url,
                 api_key: Secret::new("sk-test"),
+                require_vpn: None,
             },
             launch: LaunchSpec::program("", vec![]).in_dir(dir.clone()),
             mode: TaskMode::Ask,
@@ -1588,7 +1717,7 @@ mod tests {
             blocked: BlockedFiles::suggested(),
             board: None,
         };
-        let mut session = ApiAgentLauncher
+        let mut session = ApiAgentLauncher::default()
             .start(request, Arc::new(move |e| drop(tx.lock().unwrap().send(e))))
             .unwrap();
         until(&rx, |e| matches!(e, AgentEvent::Finished { .. }));

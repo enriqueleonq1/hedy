@@ -20,6 +20,7 @@ pub mod launch;
 pub mod login;
 pub mod memory;
 pub mod metrics;
+pub mod network;
 pub mod permissions;
 pub mod phase;
 pub mod plan_usage;
