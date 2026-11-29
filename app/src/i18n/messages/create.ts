@@ -5,7 +5,7 @@ const es = {
   "create.newProject": "Nuevo proyecto",
   "create.newProjectHint": "Una carpeta nueva, lista para trabajar",
   "create.openFolder": "Abrir carpeta…",
-  "create.openFolderHint": "Un proyecto que ya tienes en tu equipo",
+  "create.openFolderHint": "Un proyecto que ya tienes en tu computadora",
   "create.quickQuestion": "Pregunta rápida",
   "create.quickQuestionHint": "Sin proyecto: solo preguntar o investigar",
   "create.addProject": "Agregar un proyecto",

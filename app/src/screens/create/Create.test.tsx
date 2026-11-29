@@ -36,7 +36,7 @@ describe("Starting something new", () => {
     expect(items.map((i) => i.querySelector(".menu__label")?.textContent)).toEqual(["Nuevo proyecto", "Abrir carpeta…"]);
     expect(items[0]).toHaveFocus();
     expect(within(menu).getByText("Una carpeta nueva, lista para trabajar")).toBeInTheDocument();
-    expect(within(menu).getByText("Un proyecto que ya tienes en tu equipo")).toBeInTheDocument();
+    expect(within(menu).getByText("Un proyecto que ya tienes en tu computadora")).toBeInTheDocument();
     await user.keyboard("{Escape}");
     // The quick question has its own "+", next to the chats.
     expect(within(sidebar).getByRole("heading", { name: "Chats" })).toBeInTheDocument();

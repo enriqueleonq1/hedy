@@ -21,10 +21,24 @@ All notable changes to Hedy are listed here. The format follows
 
 ### Changed
 
-- Agregar cuenta shows the providers in one grid instead of a heading per maker.
+- Agregar cuenta shows the providers in one grid instead of a heading per maker, with the
+  provider's name already filled in.
+- A pass over the whole interface: Inicio's rows use their full width and its filters fit one
+  line; the composer wraps its chips instead of hiding them, marks permissions and model by their
+  icon and approves a plan with one shortcut; every project tab shares one header; Flujos fits
+  one bar; Ajustes turns its index into tabs in a narrow window; one percent and one shortcut
+  format everywhere; toasts sit at the top and wait while pointed at.
+- A project's memory map shows only what that project reads: never another project's notes.
+- Read errors show what failed and «Reintentar» in Memoria, Flujos, Plantillas, Sincronización
+  and Diagnóstico, instead of an empty or endless loading screen.
+- Cambios without a task shows your folder's uncommitted changes and offers to review them;
+  «Para revisar» can confirm that a note still holds.
 
 ### Fixed
 
+- The sidebar's collapse button no longer sits on the logo, and the file tree takes the side
+  panel's full height.
+- The onboarding shows the real version.
 - Every dropdown uses Hedy's own list, styled like the rest of the app, instead of the system's.
 
 ## [1.9.1] - 2026-11-25
