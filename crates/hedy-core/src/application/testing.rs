@@ -802,6 +802,13 @@ impl Git for FakeGit {
             .push(format!("commit {} {message}", worktree.display()));
         Ok(true)
     }
+    fn uncommit(&self, worktree: &Path, to: &str) -> PortResult<()> {
+        self.log
+            .lock()
+            .unwrap()
+            .push(format!("uncommit {} to {to}", worktree.display()));
+        Ok(())
+    }
     fn merge(&self, _: &Path, base: &str, branch: &str) -> PortResult<MergeOutcome> {
         self.log
             .lock()

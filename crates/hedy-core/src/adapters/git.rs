@@ -486,6 +486,10 @@ impl Git for GitCli {
         Ok(true)
     }
 
+    fn uncommit(&self, worktree: &Path, to: &str) -> PortResult<()> {
+        git(worktree, &["reset", "--quiet", "--soft", to]).map(drop)
+    }
+
     fn merge(&self, repo: &Path, base_branch: &str, branch: &str) -> PortResult<MergeOutcome> {
         let current = self.current_branch(repo).unwrap_or_default();
         if current != base_branch {

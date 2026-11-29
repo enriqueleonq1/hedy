@@ -2150,6 +2150,19 @@ mod tests {
             }
         ));
         assert_eq!(f.hedy.task(&task.id).unwrap().status, TaskStatus::Review);
+        // The commit went back to changes, so the next try takes its message.
+        let ws = task.workspace.clone().unwrap();
+        let copy = ws.worktree.display();
+        assert!(f.git.log().contains(&format!("uncommit {copy} to tip")));
+        f.git.set_merge_outcome(MergeOutcome::Merged);
+        f.hedy
+            .accept_task_with(&task.id, Some("feat: otro mensaje"))
+            .unwrap();
+        assert!(
+            f.git
+                .log()
+                .contains(&format!("commit {copy} feat: otro mensaje"))
+        );
     }
 
     #[test]

@@ -199,7 +199,8 @@ impl Hedy {
             .iter()
             .map(ShippedFile::from)
             .collect();
-        self.git.commit_all(&ws.worktree, &message)?;
+        let before_commit = self.git.rev_parse(&ws.worktree, "HEAD")?;
+        let committed = self.git.commit_all(&ws.worktree, &message)?;
         let tip = self.git.rev_parse(&ws.worktree, "HEAD")?;
         // A PR opened before a reopen stays the task's.
         let previous = task.ship.take().filter(|s| s.kept && s.branch == ws.branch);
@@ -227,6 +228,10 @@ impl Hedy {
         match self.git.merge(&task.project, &ws.base_branch, &ws.branch)? {
             MergeOutcome::Merged => {}
             blocked => {
+                // Back to changes: the next try commits them with its own message.
+                if committed {
+                    let _ = self.git.uncommit(&ws.worktree, &before_commit);
+                }
                 self.set_status(&mut task, TaskStatus::Review)?;
                 return Err(AppError::MergeBlocked {
                     branch: ws.branch.clone(),

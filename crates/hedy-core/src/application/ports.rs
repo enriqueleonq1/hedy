@@ -647,6 +647,9 @@ pub trait Git: Send + Sync {
     fn branch_off(&self, worktree: &Path, branch: &str) -> PortResult<Option<String>>;
     /// Commits everything; `false` when there was nothing to commit.
     fn commit_all(&self, worktree: &Path, message: &str) -> PortResult<bool>;
+    /// Takes back the commits after `to`, keeping their changes staged
+    /// (`git reset --soft`).
+    fn uncommit(&self, worktree: &Path, to: &str) -> PortResult<()>;
     fn merge(&self, repo: &Path, base_branch: &str, branch: &str) -> PortResult<MergeOutcome>;
     /// Removes the worktree and deletes its branch.
     fn remove_worktree(&self, repo: &Path, path: &Path, branch: &str) -> PortResult<()>;
