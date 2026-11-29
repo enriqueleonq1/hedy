@@ -1,0 +1,258 @@
+---
+// A `hedy do` session that plays itself when it scrolls into view: the
+// request is typed, the plan approved, the work and the checks appear, and
+// the task is accepted. The texts are the CLI's own; reduced motion shows it
+// all at once.
+import Reveal from "./Reveal.astro";
+
+interface Props {
+  lang?: "en" | "es";
+}
+const spanish = Astro.props.lang === "es";
+type Line = { kind: "cmd" | "out" | "key"; html: string; wait?: number };
+const t = (es: string, en: string) => (spanish ? es : en);
+const lines: Line[] = [
+  {
+    kind: "cmd",
+    html: t('hedy do "agrega códigos de descuento al carrito"', 'hedy do "add discount codes to the cart"'),
+  },
+  {
+    kind: "out",
+    html: `<span class="m">${t("Con plan · luego tests", "With a plan · then tests")} · GLM · ${t("tarea", "task")}</span> <b>253d00</b>`,
+    wait: 500,
+  },
+  {
+    kind: "out",
+    html: `<span class="a">●</span> <b>Plan</b>  ${t("valida el código · aplícalo al total · agrega tests", "validate the code · apply it to the total · add tests")}`,
+    wait: 900,
+  },
+  {
+    kind: "out",
+    html: `<span class="m">  ${t("[Enter] aprobar · o escribe para corregirlo ›", "[Enter] approve · or type to correct it ›")}</span>`,
+    wait: 500,
+  },
+  { kind: "key", html: "↵", wait: 700 },
+  { kind: "out", html: `  <span class="y">✎</span> cart.py               <span class="g">+12 −3</span>`, wait: 700 },
+  { kind: "out", html: `  <span class="y">✎</span> tests/test_cart.py    <span class="g">+24</span>`, wait: 500 },
+  {
+    kind: "out",
+    html: `  <span class="y">$</span> python3 -m unittest   <span class="g">✓ 14 ${t("pasan", "passed")}</span>`,
+    wait: 900,
+  },
+  {
+    kind: "out",
+    html: `<span class="g">✔ ${t("Lista para revisar", "Ready for review")}</span> · 2 ${t("archivos", "files")} · 23k tokens`,
+    wait: 600,
+  },
+  {
+    kind: "out",
+    html: `<span class="m">  ${t("[d] diff · [a] aceptar · [c] seguir · [Q] salir ›", "[d] diff · [a] accept · [c] go on · [Q] quit ›")}</span>`,
+    wait: 400,
+  },
+  { kind: "key", html: "a", wait: 900 },
+  {
+    kind: "out",
+    html: `<span class="g">✔</span> ${t(
+      "Aceptada: «feat(cart): add discount codes» está en <b>main</b>. Se borraron su copia y su rama.",
+      "Accepted: «feat(cart): add discount codes» is on <b>main</b>. Its copy and branch were removed.",
+    )}`,
+    wait: 600,
+  },
+];
+const replay = t("Ver de nuevo", "Replay");
+---
+
+<Reveal />
+<figure class="term not-content" data-reveal aria-label={t("Una tarea con hedy do", "A task with hedy do")}>
+  <div class="term-bar">
+    <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+    <span class="term-title">~/code/shop</span>
+    <button class="term-replay" type="button" hidden>↻ {replay}</button>
+  </div>
+  <pre class="term-body">{
+    lines.map((line) =>
+      line.kind === "key" ? (
+        <span class="line key" data-wait={line.wait ?? 0}><span class="keycap" set:html={line.html} /></span>
+      ) : line.kind === "cmd" ? (
+        <span class="line cmd" data-wait={line.wait ?? 0}><span class="a">$</span> <span class="typed" data-text={line.html}>{line.html}</span><span class="caret" /></span>
+      ) : (
+        <span class="line" data-wait={line.wait ?? 0} set:html={line.html} />
+      ),
+    )
+  }</pre>
+</figure>
+
+<style>
+  .term {
+    margin: 0 auto;
+    max-width: 52rem;
+    border: 1px solid #26262b;
+    border-radius: 1rem;
+    overflow: hidden;
+    background: #0f0f12;
+    box-shadow:
+      0 30px 60px -20px rgb(104 71 245 / 0.35),
+      0 0 0 1px rgb(255 255 255 / 0.02) inset;
+  }
+  .term-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.7rem 0.9rem;
+    border-bottom: 1px solid #1f1f24;
+  }
+  .dot {
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+    background: #3f3f46;
+  }
+  .term-title {
+    margin-inline-start: 0.6rem;
+    color: #71717a;
+    font: 0.8rem var(--sl-font-mono);
+  }
+  .term-replay {
+    margin-inline-start: auto;
+    padding: 0.15rem 0.6rem;
+    border: 1px solid #3f3f46;
+    border-radius: 999px;
+    background: none;
+    color: #a1a1aa;
+    font: 0.75rem var(--sl-font);
+    cursor: pointer;
+  }
+  .term-replay:hover {
+    border-color: #b4a0ff;
+    color: #ededf0;
+  }
+  .term-body {
+    margin: 0;
+    padding: 1.1rem 1.3rem 1.3rem;
+    min-height: 20.5rem;
+    color: #d4d4d8;
+    font: 0.85rem/1.8 var(--sl-font-mono);
+    white-space: pre-wrap;
+    overflow-x: auto;
+  }
+  .line {
+    display: block;
+  }
+  .term-body :global(b) {
+    color: #ededf0;
+  }
+  .term-body :global(.m) {
+    color: #71717a;
+  }
+  .term-body :global(.a) {
+    color: #b4a0ff;
+  }
+  .term-body :global(.g) {
+    color: #9ece6a;
+  }
+  .term-body :global(.y) {
+    color: #e0af68;
+  }
+  .keycap {
+    display: inline-block;
+    min-width: 1.4rem;
+    padding: 0 0.35rem;
+    border: 1px solid #3f3f46;
+    border-bottom-width: 2px;
+    border-radius: 0.35rem;
+    color: #ededf0;
+    text-align: center;
+    line-height: 1.5;
+  }
+  .caret {
+    display: none;
+  }
+
+  /* While it plays: lines wait hidden, the caret blinks. */
+  .term.is-playing .line {
+    opacity: 0;
+    transform: translateY(4px);
+    transition:
+      opacity 0.25s,
+      transform 0.25s;
+  }
+  .term.is-playing .line.is-on {
+    opacity: 1;
+    transform: none;
+  }
+  .term.is-playing .caret {
+    display: inline-block;
+    width: 0.55em;
+    height: 1.1em;
+    margin-inline-start: 1px;
+    vertical-align: -0.2em;
+    background: #b4a0ff;
+    animation: caret 1s steps(1) infinite;
+  }
+  .term.is-playing .key.is-on .keycap {
+    animation: press 0.35s ease-out;
+  }
+  @keyframes caret {
+    50% {
+      opacity: 0;
+    }
+  }
+  @keyframes press {
+    40% {
+      transform: translateY(2px) scale(0.92);
+    }
+  }
+</style>
+
+<script>
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const sleep = (ms: number) => new Promise((done) => window.setTimeout(done, ms));
+
+  for (const term of document.querySelectorAll<HTMLElement>(".term")) {
+    const lines = [...term.querySelectorAll<HTMLElement>(".line")];
+    const typed = term.querySelector<HTMLElement>(".typed");
+    const caret = term.querySelector<HTMLElement>(".caret");
+    const replay = term.querySelector<HTMLButtonElement>(".term-replay");
+    const text = typed?.dataset.text ?? "";
+    let run = 0;
+
+    const play = async () => {
+      const id = ++run;
+      if (replay) replay.hidden = true;
+      term.classList.add("is-playing");
+      for (const line of lines) line.classList.remove("is-on");
+      if (typed) typed.textContent = "";
+      lines[0]?.classList.add("is-on");
+      await sleep(400);
+      for (const char of text) {
+        if (id !== run) return;
+        if (typed) typed.textContent += char;
+        await sleep(28 + Math.random() * 40);
+      }
+      await sleep(350);
+      caret?.remove();
+      for (const line of lines.slice(1)) {
+        await sleep(Number(line.dataset.wait ?? 0));
+        if (id !== run) return;
+        line.classList.add("is-on");
+      }
+      if (replay) replay.hidden = false;
+    };
+
+    if (reduced || !("IntersectionObserver" in window)) continue;
+    replay?.addEventListener("click", () => {
+      if (caret && typed) typed.after(caret);
+      play();
+    });
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        observer.disconnect();
+        play();
+      },
+      { threshold: 0.4 },
+    );
+    term.classList.add("is-playing");
+    observer.observe(term);
+  }
+</script>

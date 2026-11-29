@@ -22,6 +22,7 @@ export default defineConfig({
         es: { label: "Español", lang: "es" },
       },
       social: [{ icon: "github", label: "GitHub", href: repo }],
+      components: { Hero: "./src/components/Hero.astro" },
       editLink: { baseUrl: `${repo}/edit/main/site/` },
       lastUpdated: true,
       customCss: [

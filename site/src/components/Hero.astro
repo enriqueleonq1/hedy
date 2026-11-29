@@ -1,0 +1,187 @@
+---
+// Starlight's hero with Hedy's own touches: a live Blob instead of a picture,
+// a "what's new" pill and the copy rising in on load.
+import { LinkButton } from "@astrojs/starlight/components";
+import Blob from "./Blob.astro";
+
+const { data } = Astro.locals.starlightRoute.entry;
+const spanish = Astro.locals.starlightRoute.lang === "es";
+const { title = data.title, tagline, actions = [] } = data.hero || {};
+const text = spanish
+  ? {
+      pill: "Nuevo en la 2.0: la terminal, renovada",
+      blob: "Blob, la mascota de Hedy. Tócalo para un consejo.",
+      tips: [
+        "¡Hola! Tócame otra vez 👋",
+        "Tu carpeta no cambia hasta que aceptas.",
+        "Cada tarea trabaja en su propia copia.",
+        "Nunca cambio de cuenta sin preguntarte.",
+        "Recuerdo solo lo que tú apruebas.",
+        "Prueba: hedy do \"…\"",
+      ],
+    }
+  : {
+      pill: "New in 2.0: the terminal, rebuilt",
+      blob: "Blob, Hedy's mascot. Poke it for a tip.",
+      tips: [
+        "Hi! Poke me again 👋",
+        "Your folder stays untouched until you accept.",
+        "Every task works in its own copy.",
+        "I never switch accounts behind your back.",
+        "I only remember what you approve.",
+        "Try: hedy do \"…\"",
+      ],
+    };
+const changelog = "https://github.com/enriqueleonq1/hedy/blob/main/CHANGELOG.md";
+---
+
+<div class="hero">
+  <div class="hero-blob">
+    <Blob tips={text.tips} label={text.blob} />
+  </div>
+  <div class="sl-flex stack">
+    <div class="sl-flex copy">
+      <a class="pill rise" href={changelog} target="_blank" rel="noopener">
+        <span class="pill-dot" aria-hidden="true"></span>
+        {text.pill}
+        <span aria-hidden="true">→</span>
+      </a>
+      <h1 id="_top" data-page-title class="rise" style="--d: 80ms" set:html={title} />
+      {tagline && <div class="tagline rise" style="--d: 160ms" set:html={tagline} />}
+    </div>
+    {
+      actions.length > 0 && (
+        <div class="sl-flex actions rise" style="--d: 240ms">
+          {actions.map(({ attrs = {}, icon, link: href, text, variant }) => (
+            <LinkButton href={href} variant={variant} icon={icon?.name} {...attrs}>
+              {text}
+            </LinkButton>
+          ))}
+        </div>
+      )
+    }
+  </div>
+</div>
+
+<style>
+  .hero {
+    display: grid;
+    grid-template-columns: 100%;
+    align-items: center;
+    gap: 1rem;
+    padding-bottom: 1rem;
+  }
+  .hero-blob {
+    width: min(70%, 18rem);
+    margin-inline: auto;
+  }
+  .stack {
+    flex-direction: column;
+    gap: clamp(1.5rem, calc(1.5rem + 1vw), 2rem);
+    text-align: center;
+  }
+  .copy {
+    flex-direction: column;
+    gap: 1rem;
+    align-items: center;
+  }
+  .copy > * {
+    max-width: 50ch;
+  }
+  h1 {
+    font-size: clamp(var(--sl-text-3xl), calc(0.25rem + 5vw), var(--sl-text-6xl));
+    line-height: 1.05;
+    color: var(--sl-color-white);
+  }
+  .tagline {
+    font-size: clamp(var(--sl-text-base), calc(0.0625rem + 2vw), var(--sl-text-xl));
+    color: var(--sl-color-gray-2);
+  }
+  .actions {
+    gap: 1rem 2rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.3rem 0.8rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 999px;
+    background: var(--sl-color-black);
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+    text-decoration: none;
+    transition:
+      border-color 0.2s,
+      color 0.2s;
+  }
+  .pill:hover {
+    border-color: var(--sl-color-accent);
+    color: var(--sl-color-white);
+  }
+  .pill-dot {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: var(--sl-color-accent);
+  }
+
+  @media (min-width: 50rem) {
+    .hero {
+      grid-template-columns: 7fr 4fr;
+      gap: 3%;
+      padding-block: clamp(2.5rem, calc(1rem + 8vmin), 7rem);
+    }
+    .hero-blob {
+      order: 2;
+      width: min(100%, 22rem);
+    }
+    .stack {
+      text-align: start;
+    }
+    .copy {
+      align-items: flex-start;
+    }
+    .actions {
+      justify-content: flex-start;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .rise {
+      animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+      animation-delay: var(--d, 0ms);
+    }
+    .hero-blob {
+      animation: pop 0.8s 0.2s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+    }
+    .pill-dot {
+      animation: ping 2s ease-out infinite;
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.85);
+    }
+  }
+  @keyframes ping {
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.45;
+      transform: scale(1.5);
+    }
+  }
+</style>

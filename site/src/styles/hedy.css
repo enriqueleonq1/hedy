@@ -104,3 +104,55 @@ nav.sidebar a[aria-current="page"] {
   font-weight: 800;
   letter-spacing: -0.035em;
 }
+
+/* Motion on every page: the content rises in, links and cards answer the
+   pointer. Transform and opacity only, and nothing with reduced motion. */
+nav.sidebar a {
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+.sl-markdown-content a:not(.sl-link-button, .feature, .card, [class*="link-card"]) {
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color 0.2s;
+}
+.sl-markdown-content a:not(.sl-link-button):hover {
+  text-decoration-color: currentColor;
+}
+.sl-link-card,
+.sl-link-button {
+  transition:
+    transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.25s,
+    border-color 0.25s;
+}
+.sl-link-card:hover {
+  border-color: var(--sl-color-accent);
+  box-shadow: 0 14px 34px -22px rgb(104 71 245 / 0.6);
+}
+.sl-link-button.primary:hover {
+  box-shadow: 0 10px 28px -10px rgb(104 71 245 / 0.7);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .main-pane .sl-markdown-content,
+  .main-pane h1#_top {
+    animation: hedy-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .main-pane .sl-markdown-content {
+    animation-delay: 60ms;
+  }
+  .sl-link-card:hover,
+  .sl-link-button:hover {
+    transform: translateY(-2px);
+  }
+  nav.sidebar a:not([aria-current="page"]):hover {
+    transform: translateX(2px);
+  }
+}
+@keyframes hedy-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}

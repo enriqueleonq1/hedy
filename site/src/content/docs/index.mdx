@@ -4,9 +4,6 @@ description: Your coding AIs and all your accounts in one place. Start in five m
 template: splash
 hero:
   tagline: Your coding AIs and all your accounts in one place. Start in five minutes or go straight to what you need.
-  image:
-    file: ../../assets/blob-hero.svg
-    alt: Blob, Hedy's mascot
   actions:
     - text: Quick start
       link: /hedy/start/quick-start/
@@ -17,15 +14,22 @@ hero:
       variant: minimal
 ---
 
-import { CardGrid, LinkCard } from "@astrojs/starlight/components";
+import TerminalDemo from "../../components/TerminalDemo.astro";
+import Providers from "../../components/Providers.astro";
+import HowItWorks from "../../components/HowItWorks.astro";
+import Features from "../../components/Features.astro";
+import Platforms from "../../components/Platforms.astro";
 
-<CardGrid>
-  <LinkCard title="Quick start" description="Install, connect an account and accept your first task." href="/hedy/start/quick-start/" />
-  <LinkCard title="Accounts and providers" description="Claude, Codex, Gemini, Kimi, DeepSeek and GLM, with several accounts each." href="/hedy/guides/accounts/" />
-  <LinkCard title="The terminal" description="hedy do, hedy task and scripts with --json." href="/hedy/guides/terminal/" />
-  <LinkCard title="Tasks and review" description="Every task in its own copy, checked against your rules." href="/hedy/guides/tasks/" />
-  <LinkCard title="Memory and skills" description="What the AI learns, only once you approve it." href="/hedy/guides/memory/" />
-  <LinkCard title="Flows with several AIs" description="One plans, another codes, another tests." href="/hedy/guides/flows/" />
-</CardGrid>
+<TerminalDemo lang="en" />
+
+<Providers lang="en" />
+
+<HowItWorks lang="en" />
+
+<Features lang="en" />
+
+## Where it runs
+
+<Platforms lang="en" />
 
 Everything runs locally, with no telemetry. Free and open source (MIT).

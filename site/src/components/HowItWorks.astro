@@ -1,0 +1,131 @@
+---
+// The life of a task in three steps; the line between them draws itself as
+// it scrolls into view.
+import Reveal from "./Reveal.astro";
+
+interface Props {
+  lang?: "en" | "es";
+}
+const spanish = Astro.props.lang === "es";
+const title = spanish ? "Así trabaja una tarea" : "How a task works";
+const steps = spanish
+  ? [
+      ["Pides", "Escribe lo que quieres en la app o con hedy do. Si el proyecto planifica primero, apruebas el plan."],
+      ["Trabaja en su copia", "La IA cambia código en su propia copia de git y corre tus tests. Tu carpeta no se toca."],
+      ["Revisas y aceptas", "Ves el diff, lo comparas con tus reglas y aceptas con un commit ya escrito. O lo descartas."],
+    ]
+  : [
+      ["You ask", "Write what you want in the app or with hedy do. If the project plans first, you approve the plan."],
+      ["It works in its copy", "The AI changes code in its own git copy and runs your tests. Your folder is untouched."],
+      ["You review and accept", "See the diff, check it against your rules and accept with a commit already written. Or discard it."],
+    ];
+---
+
+<Reveal />
+<section class="how not-content">
+  <h2 class="how-title" data-reveal>{title}</h2>
+  <ol class="how-steps" data-reveal>
+    <span class="how-line" aria-hidden="true"></span>
+    {
+      steps.map(([name, text], i) => (
+        <li class="how-step" style={`--i: ${i}`}>
+          <span class="how-num">{i + 1}</span>
+          <span class="how-name">{name}</span>
+          <span class="how-text">{text}</span>
+        </li>
+      ))
+    }
+  </ol>
+</section>
+
+<style>
+  .how {
+    margin-block: 4rem 1rem;
+  }
+  .how-title {
+    margin-bottom: 1.75rem;
+    color: var(--sl-color-white);
+    font-family: var(--hedy-font-brand);
+    font-size: var(--sl-text-3xl);
+    letter-spacing: -0.03em;
+    text-align: center;
+  }
+  .how-steps {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .how-line {
+    position: absolute;
+    top: 1.2rem;
+    left: 16%;
+    right: 16%;
+    height: 2px;
+    background: linear-gradient(90deg, var(--hedy-action), var(--sl-color-accent));
+    transform-origin: left;
+  }
+  .how-step {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    text-align: center;
+  }
+  .how-num {
+    display: grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    border: 2px solid var(--sl-color-accent);
+    border-radius: 50%;
+    background: var(--sl-color-black);
+    color: var(--sl-color-white);
+    font: 600 0.95rem var(--sl-font-mono);
+  }
+  .how-name {
+    margin-top: 0.4rem;
+    font-weight: 600;
+    font-size: var(--sl-text-lg);
+  }
+  .how-text {
+    max-width: 18rem;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+    line-height: 1.55;
+  }
+  @media (max-width: 40rem) {
+    .how-steps {
+      grid-template-columns: 100%;
+    }
+    .how-line {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html.reveal-ready) .how-line {
+      transform: scaleX(0);
+      transition: transform 1.2s 0.3s cubic-bezier(0.6, 0, 0.2, 1);
+    }
+    :global(html.reveal-ready) .how-num {
+      transform: scale(0.6);
+      opacity: 0;
+      transition:
+        transform 0.5s cubic-bezier(0.3, 1.6, 0.5, 1),
+        opacity 0.3s;
+      transition-delay: calc(0.3s + var(--i) * 0.45s);
+    }
+    :global(.is-revealed) .how-line {
+      transform: scaleX(1);
+    }
+    :global(.is-revealed) .how-num {
+      transform: none;
+      opacity: 1;
+    }
+  }
+</style>

@@ -1,0 +1,129 @@
+---
+// Where Hedy runs today: Arch-based Linux only; the rest is on its way.
+import Reveal from "./Reveal.astro";
+
+interface Props {
+  lang?: "en" | "es";
+}
+const spanish = Astro.props.lang === "es";
+const ready = spanish ? "Disponible" : "Available";
+const soon = spanish ? "En desarrollo" : "Work in progress";
+const platforms = spanish
+  ? [
+      { name: "Linux basado en Arch", detail: "Arch, CachyOS, EndeavourOS, Manjaro…", ready: true },
+      { name: "Otras distros de Linux", detail: "Debian, Ubuntu, Fedora…", ready: false },
+      { name: "macOS", detail: "Apple Silicon e Intel", ready: false },
+      { name: "Windows", detail: "Windows 10 y 11", ready: false },
+    ]
+  : [
+      { name: "Arch-based Linux", detail: "Arch, CachyOS, EndeavourOS, Manjaro…", ready: true },
+      { name: "Other Linux distros", detail: "Debian, Ubuntu, Fedora…", ready: false },
+      { name: "macOS", detail: "Apple Silicon and Intel", ready: false },
+      { name: "Windows", detail: "Windows 10 and 11", ready: false },
+    ];
+---
+
+<Reveal />
+<ul class="platforms not-content">
+  {
+    platforms.map((p, i) => (
+      <li class:list={["platform", { ready: p.ready }]} data-reveal style={`--reveal-delay: ${i * 70}ms`}>
+        <span class="platform-name">{p.name}</span>
+        <span class="platform-detail">{p.detail}</span>
+        <span class="platform-status">
+          <span class="platform-dot" aria-hidden="true" />
+          {p.ready ? ready : soon}
+        </span>
+        {!p.ready && <span class="platform-bar" aria-hidden="true" />}
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  .platforms {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    gap: 0.85rem;
+    margin: 1.25rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .platform {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 1rem 1.1rem 1.15rem;
+    overflow: hidden;
+    border: 1px dashed var(--sl-color-gray-4);
+    border-radius: 0.9rem;
+    background: var(--sl-color-black);
+  }
+  .platform.ready {
+    border: 1px solid var(--hedy-green);
+    box-shadow: 0 10px 30px -18px var(--hedy-green);
+  }
+  .platform-name {
+    color: var(--sl-color-white);
+    font-weight: 600;
+  }
+  .platform-detail {
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+  }
+  .platform-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+    font-weight: 500;
+  }
+  .ready .platform-status {
+    color: var(--hedy-green);
+  }
+  .platform-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--hedy-yellow);
+  }
+  .ready .platform-dot {
+    background: var(--hedy-green);
+  }
+  .platform-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: repeating-linear-gradient(
+      90deg,
+      var(--hedy-yellow) 0 12px,
+      transparent 12px 24px
+    );
+    opacity: 0.6;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .platform-bar {
+      width: calc(100% + 24px);
+      animation: march 1.2s linear infinite;
+    }
+    .platform:not(.ready) .platform-dot {
+      animation: blink 1.6s ease-in-out infinite;
+    }
+  }
+  @keyframes march {
+    to {
+      transform: translateX(-24px);
+    }
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0.3;
+    }
+  }
+</style>

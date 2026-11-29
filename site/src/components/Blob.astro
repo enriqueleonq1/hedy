@@ -1,0 +1,215 @@
+---
+// Blob, alive: it floats, blinks, follows the pointer with its eyes and,
+// when poked, squishes and says one of `tips`. Still with reduced motion.
+interface Props {
+  tips: string[];
+  label: string;
+}
+const { tips, label } = Astro.props;
+const body =
+  "M80 48.5C97.5 48.5 111 58.5 114.8 71C116.8 77.5 116.4 83 116.5 88.5C116.6 93.5 115.6 96.8 117.5 100.5C119.5 105 118 109 112.5 110C106.5 111 102 112 97 114.5C91 117.5 84 118.5 77 117.5C70 116.5 65 113 59 111.5C53 110 46.5 110.5 44.5 106C43 102.5 46.4 98 46 93C45.6 89 44.6 83.5 45.4 77C47 60.5 61.5 48.5 80 48.5Z";
+---
+
+<button class="blob" type="button" aria-label={label} data-tips={JSON.stringify(tips)}>
+  <span class="blob-bubble" aria-live="polite"></span>
+  <svg viewBox="0 0 160 160" aria-hidden="true">
+    <defs>
+      <linearGradient id="blob-shade" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fff" stop-opacity="0.12"></stop>
+        <stop offset="0.55" stop-color="#fff" stop-opacity="0"></stop>
+      </linearGradient>
+    </defs>
+    <circle class="blob-glow" cx="80" cy="88.6" r="56.6"></circle>
+    <g class="blob-float">
+      <circle class="blob-antenna" cx="80" cy="30" r="6.6"></circle>
+      <g class="blob-squish">
+        <path class="blob-body" d={body}></path>
+        <path d={body} fill="url(#blob-shade)"></path>
+        <ellipse cx="66.3" cy="66.3" rx="10.3" ry="5.7" fill="#fff" opacity="0.3"></ellipse>
+        <circle class="blob-cheek" cx="60.9" cy="96.6" r="4.3"></circle>
+        <circle class="blob-cheek" cx="98.6" cy="96.6" r="4.3"></circle>
+        <g class="blob-eyes">
+          <g class="blob-lids">
+            <circle cx="67.4" cy="88.6" r="4.8" fill="#1A1B26"></circle>
+            <circle cx="90.4" cy="88.6" r="4.8" fill="#1A1B26"></circle>
+            <circle cx="68.8" cy="87.2" r="1.65" fill="#fff"></circle>
+            <circle cx="91.8" cy="87.2" r="1.65" fill="#fff"></circle>
+          </g>
+        </g>
+        <path d="M72.4 98.6q6.6 6.4 13.4 0" fill="none" stroke="#1A1B26" stroke-width="2.5" stroke-linecap="round"></path>
+      </g>
+    </g>
+  </svg>
+</button>
+
+<style>
+  .blob {
+    position: relative;
+    display: block;
+    width: min(100%, 22rem);
+    margin-inline: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .blob:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 8px;
+    border-radius: 50%;
+  }
+  .blob svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  .blob-glow {
+    fill: #7aa2f7;
+    opacity: 0.18;
+  }
+  .blob-antenna,
+  .blob-body {
+    fill: #7aa2f7;
+  }
+  .blob-cheek {
+    fill: #f7768e;
+    opacity: 0.35;
+    transition: opacity 0.3s;
+  }
+  .blob:hover .blob-cheek {
+    opacity: 0.6;
+  }
+  .blob-glow,
+  .blob-lids,
+  .blob-squish,
+  .blob-antenna {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .blob-squish {
+    transform-origin: 50% 100%;
+  }
+  .blob-eyes {
+    transition: transform 0.25s ease-out;
+  }
+
+  .blob-bubble {
+    position: absolute;
+    top: 2%;
+    left: 50%;
+    z-index: 1;
+    width: max-content;
+    max-width: 16rem;
+    padding: 0.55rem 0.85rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.9rem;
+    background: var(--sl-color-black);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+    color: var(--sl-color-white);
+    font-size: var(--sl-text-sm);
+    line-height: 1.4;
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.96);
+    transition:
+      opacity 0.25s,
+      transform 0.25s;
+  }
+  .blob-bubble.is-shown {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .blob-float {
+      animation: blob-float 4.2s ease-in-out infinite;
+    }
+    .blob-glow {
+      animation: blob-glow 4.2s ease-in-out infinite;
+    }
+    .blob-antenna {
+      animation: blob-antenna 4.2s ease-in-out infinite;
+    }
+    .blob-lids {
+      animation: blob-blink 5.5s infinite;
+    }
+    .blob.is-poked .blob-squish {
+      animation: blob-squish 0.55s cubic-bezier(0.3, 1.6, 0.5, 1);
+    }
+  }
+
+  @keyframes blob-float {
+    50% {
+      transform: translateY(-6px);
+    }
+  }
+  @keyframes blob-glow {
+    50% {
+      transform: scale(1.07);
+      opacity: 0.26;
+    }
+  }
+  @keyframes blob-antenna {
+    40% {
+      transform: translateY(-4px);
+    }
+  }
+  @keyframes blob-blink {
+    0%,
+    94%,
+    100% {
+      transform: scaleY(1);
+    }
+    96% {
+      transform: scaleY(0.1);
+    }
+  }
+  @keyframes blob-squish {
+    30% {
+      transform: scale(1.12, 0.86);
+    }
+    60% {
+      transform: scale(0.94, 1.08);
+    }
+  }
+</style>
+
+<script>
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  for (const blob of document.querySelectorAll<HTMLButtonElement>(".blob")) {
+    const eyes = blob.querySelector<SVGGElement>(".blob-eyes");
+    const bubble = blob.querySelector<HTMLElement>(".blob-bubble");
+    const tips: string[] = JSON.parse(blob.dataset.tips ?? "[]");
+    let next = 0;
+    let hide: number | undefined;
+
+    window.addEventListener(
+      "pointermove",
+      (event) => {
+        if (!eyes || reduced.matches) return;
+        const box = blob.getBoundingClientRect();
+        const dx = event.clientX - (box.left + box.width / 2);
+        const dy = event.clientY - (box.top + box.height * 0.55);
+        const distance = Math.hypot(dx, dy) || 1;
+        const reach = Math.min(3.2, distance / 60);
+        eyes.style.transform = `translate(${(dx / distance) * reach}px, ${(dy / distance) * reach}px)`;
+      },
+      { passive: true },
+    );
+
+    blob.addEventListener("click", () => {
+      blob.classList.remove("is-poked");
+      void blob.offsetWidth; // restart the squish
+      blob.classList.add("is-poked");
+      if (!bubble || tips.length === 0) return;
+      bubble.textContent = tips[next];
+      next = (next + 1) % tips.length;
+      bubble.classList.add("is-shown");
+      window.clearTimeout(hide);
+      hide = window.setTimeout(() => bubble.classList.remove("is-shown"), 3800);
+    });
+  }
+</script>

@@ -1,0 +1,178 @@
+---
+// The landing page's guides as cards: they rise in one after another, lift on
+// hover and carry a soft light that follows the pointer.
+import Reveal from "./Reveal.astro";
+
+interface Props {
+  lang?: "en" | "es";
+}
+const spanish = Astro.props.lang === "es";
+const base = `${import.meta.env.BASE_URL.replace(/\/$/, "")}${spanish ? "/es" : ""}`;
+const icons = {
+  start: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  accounts:
+    '<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3 19c.8-3 2.8-4.5 5-4.5s4.2 1.5 5 4.5M11 19c.8-3 2.8-4.5 5-4.5s4.2 1.5 5 4.5"/>',
+  terminal: '<path d="M4 7l5 5-5 5M12 18h8"/>',
+  tasks: '<path d="M6 3v12M18 9v12M6 15a6 6 0 0 0 6 6h6M18 9a6 6 0 0 0-6-6H6"/>',
+  memory: '<path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6"/>',
+  flows:
+    '<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 12h3M14 12h3"/>',
+};
+const cards = spanish
+  ? [
+      ["start", "Inicio rápido", "Instala, conecta una cuenta y acepta tu primera tarea.", "start/quick-start"],
+      ["accounts", "Cuentas y proveedores", "Claude, Codex, Gemini, Kimi, DeepSeek y GLM, con varias cuentas.", "guides/accounts"],
+      ["terminal", "La terminal", "hedy do, hedy task y scripts con --json.", "guides/terminal"],
+      ["tasks", "Tareas y revisión", "Cada tarea en su copia, revisada contra tus reglas.", "guides/tasks"],
+      ["memory", "Memoria y habilidades", "Lo que la IA aprende, solo si tú lo apruebas.", "guides/memory"],
+      ["flows", "Flujos con varias IAs", "Una planifica, otra programa y otra prueba.", "guides/flows"],
+    ]
+  : [
+      ["start", "Quick start", "Install, connect an account and accept your first task.", "start/quick-start"],
+      ["accounts", "Accounts and providers", "Claude, Codex, Gemini, Kimi, DeepSeek and GLM, several accounts each.", "guides/accounts"],
+      ["terminal", "The terminal", "hedy do, hedy task and scripts with --json.", "guides/terminal"],
+      ["tasks", "Tasks and review", "Every task in its own copy, checked against your rules.", "guides/tasks"],
+      ["memory", "Memory and skills", "What the AI learns, only once you approve it.", "guides/memory"],
+      ["flows", "Flows with several AIs", "One plans, another codes, another tests.", "guides/flows"],
+    ];
+---
+
+<Reveal />
+<div class="features not-content">
+  {
+    cards.map(([icon, title, text, path], i) => (
+      <a class="feature" href={`${base}/${path}/`} data-reveal style={`--reveal-delay: ${i * 70}ms`}>
+        <span class="feature-light" aria-hidden="true" />
+        <span class:list={["feature-icon", { primary: i === 0 }]}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" set:html={icons[icon as keyof typeof icons]} />
+        </span>
+        <span class="feature-title">
+          {title}
+        </span>
+        <span class="feature-arrow" aria-hidden="true">→</span>
+        <span class="feature-text">{text}</span>
+      </a>
+    ))
+  }
+</div>
+
+<style>
+  .features {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  }
+  @media (min-width: 72rem) {
+    .features {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    gap: 1rem;
+  }
+  .feature {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 1.25rem;
+    overflow: hidden;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 1rem;
+    background: var(--sl-color-black);
+    color: var(--sl-color-white);
+    text-decoration: none;
+    transition:
+      border-color 0.25s,
+      transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+      box-shadow 0.25s;
+  }
+  .feature:hover,
+  .feature:focus-visible {
+    border-color: var(--sl-color-accent);
+    box-shadow: 0 18px 40px -22px rgb(104 71 245 / 0.55);
+  }
+  .feature-light {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 16rem;
+    height: 16rem;
+    margin: -8rem 0 0 -8rem;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--sl-color-accent-low), transparent 70%);
+    opacity: 0;
+    transform: translate(var(--x, 50%), var(--y, 50%));
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+  .feature:hover .feature-light {
+    opacity: 1;
+  }
+  .feature-icon {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    margin-bottom: 0.35rem;
+    border-radius: 0.7rem;
+    background: var(--sl-color-gray-6);
+    color: var(--sl-color-white);
+    transition: transform 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  .feature-icon.primary {
+    background: var(--hedy-action);
+    color: #fff;
+  }
+  .feature-icon svg {
+    width: 1.15rem;
+    height: 1.15rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .feature-title {
+    position: relative;
+    font-weight: 600;
+    font-size: var(--sl-text-lg);
+  }
+  .feature-arrow {
+    position: absolute;
+    top: 1.35rem;
+    right: 1.35rem;
+    color: var(--sl-color-accent);
+    opacity: 0;
+    transform: translateX(-6px);
+    transition:
+      opacity 0.25s,
+      transform 0.25s;
+  }
+  .feature:hover .feature-arrow {
+    opacity: 1;
+    transform: none;
+  }
+  .feature-text {
+    position: relative;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+    line-height: 1.55;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .feature:hover {
+      transform: translateY(-4px);
+    }
+    .feature:hover .feature-icon {
+      transform: rotate(-6deg) scale(1.08);
+    }
+  }
+</style>
+
+<script>
+  for (const card of document.querySelectorAll<HTMLElement>(".feature")) {
+    card.addEventListener("pointermove", (event) => {
+      const box = card.getBoundingClientRect();
+      card.style.setProperty("--x", `${event.clientX - box.left}px`);
+      card.style.setProperty("--y", `${event.clientY - box.top}px`);
+    });
+  }
+</script>
