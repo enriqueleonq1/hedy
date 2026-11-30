@@ -8,7 +8,7 @@ habilidades, procedimientos paso a paso que tus IAs pueden seguir. Tus IAs leen 
 al empezar cada tarea. Solo pueden proponer notas o habilidades nuevas. Nada se usa hasta que lo
 apruebas.
 
-![Memoria: las notas de un proyecto, con dos que se contradicen](../../../../assets/memory.png)
+![Memoria: las notas de un proyecto, con dos que se contradicen](../../../../assets/es/memory.png)
 
 ## Notas
 

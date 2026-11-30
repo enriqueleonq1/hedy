@@ -7,7 +7,7 @@ Un flujo es un equipo de IAs que trabaja en una tarea, paso a paso. Un programad
 código, los tests deciden si funciona, un revisor da su veredicto y tú apruebas. Cada paso puede
 usar su propia cuenta y su propio modelo.
 
-![Flujos: arquitecto, programador, tests, revisor y tu aprobación en un lienzo](../../../../assets/flows.png)
+![Flujos: arquitecto, programador, tests, revisor y tu aprobación en un lienzo](../../../../assets/es/flows.png)
 
 Por defecto, una tarea usa una sola IA, que suele ser la forma más barata de resolverla. Elige un
 flujo cuando quieras lo que aporta: tests que deben pasar, una segunda mirada o tu visto bueno a

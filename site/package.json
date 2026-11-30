@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "media": "node scripts/media.mjs",
+    "predev": "node scripts/media.mjs",
+    "prebuild": "node scripts/media.mjs",
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview"

@@ -6,7 +6,7 @@ description: Qué es Hedy, para quién es y qué hace y qué no.
 Hedy es una app de escritorio y un comando `hedy` para trabajar con varias IAs de programación, y
 varias cuentas de cada una, desde un solo lugar.
 
-![La pantalla de inicio de Hedy: lo que te espera en cada proyecto y el uso del plan de cada cuenta](../../../../assets/home.png)
+![La pantalla de inicio de Hedy: lo que te espera en cada proyecto y el uso del plan de cada cuenta](../../../../assets/es/home.png)
 
 ## Para quién es
 

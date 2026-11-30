@@ -1,0 +1,48 @@
+---
+// The intro video in the page's language (docs/media, or docs/media/es),
+// copied into public/media by scripts/media.mjs. It plays when asked.
+import Reveal from "./Reveal.astro";
+
+interface Props {
+  lang?: "en" | "es";
+}
+const spanish = Astro.props.lang === "es";
+const base = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/media${spanish ? "/es" : ""}`;
+const title = spanish ? "Hedy en un minuto" : "Hedy in a minute";
+const label = spanish
+  ? "Video: todas tus IAs en una app, un límite que pasa a otra IA, tareas en paralelo, revisión con tus reglas y la terminal"
+  : "Video: every AI in one app, a limit handed to another AI, tasks in parallel, review against your rules and the terminal";
+---
+
+<Reveal />
+<section class="intro not-content" data-reveal>
+  <h2 class="intro-title">{title}</h2>
+  <video class="intro-video" controls preload="none" playsinline poster={`${base}/poster.png`} aria-label={label}>
+    <source src={`${base}/hedy-intro.mp4`} type="video/mp4" />
+  </video>
+</section>
+
+<style>
+  .intro {
+    margin-block: 3.5rem 1rem;
+    text-align: center;
+  }
+  .intro-title {
+    margin-bottom: 1.25rem;
+    color: var(--sl-color-white);
+    font-family: var(--hedy-font-brand);
+    font-size: var(--sl-text-3xl);
+    letter-spacing: -0.03em;
+  }
+  .intro-video {
+    display: block;
+    width: 100%;
+    max-width: 56rem;
+    aspect-ratio: 16 / 9;
+    margin-inline: auto;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 1rem;
+    background: #0f0f12;
+    box-shadow: 0 30px 60px -24px rgb(104 71 245 / 0.4);
+  }
+</style>
