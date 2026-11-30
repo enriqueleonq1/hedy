@@ -32,6 +32,18 @@ npm run gif            # -> ../hedy-intro.gif (beats 1-4, about 18 s)
 npm run stills         # -> the README stills (light theme, one dark)
 ```
 
+In Spanish (for the docs site's Spanish pages: `docs/media/es/`), the same steps
+with the Spanish UI and the sample data as written:
+
+```fish
+npm run serve:es &     # sample data in Spanish
+npm run capture:es     # -> build/shots-es
+npm run terminal:es    # optional: -> scene/terminal-es.js
+npm run render:es      # -> ../es/hedy-intro.mp4
+npm run poster:es      # -> ../es/poster.png
+npm run stills:es      # -> ../es/*.png
+```
+
 `build/` (captures, browser profile, test frames) is not committed.
 
 Checking a moment without rendering everything:

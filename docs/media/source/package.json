@@ -10,7 +10,13 @@
     "terminal": "sh terminal/record.sh",
     "render": "node render.mjs",
     "poster": "node render.mjs --poster 5.9",
-    "gif": "node gif.mjs"
+    "gif": "node gif.mjs",
+    "serve:es": "SAMPLE_LANG=es ../../../app/node_modules/.bin/vite --config capture/vite.config.mjs",
+    "capture:es": "MEDIA_LANG=es node capture/capture.mjs",
+    "terminal:es": "sh terminal/record.sh es",
+    "render:es": "node render.mjs --lang es",
+    "poster:es": "node render.mjs --lang es --poster 5.9",
+    "stills:es": "MEDIA_LANG=es node capture/stills.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.52.0"

@@ -1,10 +1,11 @@
 #!/bin/sh
 # Records the terminal scene of the intro video: a real `hedy do` and
-# `hedy task accept`, in English, on a throwaway repo, with a scripted
-# API-key agent (fake_en.py) instead of a real model, so it costs nothing and
-# plays the same every time. Writes ../scene/terminal.js.
+# `hedy task accept`, in English or Spanish, on a throwaway repo, with a
+# scripted API-key agent (fake_model.py) instead of a real model, so it costs
+# nothing and plays the same every time. Writes ../scene/terminal.js
+# (../scene/terminal-es.js in Spanish).
 #
-#   sh terminal/record.sh            (from docs/media/source; builds hedy first)
+#   sh terminal/record.sh [en|es]    (from docs/media/source; builds hedy first)
 #
 # Everything lives in a temporary folder with its own HEDY_DATA_DIR. The fake
 # account's key ("sk-good") goes to the system keyring while it runs and is
@@ -16,8 +17,16 @@ cargo build -q -p hedy-cli --manifest-path "$repo/Cargo.toml"
 hedy="$repo/target/debug/hedy"
 work=$(mktemp -d)
 port=18790
-export HEDY_DATA_DIR="$work/data" LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
-python3 "$here/fake_en.py" $port &
+lang=${1:-en}
+if [ "$lang" = es ]; then
+  locale=es_ES.UTF-8 request="Agrega códigos de descuento al carrito" out=terminal-es.js
+  approve=aprobar edit="quiere editar" run="quiere ejecutar" all="todo en esta tarea" yes=s quit=salir cancel=cancelar
+else
+  locale=en_US.UTF-8 request="Add discount codes to the cart" out=terminal.js
+  approve=approve edit="wants to edit" run="wants to run" all="all in this task" yes=y quit=quit cancel=cancel
+fi
+export HEDY_DATA_DIR="$work/data" LANG=$locale LC_ALL=$locale HEDY_LANGUAGE=$lang
+python3 "$here/fake_model.py" $port "$lang" &
 fake=$!
 trap 'kill $fake 2>/dev/null; "$hedy" account remove glm --reassign spare >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
 sleep 1
@@ -43,8 +52,8 @@ echo sk-good | "$hedy" account login glm >/dev/null
 
 # Approve the plan, allow the first edit, Shift+Tab to accept edits, allow the
 # tests for the rest of the task, then quit the end menu; accept with Enter.
-STEPS='[["expect","approve",20],["sleep",1.6],["send","\r"],["expect","wants to edit",30],["expect","all in this task"],["sleep",1.4],["send","y"],["expect","wants to edit",30],["expect","all in this task"],["sleep",1.2],["send","\u001b[Z"],["expect","wants to run",30],["expect","all in this task"],["sleep",1.2],["send","t"],["expect","quit",40],["sleep",1.4],["send","q"]]' \
-  python3 "$here/drive.py" "$work/do" "$work/tienda" -- "$hedy" do "Add discount codes to the cart" >/dev/null
-STEPS='[["expect","cancel",20],["sleep",1.4],["send","\r"]]' \
+STEPS="[[\"expect\",\"$approve\",20],[\"sleep\",1.6],[\"send\",\"\\r\"],[\"expect\",\"$edit\",30],[\"expect\",\"$all\"],[\"sleep\",1.4],[\"send\",\"$yes\"],[\"expect\",\"$edit\",30],[\"expect\",\"$all\"],[\"sleep\",1.2],[\"send\",\"\\u001b[Z\"],[\"expect\",\"$run\",30],[\"expect\",\"$all\"],[\"sleep\",1.2],[\"send\",\"t\"],[\"expect\",\"$quit\",40],[\"sleep\",1.4],[\"send\",\"q\"]]" \
+  python3 "$here/drive.py" "$work/do" "$work/tienda" -- "$hedy" do "$request" >/dev/null
+STEPS="[[\"expect\",\"$cancel\",20],[\"sleep\",1.4],[\"send\",\"\\r\"]]" \
   python3 "$here/drive.py" "$work/accept" "$work/tienda" -- "$hedy" task accept >/dev/null
-python3 "$here/frames.py" "$work/do" "$work/accept" "$here/../scene/terminal.js"
+python3 "$here/frames.py" "$work/do" "$work/accept" "$here/../scene/$out"

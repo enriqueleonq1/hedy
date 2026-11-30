@@ -3,7 +3,11 @@
 // App coordinates (1600x1000 CSS px) come from build/shots/boxes.json, which
 // render.mjs injects as window.BOXES; the fallbacks match the last capture.
 // The terminal scene plays real `hedy do` screens from terminal.js.
+// `?lang=es` plays it in Spanish: Spanish captures, captions and terminal.
 (function () {
+  const ES = new URLSearchParams(location.search).get("lang") === "es";
+  /** The text in the video's language. */
+  const L = (en, es) => (ES ? es : en);
   const DURATION = 68;
   const OUTRO = 61.0; // When the outro starts.
   const WY = 505; // Stage y of the camera's center.
@@ -58,12 +62,12 @@
 
   // ------------------------------------------------------------ cold open
   const TERMS = [
-    { x: 70, y: 70, r: -3, at: 0.15, title: "claude — tienda", body: '<span class="p">$</span> claude\n<span class="w">Logged in as… wait, which one?</span>' },
-    { x: 1290, y: 90, r: 2.5, at: 0.35, title: "codex", body: '<span class="p">$</span> codex login\n<span class="m">Opening browser…</span>' },
-    { x: 40, y: 470, r: 2, at: 0.55, title: "zsh", body: '<span class="p">$</span> export CLAUDE_CONFIG_DIR=\\\n  ~/.claude-work <span class="m"># or -personal?</span>' },
-    { x: 1320, y: 440, r: -2, at: 0.75, title: "gemini", body: '<span class="p">$</span> gemini\n<span class="e">✗ Not signed in</span>' },
-    { x: 180, y: 780, r: -1.5, at: 0.95, title: "claude — agenda", body: '<span class="p">$</span> claude\n<span class="e">✗ Weekly limit reached</span>' },
-    { x: 1180, y: 790, r: 3, at: 1.15, title: "kimi", body: '<span class="p">$</span> kimi\n&gt; where was I?' },
+    { x: 70, y: 70, r: -3, at: 0.15, title: "claude — tienda", body: '<span class="p">$</span> claude\n<span class="w">' + L("Logged in as… wait, which one?", "Sesión de… ¿cuál era?") + '</span>' },
+    { x: 1290, y: 90, r: 2.5, at: 0.35, title: "codex", body: '<span class="p">$</span> codex login\n<span class="m">' + L("Opening browser…", "Abriendo el navegador…") + '</span>' },
+    { x: 40, y: 470, r: 2, at: 0.55, title: "zsh", body: '<span class="p">$</span> export CLAUDE_CONFIG_DIR=\\\n  ~/.claude-work <span class="m">' + L("# or -personal?", "# ¿o -personal?") + '</span>' },
+    { x: 1320, y: 440, r: -2, at: 0.75, title: "gemini", body: '<span class="p">$</span> gemini\n<span class="e">✗ ' + L("Not signed in", "Sin sesión") + '</span>' },
+    { x: 180, y: 780, r: -1.5, at: 0.95, title: "claude — agenda", body: '<span class="p">$</span> claude\n<span class="e">✗ ' + L("Weekly limit reached", "Límite semanal alcanzado") + '</span>' },
+    { x: 1180, y: 790, r: 3, at: 1.15, title: "kimi", body: '<span class="p">$</span> kimi\n&gt; ' + L("where was I?", "¿dónde iba?") },
   ];
   for (const term of TERMS) {
     const el = document.createElement("div");
@@ -179,7 +183,7 @@
   const imgs = {};
   for (const name of new Set(SCREENS.map((s) => s[1]))) {
     const img = new Image();
-    img.dataset.src = `../build/shots/${name}.png`;
+    img.dataset.src = `../build/shots${ES ? "-es" : ""}/${name}.png`;
     imgs[name] = img;
     $("screens").append(img);
   }
@@ -358,9 +362,9 @@
 
   // Branches off main: one per task.
   const BRANCHES = [
-    { y: 52, x0: 70, label: "hedy/whatsapp-reminders", color: "#BB9AF7" },
-    { y: 122, x0: 150, label: "hedy/fix-invoice-tax", color: "#BB9AF7" },
-    { y: 192, x0: 230, label: "tienda/card-payments", color: "#7AA2F7" },
+    { y: 52, x0: 70, label: L("hedy/whatsapp-reminders", "hedy/recordatorios-whatsapp"), color: "#BB9AF7" },
+    { y: 122, x0: 150, label: L("hedy/fix-invoice-tax", "hedy/impuestos-facturas"), color: "#BB9AF7" },
+    { y: 192, x0: 230, label: L("tienda/card-payments", "tienda/pago-con-tarjeta"), color: "#7AA2F7" },
   ];
   $("graph").innerHTML = `<svg width="640" height="300" viewBox="0 0 640 300">
     ${BRANCHES.map(
@@ -416,7 +420,7 @@
   const T_ACC = doEnd + 1.2;
   const T_OUT = OUTRO - 0.5;
   const PROMPT = '<span style="color:#9ece6a">~/tienda</span> <span style="color:#7aa2f7">$</span> ';
-  const CMD1 = 'hedy do "Add discount codes to the cart"';
+  const CMD1 = L('hedy do "Add discount codes to the cart"', 'hedy do "Agrega códigos de descuento al carrito"');
   const CMD2 = "hedy task accept";
   /** The frame of `frames` showing at `sec` seconds into it. */
   function frameAt(frames, sec) {
@@ -479,31 +483,31 @@
   // entry time (relative to the start); otherwise they come in one by one.
   const td = (sec) => T_DO + sec / SPEED; // A recorded second of `hedy do`, on the timeline.
   const CAPTIONS = [
-    { a: 0.25, b: 1.85, text: "Hit your Claude limit !again?!", y: 1000 },
-    { a: 2.0, b: 3.75, text: "Juggling accounts and *terminals?*", y: 1000 },
-    { a: 4.9, b: 6.55, text: "Meet *Hedy.*", y: 880 },
-    { a: 7.3, b: 9.05, text: "All your AIs. *One app.*" },
-    { a: 9.3, b: 11.15, text: "Every account, *side by side.*" },
-    { a: 11.45, b: 12.95, text: "Or bring an *API key.*" },
-    { a: 13.3, b: 14.95, text: "Limit hit? It *tells you.*" },
-    { a: 15.1, b: 16.8, text: "Hand it to another AI. *Your call.*" },
-    { a: 17.15, b: 18.8, text: "Run tasks in *parallel.*" },
-    { a: 18.95, b: 20.6, text: "Each in *its own copy.*" },
-    { a: 20.75, b: 22.35, text: "Your folder stays *untouched.*" },
-    { a: 22.8, b: 24.95, text: "Checked against *your rules.*" },
-    { a: 25.2, b: 27.7, text: "Commit message: *ready.*" },
-    { a: 28.2, b: 30.35, text: "+Merged.+ In one click." },
-    { a: 30.8, b: 32.9, text: "One plans. One codes. One *tests.*" },
-    { a: 33.25, b: 35.6, text: "Your AIs, *working together.*" },
-    { a: 36.0, b: 37.8, text: "It learns *your rules.*" },
-    { a: 37.95, b: 39.6, text: "And spots the ones that *clash.*" },
-    { a: 40.0, b: 42.2, text: "You approve. The next task *knows.*" },
-    { a: T_DO, b: td(1.6), text: "Love the *terminal?*" },
-    { a: td(1.75), b: td(3.6), text: "Enter approves the *plan.*" },
-    { a: td(6.1), b: td(8.3), text: "See what it *will change.*" },
-    { a: td(8.5), b: td(10.4), text: "*Shift+Tab:* edits go through." },
-    { a: td(10.6), b: td(13.0), text: "Live progress. *Single keys.*" },
-    { a: T_ACC + 1.4, b: T_OUT - 0.1, text: "+Accepted.+ It's on main." },
+    { a: 0.25, b: 1.85, text: L("Hit your Claude limit !again?!", "¿Otra vez sin Claude? !Uf!"), y: 1000 },
+    { a: 2.0, b: 3.75, text: L("Juggling accounts and *terminals?*", "¿Malabares con cuentas y *terminales?*"), y: 1000 },
+    { a: 4.9, b: 6.55, text: L("Meet *Hedy.*", "Te presento a *Hedy.*"), y: 880 },
+    { a: 7.3, b: 9.05, text: L("All your AIs. *One app.*", "Todas tus IAs. *Una app.*") },
+    { a: 9.3, b: 11.15, text: L("Every account, *side by side.*", "Cada cuenta, *lado a lado.*") },
+    { a: 11.45, b: 12.95, text: L("Or bring an *API key.*", "O trae una *API key.*") },
+    { a: 13.3, b: 14.95, text: L("Limit hit? It *tells you.*", "¿Llegaste al límite? Te *avisa.*") },
+    { a: 15.1, b: 16.8, text: L("Hand it to another AI. *Your call.*", "Pásala a otra IA. *Tú decides.*") },
+    { a: 17.15, b: 18.8, text: L("Run tasks in *parallel.*", "Tareas en *paralelo.*") },
+    { a: 18.95, b: 20.6, text: L("Each in *its own copy.*", "Cada una en *su propia copia.*") },
+    { a: 20.75, b: 22.35, text: L("Your folder stays *untouched.*", "Tu carpeta *no se toca.*") },
+    { a: 22.8, b: 24.95, text: L("Checked against *your rules.*", "Revisado con *tus reglas.*") },
+    { a: 25.2, b: 27.7, text: L("Commit message: *ready.*", "Mensaje de commit: *listo.*") },
+    { a: 28.2, b: 30.35, text: L("+Merged.+ In one click.", "+Integrado.+ En un clic.") },
+    { a: 30.8, b: 32.9, text: L("One plans. One codes. One *tests.*", "Una planifica. Otra programa. Otra *prueba.*") },
+    { a: 33.25, b: 35.6, text: L("Your AIs, *working together.*", "Tus IAs, *trabajando juntas.*") },
+    { a: 36.0, b: 37.8, text: L("It learns *your rules.*", "Aprende *tus reglas.*") },
+    { a: 37.95, b: 39.6, text: L("And spots the ones that *clash.*", "Y detecta las que *chocan.*") },
+    { a: 40.0, b: 42.2, text: L("You approve. The next task *knows.*", "Tú apruebas. La próxima tarea *lo sabe.*") },
+    { a: T_DO, b: td(1.6), text: L("Love the *terminal?*", "¿Te gusta la *terminal?*") },
+    { a: td(1.75), b: td(3.6), text: L("Enter approves the *plan.*", "Enter aprueba el *plan.*") },
+    { a: td(6.1), b: td(8.3), text: L("See what it *will change.*", "Mira lo que *va a cambiar.*") },
+    { a: td(8.5), b: td(10.4), text: L("*Shift+Tab:* edits go through.", "*Shift+Tab:* las ediciones pasan.") },
+    { a: td(10.6), b: td(13.0), text: L("Live progress. *Single keys.*", "Progreso en vivo. *Una tecla.*") },
+    { a: T_ACC + 1.4, b: T_OUT - 0.1, text: L("+Accepted.+ It's on main.", "+Aceptada.+ Ya está en main.") },
   ];
 
   let shownCaption = null;
@@ -554,7 +558,16 @@
   }
 
   // ------------------------------------------------------------ outro
-  const LINE = ["Local.", "No telemetry.", "*Your logins stay yours.*"];
+  const LINE = ES ? ["Local.", "Sin telemetría.", "*Tus sesiones son tuyas.*"] : ["Local.", "No telemetry.", "*Your logins stay yours.*"];
+  // The page's fixed texts, in the video's language.
+  if (ES) {
+    $("limit-note").textContent = "Límite semanal alcanzado";
+    document.querySelector(".title__sub").textContent = "Por Hedy Lamarr";
+  }
+  $("outro-meta").textContent = L(
+    "Free & open source (MIT) · Arch Linux for now · other systems on the way",
+    "Libre y gratis (MIT) · por ahora en Arch Linux · otros sistemas en camino",
+  );
   $("outro-line").innerHTML = LINE.map((w) => {
     const acc = w.startsWith("*");
     return `<span class="word${acc ? " acc" : ""}">${w.replace(/\*/g, "")}</span>`;

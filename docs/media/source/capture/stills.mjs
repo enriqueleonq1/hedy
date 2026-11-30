@@ -1,13 +1,16 @@
 // The README stills: crops of the 2x captures, quantized to keep them small.
 //   node capture/stills.mjs   (needs ImageMagick's `magick`)
 import { spawnSync } from "node:child_process";
-import { statSync } from "node:fs";
+import { mkdirSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const shots = resolve(here, "../build/shots");
-const media = resolve(here, "../..");
+// MEDIA_LANG=es: from the Spanish captures, into docs/media/es.
+const ES = process.env.MEDIA_LANG === "es";
+const shots = resolve(here, ES ? "../build/shots-es" : "../build/shots");
+const media = resolve(here, ES ? "../../es" : "../..");
+mkdirSync(media, { recursive: true });
 
 // [output, capture, crop in CSS px of the 1600x1000 capture, output scale]
 // Light theme, except the flow task (dark, as the app opens by default).

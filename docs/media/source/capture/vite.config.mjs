@@ -1,5 +1,5 @@
 // The app's dev server (sample data, no backend) with the sample data in
-// English. From the repo root:
+// English (as written, in Spanish, with SAMPLE_LANG=es). From the repo root:
 //   npx --prefix app vite --config docs/media/source/capture/vite.config.mjs
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
@@ -24,7 +24,7 @@ const sampleEnglish = {
 
 export default {
   root: app,
-  plugins: [sampleEnglish, react()],
+  plugins: process.env.SAMPLE_LANG === "es" ? [react()] : [sampleEnglish, react()],
   // As in the app's own config: the version the UI shows.
   define: { __APP_VERSION__: JSON.stringify(version) },
   clearScreen: false,

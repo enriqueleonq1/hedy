@@ -3,6 +3,7 @@
 //   node render.mjs --from 27 --to 36 --out build/review.mp4
 //   node render.mjs --frames 3,10.5,30 --dir build/frames   (PNG stills)
 //   node render.mjs --poster 10.6           -> ../poster.png
+//   node render.mjs --lang es               -> ../es/hedy-intro.mp4 (and --poster -> ../es/poster.png)
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -23,8 +24,10 @@ const args = Object.fromEntries(
     }),
 );
 const FPS = Number(args.fps ?? 30);
+const ES = args.lang === "es";
+const media = ES ? "../es" : "..";
 
-const boxesFile = resolve(here, "build/shots/boxes.json");
+const boxesFile = resolve(here, ES ? "build/shots-es/boxes.json" : "build/shots/boxes.json");
 const boxes = existsSync(boxesFile) ? JSON.parse(readFileSync(boxesFile, "utf8")) : {};
 
 const browser = await launch();
@@ -34,7 +37,7 @@ page.on("pageerror", (e) => console.error("scene error:", e.message));
 await page.addInitScript((b) => {
   window.BOXES = b;
 }, boxes);
-await page.goto(pathToFileURL(resolve(here, "scene/index.html")).href);
+await page.goto(`${pathToFileURL(resolve(here, "scene/index.html")).href}${ES ? "?lang=es" : ""}`);
 await page.evaluate(() => window.ready);
 const duration = await page.evaluate(() => window.DURATION);
 
@@ -46,8 +49,9 @@ async function frame(t) {
 if (args.frames || args.poster) {
   const { writeFileSync } = await import("node:fs");
   if (args.poster) {
-    writeFileSync(resolve(here, "../poster.png"), await frame(Number(args.poster)));
-    console.log("poster.png");
+    mkdirSync(resolve(here, media), { recursive: true });
+    writeFileSync(resolve(here, media, "poster.png"), await frame(Number(args.poster)));
+    console.log(`${media}/poster.png`);
   } else {
     const dir = resolve(here, args.dir ?? "build/frames");
     mkdirSync(dir, { recursive: true });
@@ -59,7 +63,7 @@ if (args.frames || args.poster) {
 } else {
   const from = Number(args.from ?? 0);
   const to = Number(args.to ?? duration);
-  const out = resolve(here, args.out ?? "../hedy-intro.mp4");
+  const out = resolve(here, args.out ?? `${media}/hedy-intro.mp4`);
   mkdirSync(dirname(out), { recursive: true });
   const ff = spawn(
     "ffmpeg",

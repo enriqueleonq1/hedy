@@ -3,6 +3,8 @@
 //   node capture/capture.mjs            -> build/shots/*.png + build/shots/boxes.json
 // Every screen is 1600x1000 CSS px at 2x, English UI: the video's in the dark
 // theme (with the boxes), the README stills' in the light one (`*-light.png`).
+// MEDIA_LANG=es: the Spanish UI and sample data (serve with `npm run serve:es`),
+// into build/shots-es.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -11,7 +13,10 @@ import { fileURLToPath } from "node:url";
 import { launch } from "../lib/browser.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const out = resolve(here, "../build/shots");
+const ES = process.env.MEDIA_LANG === "es";
+/** A text of the app, in the captures' language. */
+const T = (en, es) => (ES ? es : en);
+const out = resolve(here, ES ? "../build/shots-es" : "../build/shots");
 mkdirSync(out, { recursive: true });
 const base = `http://localhost:${process.env.PORT ?? 5237}/`;
 const W = 1600;
@@ -44,7 +49,7 @@ async function open(hash, { theme = "dark", panel = null, query = "" } = {}) {
   }, panel);
   const page = await context.newPage();
   page.on("pageerror", (e) => console.warn("page error:", e.message));
-  await page.goto(`${base}?lang=en&theme=${theme}${query}${hash}`);
+  await page.goto(`${base}?lang=${ES ? "es" : "en"}&theme=${theme}${query}${hash}`);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(1200);
   return page;
@@ -106,8 +111,8 @@ for (const theme of ["dark", "light"]) {
   // Home: what needs you across projects, and the plans of every account.
   {
     const page = await open("", { theme });
-    await mark(page, "home.plans", page.getByText("Your plans").locator("xpath=../.."));
-    await mark(page, "home.list", page.getByText("Send WhatsApp reminders before each appointment").first().locator("xpath=../../.."));
+    await mark(page, "home.plans", page.getByText(T("Your plans", "Tus planes")).locator("xpath=../.."));
+    await mark(page, "home.list", page.getByText(T("Send WhatsApp reminders before each appointment", "Agrega recordatorios por WhatsApp antes de cada cita")).first().locator("xpath=../../.."));
     await shot(page, name("home"));
     await page.context().close();
   }
@@ -118,9 +123,9 @@ for (const theme of ["dark", "light"]) {
     if (dark) {
       await shot(page, "accounts");
     }
-    await page.getByRole("button", { name: "+ Add account" }).click();
+    await page.getByRole("button", { name: T("+ Add account", "+ Agregar cuenta") }).click();
     await page.waitForTimeout(500);
-    await page.getByText("With an API key", { exact: true }).click();
+    await page.getByText(T("With an API key", "Con una API key"), { exact: true }).click();
     await page.waitForTimeout(600);
     await mark(page, "accounts.dialog", page.locator("[role=dialog]").first());
     await shot(page, name("accounts-add"));
@@ -130,8 +135,8 @@ for (const theme of ["dark", "light"]) {
   // A limit: Hedy waits with that account, or you hand the task to another one.
   if (dark) {
     const page = await open("#p=%2Fcode%2Fhedy&t=s3", { theme });
-    await box(page, "limit.card", page.getByText("Claude personal hit its limit").first().locator("xpath=../.."));
-    await box(page, "limit.hand", page.getByRole("button", { name: "Hand the task to Kimi" }));
+    await box(page, "limit.card", page.getByText(T("Claude personal hit its limit", "Claude personal llegó a su límite")).first().locator("xpath=../.."));
+    await box(page, "limit.hand", page.getByRole("button", { name: T("Hand the task to Kimi", "Pasar la tarea a Kimi") }));
     await shot(page, "limit");
     await page.context().close();
   }
@@ -139,7 +144,7 @@ for (const theme of ["dark", "light"]) {
   // A task that plans first: the plan card (a README still).
   if (!dark) {
     const page = await open("#p=%2Fcode%2Fhedy&t=s1", { theme });
-    const approve = page.locator(".btn--primary", { hasText: "Approve plan" });
+    const approve = page.locator(".btn--primary", { hasText: T("Approve plan", "Aprobar plan") });
     await mark(page, "plan.card", approve.locator("xpath=ancestor::*[contains(@class,'card')][1]"));
     await mark(page, "plan.approve", approve);
     await shot(page, name("plan"));
@@ -149,24 +154,24 @@ for (const theme of ["dark", "light"]) {
   // Review: the changes, checked against the written rules, accepted and merged.
   {
     const page = await open("#p=%2Fcode%2Fhedy&t=s5", { theme, panel: 860 });
-    const rules = page.getByRole("button", { name: "Check against your rules" });
+    const rules = page.getByRole("button", { name: T("Check against your rules", "Comprobar con tus reglas") });
     await mark(page, "review.rules", rules);
     if (dark) await shot(page, "changes");
     await rules.click();
     await page.waitForTimeout(2500);
-    await mark(page, "review.verdict", page.getByText(/goes against your rules/).first().locator("xpath=../.."));
-    await mark(page, "review.accept", page.getByRole("button", { name: /Accept changes/ }));
+    await mark(page, "review.verdict", page.getByText(T(/goes against your rules/, /siguen? tus reglas|va contra tus reglas/)).first().locator("xpath=../.."));
+    await mark(page, "review.accept", page.getByRole("button", { name: T(/Accept changes/, /Aceptar cambios/) }));
     await shot(page, name("rules"));
     if (dark) {
-      await page.getByRole("button", { name: /Accept changes/ }).click();
+      await page.getByRole("button", { name: T(/Accept changes/, /Aceptar cambios/) }).click();
       await page.waitForTimeout(700);
-      const merge = page.getByRole("button", { name: "Accept and merge" });
+      const merge = page.getByRole("button", { name: T("Accept and merge", "Aceptar y unir") });
       await box(page, "review.merge", merge);
       await box(page, "review.message", page.locator("[role=dialog] textarea").first());
       await shot(page, "accept");
       await merge.click();
       await page.waitForTimeout(2500);
-      await box(page, "review.merged", page.getByText("Merged into main").first());
+      await box(page, "review.merged", page.getByText(T("Merged into main", /Integrada en main|Unida a main/)).first());
       await shot(page, "merged");
     }
     await page.context().close();
@@ -175,14 +180,14 @@ for (const theme of ["dark", "light"]) {
   // Memory: the project's notes (with a contradiction to settle) and its skills.
   {
     const page = await open("#m=%2Fcode%2Fhedy", { theme });
-    await mark(page, "memory.conflict", page.getByText("These two notes contradict each other").locator("xpath=.."));
+    await mark(page, "memory.conflict", page.getByText(T("These two notes contradict each other", "Estas dos notas se contradicen")).locator("xpath=.."));
     await shot(page, name("memory"));
     await page.context().close();
   }
   if (dark) {
     const page = await open("#m=%2Fcode%2Fhedy&skills", { theme });
-    await box(page, "skills.approve", page.getByRole("button", { name: "Approve", exact: true }).first());
-    await box(page, "skills.card", page.getByText("add-endpoint", { exact: true }).first().locator("xpath=../.."));
+    await box(page, "skills.approve", page.getByRole("button", { name: T("Approve", "Aprobar"), exact: true }).first());
+    await box(page, "skills.card", page.getByText(T("add-endpoint", "agregar-endpoint"), { exact: true }).first().locator("xpath=../.."));
     await shot(page, "skills");
     await page.context().close();
   }
@@ -190,9 +195,9 @@ for (const theme of ["dark", "light"]) {
   // A flow: a task several roles take in turn, waiting for your approval, and the flow itself.
   {
     const page = await open("#p=%2Fcode%2Ftienda&t=f1", { theme });
-    await mark(page, "flow.strip", page.getByText("Payments with review").first().locator("xpath=../.."));
-    await mark(page, "flow.approval", page.getByText("Your approval", { exact: true }).locator("xpath=.."));
-    await mark(page, "flow.approve", page.getByRole("button", { name: /^Approve/ }).first());
+    await mark(page, "flow.strip", page.getByText(T("Payments with review", "Pago con revisión")).first().locator("xpath=../.."));
+    await mark(page, "flow.approval", page.getByText(T("Your approval", "Tu aprobación"), { exact: true }).locator("xpath=.."));
+    await mark(page, "flow.approve", page.getByRole("button", { name: T(/^Approve/, /^Aprobar/) }).first());
     await shot(page, name("flow"));
     await page.context().close();
   }

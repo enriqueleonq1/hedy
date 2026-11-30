@@ -1,7 +1,22 @@
-# Scripted fake OpenAI-compatible API, in English, for the README/video terminal capture.
+# Scripted fake OpenAI-compatible API for the README/video terminal capture.
+#   python3 fake_model.py <port> [en|es]   (the language of what the agent says)
 import json, sys, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 DELAY = 0.6
+ES = len(sys.argv) > 2 and sys.argv[2] == "es"
+SAYS = {
+    "look": "Mirando el carrito primero." if ES else "Looking at the cart first.",
+    "plan": (
+        "## Plan\nSupone: un código descuenta un porcentaje de todo el carrito.\n\n1. Agregar una tabla `CODES` y un `code` opcional a `total()` en `cart.py`.\n2. Probar un código conocido y uno desconocido en `test_cart.py`.\n3. Correr `python3 -m unittest -q`.\n\nArchivos: cart.py, test_cart.py."
+        if ES
+        else "## Plan\nAssumes: a code takes a percent off the whole cart.\n\n1. Add a `CODES` table and an optional `code` to `total()` in `cart.py`.\n2. Test a known and an unknown code in `test_cart.py`.\n3. Run `python3 -m unittest -q`.\n\nFiles: cart.py, test_cart.py."
+    ),
+    "done": (
+        "Listo: `total()` acepta un código de descuento (WELCOME10 descuenta 10 %) y los tests pasan, el nuevo incluido."
+        if ES
+        else "Done: `total()` takes a discount code (WELCOME10 is 10 % off) and the tests pass, the new one included."
+    ),
+}
 OLD = 'def total(items):\n    """Sum of price times quantity."""\n    return sum(price * qty for price, qty in items)\n'
 NEW = 'CODES = {"WELCOME10": 10}\n\n\ndef total(items, code=None):\n    """Price times quantity, less a discount code\'s percent."""\n    subtotal = sum(price * qty for price, qty in items)\n    off = CODES.get((code or "").upper(), 0)\n    return subtotal * (100 - off) / 100\n'
 TOLD = '        self.assertEqual(total([(10, 2), (5, 1)]), 25)\n'
@@ -34,16 +49,16 @@ class H(BaseHTTPRequestHandler):
         first_user = next((str(m.get("content")) for m in msgs if m.get("role") == "user"), "")
         if "commit message" in first_user or "mensaje de commit" in first_user:
             msg = {"role": "assistant", "content": "feat(cart): take discount codes in the total"}
-        elif not tools or "discount" not in first_user.lower():
+        elif not tools or not any(w in first_user.lower() for w in ("discount", "descuento")):
             msg = {"role": "assistant", "content": "OK."}
         elif "write_file" not in tools:
             if "read_file" not in names:
                 msg = self.call(1, "read_file", {"path": "cart.py"})
             else:
-                msg = {"role": "assistant", "content": "## Plan\nAssumes: a code takes a percent off the whole cart.\n\n1. Add a `CODES` table and an optional `code` to `total()` in `cart.py`.\n2. Test a known and an unknown code in `test_cart.py`.\n3. Run `python3 -m unittest -q`.\n\nFiles: cart.py, test_cart.py."}
+                msg = {"role": "assistant", "content": SAYS["plan"]}
         else:
             seq = [
-                ("list_files", {"path": "."}, "Looking at the cart first."),
+                ("list_files", {"path": "."}, SAYS["look"]),
                 ("search", {"pattern": "total"}, ""),
                 ("read_file", {"path": "cart.py"}, ""),
                 ("edit_file", {"path": "cart.py", "old_string": OLD, "new_string": NEW}, ""),
@@ -55,6 +70,6 @@ class H(BaseHTTPRequestHandler):
                 name, args, text = seq[k]
                 msg = self.call(k, name, args, text)
             else:
-                msg = {"role": "assistant", "content": "Done: `total()` takes a discount code (WELCOME10 is 10 % off) and the tests pass, the new one included."}
+                msg = {"role": "assistant", "content": SAYS["done"]}
         self.reply(200, {"choices": [{"message": msg, "finish_reason": "stop"}], "usage": usage})
 HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()

@@ -83,5 +83,5 @@ def frames(binpath, times):
     return out
 do = frames(sys.argv[1] + ".bin", json.load(open(sys.argv[1] + ".times.json")))
 acc = frames(sys.argv[2] + ".bin", json.load(open(sys.argv[2] + ".times.json")))
-open(sys.argv[3], "w").write("// Real screens of `hedy do` and `hedy task accept` (English, a scripted API-key\n// agent on a sample repo), recorded in a pty: frames with their second.\n// Made with docs/media/source/terminal/frames.py; see the README there.\nwindow.TERMINAL = " + json.dumps({"do": do, "accept": acc}, ensure_ascii=False) + ";\n")
+open(sys.argv[3], "w").write("// Real screens of `hedy do` and `hedy task accept` (a scripted API-key agent on a\n// sample repo), recorded in a pty: frames with their second.\n// Made with docs/media/source/terminal/frames.py; see the README there.\nwindow.TERMINAL = " + json.dumps({"do": do, "accept": acc}, ensure_ascii=False) + ";\n")
 print(len(do), len(acc), do[-1]["t"], acc[-1]["t"])
