@@ -6,6 +6,30 @@ All notable changes to Hedy are listed here. The format follows
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-11-30
+
+Reviewing what the AI did gets simpler: everything stays unless you take it back. Plus a
+documentation site in English and Spanish.
+
+### Added
+
+- Undo a single change from the review: «Undo» above each change takes it out of the task's copy,
+  and «Revert file» puts a whole file back as it is on your branch. What is left is what accepting
+  merges. From the terminal, `hedy task revert <files>`.
+- After you send the AI your comments, the next round opens on «Only what's new»: the files it
+  changed since. «All» shows the rest, folded.
+- A documentation site, in English and Spanish, at https://enriqueleonq1.github.io/hedy/: guides,
+  concepts, a command reference generated from `hedy --help`, search and `llms.txt`. The Spanish
+  pages show the app, the terminal and the intro video in Spanish.
+
+### Changed
+
+- The review shows every changed file on one page, one after another, with the list grouped by
+  folder; big or generated files start folded. The «viewed» checkboxes are gone.
+- Hedy is offered for Arch-based Linux for now; other distributions, macOS and Windows are a work
+  in progress.
+- The intro video and the README stills show the new review.
+
 ## [2.0.0] - 2026-11-29
 
 Hedy's terminal grows up: follow, steer, review and accept a task without leaving it, and script
@@ -460,7 +484,8 @@ The first public release. Linux only for now.
 - `hedy account`, `hedy use`, `hedy run`, `hedy status`, `hedy tasks`, `hedy doctor`,
   `hedy skills` and `hedy template`.
 
-[Unreleased]: https://github.com/enriqueleonq1/hedy/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/enriqueleonq1/hedy/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/enriqueleonq1/hedy/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/enriqueleonq1/hedy/compare/v1.11.0...v2.0.0
 [1.11.0]: https://github.com/enriqueleonq1/hedy/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/enriqueleonq1/hedy/compare/v1.9.1...v1.10.0
